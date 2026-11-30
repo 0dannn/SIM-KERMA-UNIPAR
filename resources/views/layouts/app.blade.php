@@ -7,7 +7,8 @@
     <title>{{ $title ?? 'SIM-KERMA UNIPAR - Sistem Informasi Dokumen Kerja Sama' }}</title>
 
     <!-- App favicon -->
-    <link rel="shortcut icon" href="{{ asset('partial/images/favicon.ico') }}">
+    <link rel="icon" type="image/png" href="{{ asset('images/logo-unipar.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/logo-unipar.png') }}">
 
     <!-- Google Fonts: IBM Plex Sans & Public Sans, Mulish, Instrument Sans -->
     <link rel="preconnect" href="https://fonts.googleapis.com">

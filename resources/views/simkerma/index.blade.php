@@ -414,7 +414,7 @@
                         <tr>
                             <th>No.</th>
                             <th class="partner-sortable sort-active" data-sort-key="name" data-sort-dir="asc" tabindex="0" role="button" title="Klik untuk mengurutkan Nama Mitra (A-Z / Z-A)">Mitra, Domisili &amp; PIC <i class="bi bi-sort-up partner-sort-icon"></i></th>
-                            <th class="partner-sortable" data-sort-key="completeness" tabindex="0" role="button" title="Klik untuk mengurutkan Kelengkapan Profil">Jenis &amp; Data <i class="bi bi-arrow-down-up partner-sort-icon"></i></th>
+                            <th class="partner-sortable" data-sort-key="completeness" tabindex="0" role="button" title="Klik untuk mengurutkan Jenis &amp; Kelengkapan Profil">Jenis Mitra <i class="bi bi-arrow-down-up partner-sort-icon"></i></th>
                             <th>Unit Terkait</th>
                             <th>Lingkup Kerma</th>
                             <th class="partner-sortable" data-sort-key="docs" tabindex="0" role="button" title="Klik untuk mengurutkan Jumlah Naskah">Naskah <i class="bi bi-arrow-down-up partner-sort-icon"></i></th>
@@ -555,24 +555,23 @@
                                     </div>
                                 </td>
 
-                                <!-- 3. Jenis & Kelengkapan Data -->
+                                <!-- 3. Jenis Mitra (Tampilkan Peringatan Hanya Jika Belum Terverifikasi / Data Kurang) -->
                                 <td class="text-center">
-                                    <span class="badge {{ $catMeta['class'] }} text-wrap d-inline-block" style="font-size: 0.72rem; max-width: 100%; line-height: 1.3;">
+                                    <span class="badge {{ $catMeta['class'] }} text-wrap d-inline-block" style="font-size: 0.72rem; max-width: 100%; line-height: 1.3;" title="Profil: {{ $verStatus }} &bull; Kelengkapan {{ $comp['filled'] }}/{{ $comp['total'] }} ({{ $comp['percent'] }}%)">
                                         <i class="bi {{ $catMeta['icon'] }} me-1"></i>{{ $partner->category ?: 'Belum Ditentukan' }}
                                     </span>
-                                    <div class="mt-1 d-flex justify-content-center align-items-center gap-1 flex-wrap">
-                                        <span class="badge border {{ $verBadgeClass }}" style="font-size: 0.72rem;" title="Status Verifikasi Profil: {{ $verStatus }}">
-                                            <i class="bi bi-{{ $verStatus === 'Terverifikasi Sah' ? 'patch-check-fill' : ($verStatus === 'Perlu Pembaruan' ? 'exclamation-circle' : 'clock') }} me-0.5"></i>{{ $verStatus === 'Terverifikasi Sah' ? 'Terverifikasi' : $verStatus }}
-                                        </span>
-                                        @if ($comp['percent'] < 85)
-                                            <span class="badge border {{ $compBadgeClass }}" style="font-size: 0.72rem;" title="Kelengkapan Data ({{ $comp['filled'] }}/{{ $comp['total'] }}) — Kurang: {{ implode(', ', $comp['missing']) }}">
-                                                Data {{ $comp['percent'] }}%
-                                            </span>
-                                        @endif
-                                    </div>
-                                    @if ($comp['percent'] >= 85)
-                                        <div class="text-muted mt-1" style="font-size: 0.72rem;" title="Kelengkapan Data ({{ $comp['filled'] }}/{{ $comp['total'] }})">
-                                            Data {{ $comp['percent'] }}%
+                                    @if ($verStatus !== 'Terverifikasi Sah' || $comp['percent'] < 85)
+                                        <div class="mt-1 d-flex justify-content-center align-items-center gap-1 flex-wrap">
+                                            @if ($verStatus !== 'Terverifikasi Sah')
+                                                <span class="badge border {{ $verBadgeClass }}" style="font-size: 0.72rem;" title="Status Verifikasi Profil: {{ $verStatus }}">
+                                                    <i class="bi bi-{{ $verStatus === 'Perlu Pembaruan' ? 'exclamation-circle' : 'clock' }} me-0.5"></i>{{ $verStatus }}
+                                                </span>
+                                            @endif
+                                            @if ($comp['percent'] < 85)
+                                                <span class="badge border {{ $compBadgeClass }}" style="font-size: 0.72rem;" title="Kelengkapan Data ({{ $comp['filled'] }}/{{ $comp['total'] }}) — Kurang: {{ implode(', ', $comp['missing']) }}">
+                                                    Data {{ $comp['percent'] }}%
+                                                </span>
+                                            @endif
                                         </div>
                                     @endif
                                 </td>
@@ -720,48 +719,51 @@
         <div class="modal fade" id="createPartnerModal" tabindex="-1" aria-labelledby="createPartnerModalLabel" aria-hidden="true">
             <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
                 <div class="modal-content border-0 shadow-lg">
-                    <form method="POST" action="{{ route('simkerma.store-partner') }}" class="d-flex flex-column overflow-hidden h-100">
+                    <form method="POST" action="{{ route('simkerma.store-partner') }}" id="createPartnerForm" class="d-flex flex-column overflow-hidden h-100">
                         @csrf
-                        <div class="modal-header bg-dark text-white py-3">
+                        <div class="modal-header py-3" style="background-color: #0a2140; color: #ffffff;">
                             <div class="d-flex align-items-center gap-2">
-                                <div class="p-2 bg-light rounded text-dark"><i class="bi bi-building-add fs-4"></i></div>
+                                <div class="p-2 bg-white rounded" style="color: #0a2140;"><i class="bi bi-building-add fs-4"></i></div>
                                 <div>
-                                    <h6 class="modal-title fw-bold mb-0" id="createPartnerModalLabel">Input Mandiri Data Mitra Baru</h6>
-                                    <small class="text-white-50">Pendaftaran Master Data Mitra Kemitraan Tridharma UNIPAR</small>
+                                    <h6 class="modal-title fw-bold mb-0" id="createPartnerModalLabel" style="color: #ffffff;">Tambah Data Mitra Baru</h6>
+                                    <small style="color: #dbeafe;">Pendaftaran Master Data Mitra Kemitraan UNIPAR</small>
                                 </div>
                             </div>
                             <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                         </div>
 
                         <div class="modal-body p-4 small">
-                            <div class="alert alert-info py-2 px-3 mb-3 d-flex align-items-center gap-2" style="font-size: 0.78rem;">
-                                <i class="bi bi-info-circle-fill fs-5 text-primary"></i>
-                                <div>Mitra yang didaftarkan di sini akan tersimpan di basis data MySQL dan langsung tersinkron di Menu 04 untuk pemilihan cepat saat menyusun pengajuan baru.</div>
-                            </div>
+                            @if ($errors->any() && session('open_create_partner_modal'))
+                                <div class="alert alert-danger py-2 px-3 mb-3 small">
+                                    <i class="bi bi-exclamation-triangle-fill me-1"></i> {{ $errors->first() }}
+                                </div>
+                            @endif
 
                             <div class="row g-3">
                                 <div class="col-md-5">
                                     <label class="form-label fw-bold text-dark">Kategori Mitra <span class="text-danger">*</span></label>
                                     <select name="category" id="modal_partner_category" class="form-select form-select-sm" required>
+                                        @php $selectedCreateCat = old('category', 'Perguruan Tinggi Dalam Negeri'); @endphp
                                         @foreach (\App\Models\Partner::OFFICIAL_CATEGORIES as $catVal => $catLabel)
-                                            <option value="{{ $catVal }}" {{ $catVal === 'Perguruan Tinggi Dalam Negeri' ? 'selected' : '' }}>{{ $catLabel }}</option>
+                                            <option value="{{ $catVal }}" {{ $selectedCreateCat === $catVal ? 'selected' : '' }}>{{ $catLabel }}</option>
                                         @endforeach
                                     </select>
                                 </div>
                                 <div class="col-md-7">
                                     <label class="form-label fw-bold text-dark">Nama Lembaga / Instansi Mitra <span class="text-danger">*</span></label>
-                                    <div class="hybrid-partner-combobox position-relative">
+                                    <div class="hybrid-partner-combobox position-relative" data-combobox-mode="create">
                                         <div class="input-group input-group-sm">
                                             <span class="input-group-text bg-white border-end-0">
                                                 <i class="partner-input-icon bi bi-mortarboard-fill text-primary"></i>
                                             </span>
-                                            <input type="text" name="name" id="modal_partner_name" class="form-control form-control-sm border-start-0 smart-partner-input" 
-                                                   placeholder="Ketik nama kampus (contoh: Sam Ratulangi, ITB, Parna Raya)..." 
+                                            <input type="text" name="name" id="modal_partner_name" class="form-control form-control-sm border-start-0 smart-partner-input"
+                                                   value="{{ old('name') }}"
+                                                   placeholder="Ketik nama kampus (contoh: Sam Ratulangi, ITB, Parna Raya)..."
                                                    autocomplete="off" required>
                                             <button class="btn btn-outline-secondary btn-clear-partner d-none" type="button" title="Hapus / Reset Pilihan"><i class="bi bi-x-lg"></i></button>
                                         </div>
                                         <!-- Floating Dropdown Suggestions -->
-                                        <div class="partner-dropdown-menu shadow-lg bg-white border rounded mt-1 d-none position-absolute w-100" style="z-index: 1060; max-height: 240px; overflow-y: auto;"></div>
+                                        <div class="partner-dropdown-menu shadow-lg bg-white border rounded mt-1 d-none position-absolute w-100" style="z-index: 1060; max-height: 220px; overflow-y: auto;"></div>
                                         <!-- Verified Info Banner -->
                                         <div class="partner-verified-info small mt-1 d-none"></div>
                                         <!-- Helper Tools -->
@@ -774,57 +776,60 @@
 
                                 <div class="col-md-6">
                                     <label class="form-label fw-bold text-dark">Cakupan Wilayah</label>
-                                    <select name="scope_coverage" class="form-select form-select-sm">
-                                        <option value="Dalam Negeri (Nasional/Lokal)">Dalam Negeri (Nasional/Lokal)</option>
-                                        <option value="Internasional">Internasional</option>
+                                    @php $selectedCreateScope = old('scope_coverage', 'Dalam Negeri (Nasional/Lokal)'); @endphp
+                                    <select name="scope_coverage" id="modal_partner_scope" class="form-select form-select-sm">
+                                        <option value="Dalam Negeri (Nasional/Lokal)" {{ $selectedCreateScope === 'Dalam Negeri (Nasional/Lokal)' ? 'selected' : '' }}>Dalam Negeri (Nasional/Lokal)</option>
+                                        <option value="Internasional" {{ $selectedCreateScope === 'Internasional' ? 'selected' : '' }}>Internasional</option>
                                     </select>
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label fw-bold text-dark">Kota / Domisili Kantor</label>
-                                    <input type="text" name="city" class="form-control form-control-sm" placeholder="Contoh: Kota Manado / Minahasa Utara">
+                                    <input type="text" name="city" class="form-control form-control-sm" value="{{ old('city') }}" placeholder="Contoh: Kota Manado / Minahasa Utara">
                                 </div>
 
                                 <div class="col-12">
                                     <label class="form-label fw-bold text-dark">Alamat Lengkap Kantor</label>
-                                    <textarea name="address" class="form-control form-control-sm" rows="2" placeholder="Contoh: Kawasan Bisnis Megamas Blok 2C No. 15, Jl. Piere Tendean, Kota Manado"></textarea>
+                                    <textarea name="address" class="form-control form-control-sm" rows="2" placeholder="Contoh: Kawasan Bisnis Megamas Blok 2C No. 15, Jl. Piere Tendean, Kota Manado">{{ old('address') }}</textarea>
                                 </div>
 
                                 <div class="col-md-6">
                                     <label class="form-label fw-bold text-dark">Nomor Telepon Kantor Resmi</label>
-                                    <input type="text" name="phone" class="form-control form-control-sm" placeholder="Contoh: (0431) 882-9901">
+                                    <input type="text" name="phone" class="form-control form-control-sm" value="{{ old('phone') }}" placeholder="Contoh: (0431) 882-9901">
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label fw-bold text-dark">Email Resmi Kemitraan</label>
-                                    <input type="email" name="email" class="form-control form-control-sm" placeholder="Contoh: kemitraan@mitra.co.id">
+                                    <input type="email" name="email" class="form-control form-control-sm" value="{{ old('email') }}" placeholder="Contoh: kemitraan@mitra.co.id">
                                 </div>
 
-                                <div class="col-12 pt-2 border-top">
-                                    <h6 class="fw-bold text-primary mb-2" style="font-size: 0.85rem;"><i class="bi bi-person-lines-fill me-1"></i> Data Penanggung Jawab (PIC Mitra)</h6>
+                                <div class="col-12 pt-2 border-top d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                    <h6 class="fw-bold text-primary mb-0" style="font-size: 0.85rem;"><i class="bi bi-person-lines-fill me-1"></i> Data Penanggung Jawab (PIC Mitra)</h6>
+                                    <span class="text-muted" style="font-size: 0.72rem;">Kota, Alamat, Telepon, Email, Nama &amp; Kontak PIC menentukan kelengkapan 100%</span>
                                 </div>
 
                                 <div class="col-md-4">
                                     <label class="form-label fw-bold text-dark">Nama PIC Mitra</label>
-                                    <input type="text" name="pic_name" class="form-control form-control-sm" placeholder="Contoh: Bpk. Ir. Dave Kaligis, M.T.">
+                                    <input type="text" name="pic_name" class="form-control form-control-sm" value="{{ old('pic_name') }}" placeholder="Contoh: Ir. Dave Kaligis, M.T.">
                                 </div>
                                 <div class="col-md-4">
                                     <label class="form-label fw-bold text-dark">Jabatan PIC</label>
-                                    <input type="text" name="pic_title" class="form-control form-control-sm" placeholder="Contoh: HR &amp; Partnership Manager">
+                                    <input type="text" name="pic_title" class="form-control form-control-sm" value="{{ old('pic_title') }}" placeholder="Contoh: Manajer Kerja Sama">
                                 </div>
                                 <div class="col-md-4">
                                     <label class="form-label fw-bold text-dark">No. WhatsApp / HP PIC</label>
-                                    <input type="text" name="pic_contact" class="form-control form-control-sm" placeholder="Contoh: 0812-4411-9988">
+                                    <input type="text" name="pic_contact" class="form-control form-control-sm" value="{{ old('pic_contact') }}" placeholder="Contoh: 0812-4411-9988">
                                 </div>
 
                                 <div class="col-12">
                                     <label class="form-label fw-bold text-dark">Deskripsi Profil Lembaga Mitra</label>
-                                    <textarea name="profile_desc" class="form-control form-control-sm" rows="2" placeholder="Contoh: Perusahaan pengembang perangkat lunak dan talenta industri digital..."></textarea>
+                                    <textarea name="profile_desc" class="form-control form-control-sm" rows="2" placeholder="Ringkasan bidang usaha atau fokus kemitraan lembaga...">{{ old('profile_desc') }}</textarea>
                                 </div>
                                 @if ($canVerifyPartner)
                                     <div class="col-md-6">
                                         <label class="form-label fw-bold text-dark">Status Verifikasi Data Mitra</label>
+                                        @php $selectedCreateVer = old('status_verification', 'Belum Diverifikasi'); @endphp
                                         <select name="status_verification" class="form-select form-select-sm">
                                             @foreach (\App\Models\Partner::VERIFICATION_STATUSES as $vStat)
-                                                <option value="{{ $vStat }}" {{ $vStat === 'Belum Diverifikasi' ? 'selected' : '' }}>{{ $vStat }}</option>
+                                                <option value="{{ $vStat }}" {{ $selectedCreateVer === $vStat ? 'selected' : '' }}>{{ $vStat }}</option>
                                             @endforeach
                                         </select>
                                     </div>
@@ -3436,7 +3441,7 @@
                                                        list="partnerDatalist"
                                                        autocomplete="off" required>
                                                 <button class="btn btn-outline-secondary btn-clear-partner d-none" type="button" title="Hapus / Reset Pilihan"><i class="bi bi-x-lg"></i></button>
-                                                <button class="btn btn-primary btn-sm px-3 fw-bold btn-open-quick-add" type="button" data-bs-toggle="modal" data-bs-target="#quickAddPartnerModal" title="Tambah Mitra Baru ke Master Data (Menu 02)">
+                                                <button class="btn btn-primary btn-sm px-3 fw-bold btn-open-quick-add" type="button" title="Tambah Mitra Baru ke Master Data">
                                                     <i class="bi bi-plus-lg me-1"></i> Tambah Mitra
                                                 </button>
                                             </div>
@@ -4069,7 +4074,7 @@
                                                list="partnerDatalistLegacy"
                                                autocomplete="off" required>
                                         <button class="btn btn-outline-secondary btn-clear-partner d-none" type="button" title="Hapus / Reset Pilihan"><i class="bi bi-x-lg"></i></button>
-                                        <button class="btn btn-primary btn-sm px-3 fw-bold btn-open-quick-add" type="button" data-bs-toggle="modal" data-bs-target="#quickAddPartnerModal" title="Tambah Mitra Baru ke Master Data (Menu 02)">
+                                        <button class="btn btn-primary btn-sm px-3 fw-bold btn-open-quick-add" type="button" title="Tambah Mitra Baru ke Master Data">
                                             <i class="bi bi-plus-lg me-1"></i> Tambah Mitra
                                         </button>
                                     </div>
@@ -6049,7 +6054,7 @@
                                                            autocomplete="off" {{ $isFrozenUi ? 'readonly' : 'required' }}>
                                                     @if (!$isFrozenUi)
                                                         <button class="btn btn-outline-secondary btn-clear-partner {{ empty($currentDoc->partner_name) ? 'd-none' : '' }}" type="button" title="Hapus / Reset Pilihan"><i class="bi bi-x-lg"></i></button>
-                                                        <button class="btn btn-primary btn-sm px-3 fw-bold btn-open-quick-add" type="button" data-bs-toggle="modal" data-bs-target="#quickAddPartnerModal" title="Tambah Mitra Baru ke Master Data (Menu 02)">
+                                                        <button class="btn btn-primary btn-sm px-3 fw-bold btn-open-quick-add" type="button" title="Tambah Mitra Baru ke Master Data">
                                                             <i class="bi bi-plus-lg me-1"></i> Tambah Mitra
                                                         </button>
                                                     @endif
@@ -7815,23 +7820,18 @@
                 <form id="quickAddPartnerForm" method="POST" action="{{ route('simkerma.store-partner') }}">
                     @csrf
                     <input type="hidden" name="is_ajax" value="1">
-                    <div class="modal-header bg-dark text-white py-3">
+                    <div class="modal-header py-3" style="background-color: #0a2140; color: #ffffff;">
                         <div class="d-flex align-items-center gap-2">
-                            <div class="p-2 bg-light rounded text-dark"><i class="bi bi-building-add fs-4"></i></div>
+                            <div class="p-2 bg-white rounded" style="color: #0a2140;"><i class="bi bi-building-add fs-4"></i></div>
                             <div>
-                                <h6 class="modal-title fw-bold mb-0" id="quickAddPartnerModalLabel">Tambah Mitra Baru ke Master Data</h6>
-                                <small class="text-white-50">Data mitra akan tersimpan di Menu 02 dan langsung terpilih di formulir ini</small>
+                                <h6 class="modal-title fw-bold mb-0" id="quickAddPartnerModalLabel" style="color: #ffffff;">Tambah Mitra Baru ke Master Data</h6>
+                                <small style="color: #dbeafe;">Mitra akan tersimpan di Master Data dan langsung terpilih di formulir ini</small>
                             </div>
                         </div>
                         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
 
                     <div class="modal-body p-4 small">
-                        <div class="alert alert-info py-2 px-3 mb-3 d-flex align-items-center gap-2" style="font-size: 0.78rem;">
-                            <i class="bi bi-info-circle-fill fs-5 text-primary"></i>
-                            <div>Mitra yang didaftarkan di sini akan tersimpan resmi di <strong>Data Master Mitra (Menu 02)</strong> dan dapat digunakan kembali untuk semua dokumen kerja sama lainnya.</div>
-                        </div>
-
                         <div id="quickAddAlert" class="alert alert-danger d-none py-2 px-3 mb-3 small"></div>
 
                         <div class="row g-3">
@@ -7928,6 +7928,10 @@
             if (!container || container.dataset.comboboxInitialized) return;
             container.dataset.comboboxInitialized = 'true';
 
+            if (!window.__registeredPartnerKeys) {
+                window.__registeredPartnerKeys = new Set(@json($partners->pluck('name')->map(fn($n) => \App\Models\Partner::normalizeNameForMatch($n))->values()));
+            }
+
             const input = container.querySelector('.smart-partner-input');
             const dropdown = container.querySelector('.partner-dropdown-menu');
             const clearBtn = container.querySelector('.btn-clear-partner');
@@ -7937,7 +7941,9 @@
             const modeBadge = container.querySelector('.partner-mode-desc');
             const form = container.closest('form');
             const categorySelect = form ? form.querySelector('[name="category"]') : null;
+            const scopeSelect = form ? form.querySelector('[name="scope_coverage"]') : null;
             const iconEl = container.querySelector('.partner-input-icon');
+            const isCreateMode = container.dataset.comboboxMode === 'create';
 
             let isManualMode = false;
             let debounceTimer = null;
@@ -7949,12 +7955,25 @@
                 return val.includes('perguruan tinggi') && !val.includes('luar negeri');
             }
 
+            function syncScopeWithCategory() {
+                if (!categorySelect || !scopeSelect) return;
+                const val = (categorySelect.value || '').toLowerCase();
+                if (val.includes('luar negeri')) {
+                    scopeSelect.value = 'Internasional';
+                    scopeSelect.dataset.autoScope = '1';
+                } else if (scopeSelect.dataset.autoScope === '1') {
+                    scopeSelect.value = 'Dalam Negeri (Nasional/Lokal)';
+                    delete scopeSelect.dataset.autoScope;
+                }
+            }
+
             function updateCategoryUI() {
+                syncScopeWithCategory();
                 if (isPtCategory()) {
                     if (iconEl) iconEl.className = 'partner-input-icon bi bi-mortarboard-fill text-primary fs-5';
                     if (!isManualMode) {
                         input.placeholder = 'Ketik nama kampus (contoh: Sam Ratulangi, ITB, Parna Raya)...';
-                        if (modeBadge) modeBadge.innerHTML = '<i class="bi bi-database-check text-success me-1"></i>Direktori Resmi PDDikti Kemendikbudristek (4.650+ PT)';
+                        if (modeBadge) modeBadge.innerHTML = '<i class="bi bi-database-check text-success me-1"></i>Direktori Resmi PDDikti (4.650+ PT)';
                         if (toggleBtn) {
                             toggleBtn.style.display = 'inline-block';
                             toggleBtn.innerHTML = '<i class="bi bi-pencil-square me-1"></i>Ketik Manual / Luar Negeri';
@@ -7962,8 +7981,13 @@
                     }
                 } else {
                     if (iconEl) iconEl.className = 'partner-input-icon bi bi-building text-secondary fs-5';
-                    input.placeholder = 'Ketik nama mitra dari Master Data (contoh: PT Telkom, Pemkot Manado)...';
-                    if (modeBadge) modeBadge.innerHTML = '<i class="bi bi-database-fill text-primary me-1"></i>Database Master Mitra UNIPAR (Menu 02) &bull; Klik Tambah jika belum ada';
+                    if (isCreateMode) {
+                        input.placeholder = 'Ketik nama resmi instansi/perusahaan mitra baru...';
+                        if (modeBadge) modeBadge.innerHTML = '<i class="bi bi-shield-check text-primary me-1"></i>Pengecekan duplikat otomatis dari Master Data Mitra';
+                    } else {
+                        input.placeholder = 'Ketik nama mitra dari Master Data (contoh: PT Telkom, Pemkot Manado)...';
+                        if (modeBadge) modeBadge.innerHTML = '<i class="bi bi-database-fill text-primary me-1"></i>Database Master Mitra UNIPAR &bull; Klik Tambah jika belum ada';
+                    }
                     if (toggleBtn) toggleBtn.style.display = 'none';
                     closeDropdown();
                 }
@@ -7976,9 +8000,50 @@
                 });
             }
 
-            // Quick add button handler
+            function updateQuickAddBtnState(isRegistered) {
+                if (!quickAddBtn) return;
+                if (isRegistered) {
+                    quickAddBtn.classList.remove('btn-primary');
+                    quickAddBtn.classList.add('btn-outline-success');
+                    quickAddBtn.innerHTML = '<i class="bi bi-patch-check-fill me-1"></i> Sudah Terdaftar';
+                    quickAddBtn.title = 'Mitra ini sudah terdaftar di Master Data';
+                    quickAddBtn.dataset.registeredState = '1';
+                } else {
+                    quickAddBtn.classList.remove('btn-outline-success');
+                    quickAddBtn.classList.add('btn-primary');
+                    quickAddBtn.innerHTML = '<i class="bi bi-plus-lg me-1"></i> Tambah Mitra';
+                    quickAddBtn.title = 'Tambah Mitra Baru ke Master Data';
+                    delete quickAddBtn.dataset.registeredState;
+                }
+            }
+
+            // Quick add button handler (satu pintu, cegah tambah ulang jika sudah terdaftar)
             if (quickAddBtn) {
                 quickAddBtn.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+
+                    if (input.dataset.partnerMatched === '1' && input.dataset.partnerSource === 'DATABASE_MASTER') {
+                        const existingName = input.value.trim();
+                        if (typeof Swal !== 'undefined') {
+                            Swal.fire({
+                                icon: 'info',
+                                title: 'Mitra Sudah Terdaftar',
+                                html: `Mitra <strong>${existingName.replace(/</g, '&lt;')}</strong> sudah terdaftar di Master Data.<br><small class="text-muted">Anda tidak perlu menambahkannya lagi dan dapat langsung melanjutkan pengisian dokumen.</small>`,
+                                showCancelButton: true,
+                                confirmButtonText: 'Lanjutkan Isi Formulir',
+                                cancelButtonText: 'Ganti Mitra Lain'
+                            }).then(res => {
+                                if (res.dismiss === Swal.DismissReason.cancel && clearBtn) {
+                                    clearBtn.click();
+                                }
+                            });
+                        } else if (verifiedInfo) {
+                            verifiedInfo.classList.remove('d-none');
+                        }
+                        return;
+                    }
+
                     currentActiveCombobox = container;
                     openQuickAddModal(input.value.trim(), categorySelect ? categorySelect.value : '');
                 });
@@ -7997,6 +8062,21 @@
                 const currentVal = input.value.trim();
 
                 if (!items || items.length === 0) {
+                    if (isCreateMode) {
+                        if (currentVal.length < 2) {
+                            closeDropdown();
+                            return;
+                        }
+                        dropdown.innerHTML = `
+                            <div class="p-2 px-3 text-center text-success small">
+                                <i class="bi bi-check-circle me-1"></i>
+                                "<strong>${currentVal.replace(/</g, '&lt;')}</strong>" belum terdaftar &mdash; siap disimpan sebagai mitra baru.
+                            </div>
+                        `;
+                        dropdown.classList.remove('d-none');
+                        return;
+                    }
+
                     if (isPtCategory()) {
                         dropdown.innerHTML = `
                             <div class="p-3 text-center text-muted small">
@@ -8007,7 +8087,7 @@
                                         <i class="bi bi-check2-circle me-1"></i>Gunakan Manual
                                     </button>
                                     <button type="button" class="btn btn-primary btn-sm btn-open-modal-empty">
-                                        <i class="bi bi-plus-lg me-1"></i>Daftarkan ke Menu 02
+                                        <i class="bi bi-plus-lg me-1"></i>Daftarkan Mitra Baru
                                     </button>
                                 </div>
                             </div>
@@ -8018,7 +8098,7 @@
                                 <i class="bi bi-building-dash text-secondary fs-5 d-block mb-1"></i>
                                 Mitra "<strong>${currentVal.replace(/</g, '&lt;')}</strong>" belum ada di Master Data Mitra.<br>
                                 <button type="button" class="btn btn-primary btn-sm mt-2 btn-open-modal-empty">
-                                    <i class="bi bi-plus-lg me-1"></i>+ Daftarkan "${currentVal.replace(/</g, '&lt;')}" ke Master Data (Menu 02)
+                                    <i class="bi bi-plus-lg me-1"></i>Daftarkan "${currentVal.replace(/</g, '&lt;')}" sebagai Mitra Baru
                                 </button>
                             </div>
                         `;
@@ -8060,14 +8140,15 @@
                 let html = '<div class="list-group list-group-flush">';
                 items.forEach((item, idx) => {
                     let badgeEl = '';
-                    if (item.source === 'DATABASE_MASTER') {
-                        badgeEl = `<span class="badge bg-success text-white">Menu 02 (Master)</span>`;
+                    const isKnownMaster = item.is_registered || item.source === 'DATABASE_MASTER' || (window.__registeredPartnerKeys && window.__registeredPartnerKeys.has(normalizeMatchKey(item.nama)));
+                    if (isKnownMaster) {
+                        badgeEl = `<span class="badge bg-success text-white">Terdaftar</span>`;
                     } else {
                         badgeEl = item.kelompok === 'PTN' ? '<span class="badge bg-primary text-white">PTN</span>' : (item.kelompok === 'PTK' ? '<span class="badge bg-info text-dark">PTK</span>' : '<span class="badge bg-secondary text-white">PTS</span>');
                     }
 
                     html += `
-                        <a href="javascript:void(0)" class="list-group-item list-group-item-action py-2 px-3 partner-item text-start text-decoration-none" data-index="${idx}" data-name="${item.nama.replace(/"/g, '&quot;')}" data-kode="${item.kode || ''}" data-kota="${item.kota || ''}" data-provinsi="${item.provinsi || ''}" data-kelompok="${item.kelompok || ''}" data-source="${item.source || 'PDDIKTI'}">
+                        <a href="javascript:void(0)" class="list-group-item list-group-item-action py-2 px-3 partner-item text-start text-decoration-none" data-index="${idx}" data-name="${item.nama.replace(/"/g, '&quot;')}" data-category="${(item.category || '').replace(/"/g, '&quot;')}" data-status-ver="${(item.status_verification || '').replace(/"/g, '&quot;')}" data-registered="${isKnownMaster ? '1' : '0'}" data-kode="${item.kode || ''}" data-kota="${item.kota || ''}" data-provinsi="${item.provinsi || ''}" data-kelompok="${item.kelompok || ''}" data-source="${isKnownMaster ? 'DATABASE_MASTER' : (item.source || 'PDDIKTI')}">
                             <div class="d-flex justify-content-between align-items-center mb-0.5">
                                 <strong class="text-dark">${item.nama}</strong>
                                 ${badgeEl}
@@ -8088,6 +8169,8 @@
                         e.preventDefault();
                         selectPartner({
                             nama: this.getAttribute('data-name'),
+                            category: this.getAttribute('data-category'),
+                            status_verification: this.getAttribute('data-status-ver'),
                             kode: this.getAttribute('data-kode'),
                             kota: this.getAttribute('data-kota'),
                             provinsi: this.getAttribute('data-provinsi'),
@@ -8098,10 +8181,44 @@
                 });
             }
 
+            function normalizeMatchKey(str) {
+                return String(str || '').toLowerCase().replace(/[.,]+/g, '').replace(/\s+/g, ' ').trim();
+            }
+
+            function syncCategorySelectValue(targetCategory) {
+                if (!categorySelect || !targetCategory) return;
+                const pCatLower = targetCategory.toLowerCase();
+                for (let i = 0; i < categorySelect.options.length; i++) {
+                    const oVal = categorySelect.options[i].value.toLowerCase();
+                    if (oVal === pCatLower
+                        || (pCatLower.includes('perguruan tinggi') && oVal.includes('perguruan tinggi'))
+                        || (pCatLower.includes('pemerintah') && oVal.includes('pemerintah'))
+                        || (pCatLower.includes('bumn') && oVal.includes('bumn'))
+                        || ((pCatLower.includes('rumah sakit') || pCatLower.includes('kesehatan')) && oVal.includes('kesehatan'))
+                        || (pCatLower.includes('dudi') && oVal.includes('dudi'))) {
+                        categorySelect.selectedIndex = i;
+                        break;
+                    }
+                }
+            }
+
+            function isRegisteredPartnerKey(nameStr) {
+                return Boolean(window.__registeredPartnerKeys && window.__registeredPartnerKeys.has(normalizeMatchKey(nameStr)));
+            }
+
             function selectPartner(pt) {
+                const isKnownRegistered = Boolean(pt.is_registered || pt.source === 'DATABASE_MASTER' || isRegisteredPartnerKey(pt.nama));
                 input.value = pt.nama;
+                input.dataset.partnerMatched = '1';
+                input.dataset.partnerSource = isKnownRegistered ? 'DATABASE_MASTER' : (pt.source || 'PDDIKTI');
+                delete input.dataset.partnerConfirmed;
+                updateQuickAddBtnState(isKnownRegistered);
                 closeDropdown();
                 if (clearBtn) clearBtn.classList.remove('d-none');
+
+                if (pt.source === 'DATABASE_MASTER' && pt.category) {
+                    syncCategorySelectValue(pt.category);
+                }
 
                 // Autofill city if field exists in the form
                 if (form && pt.kota) {
@@ -8113,24 +8230,26 @@
 
                 if (verifiedInfo) {
                     if (pt.source === 'DATABASE_MASTER') {
+                        const statusLabel = pt.status_verification || 'Belum Diverifikasi';
+                        const statusBadge = statusLabel === 'Terverifikasi Sah' ? 'bg-success' : 'bg-secondary';
                         verifiedInfo.innerHTML = `
-                            <div class="alert alert-success py-1 px-2.5 small mb-0 d-inline-flex align-items-center gap-2 border shadow-sm">
+                            <div class="alert alert-success py-1 px-2 small mb-0 d-inline-flex align-items-center gap-2 border shadow-sm">
                                 <i class="bi bi-patch-check-fill text-success fs-6"></i>
                                 <div>
-                                    <strong>Terdaftar di Master Data Mitra (Menu 02):</strong> 
-                                    ${pt.kota ? `${pt.kota}, ` : ''}${pt.provinsi} &bull; 
-                                    Status: <span class="badge bg-success">Sah &amp; Terverifikasi</span>
+                                    <strong>${isCreateMode ? 'Sudah Terdaftar di Master Data:' : 'Terdaftar di Master Data Mitra:'}</strong>
+                                    ${pt.kota ? `${pt.kota}, ` : ''}${pt.provinsi} &bull;
+                                    Status: <span class="badge ${statusBadge}">${statusLabel}</span>
                                 </div>
                             </div>
                         `;
                     } else {
                         verifiedInfo.innerHTML = `
-                            <div class="alert alert-success py-1 px-2.5 small mb-0 d-inline-flex align-items-center gap-2 border shadow-sm">
+                            <div class="alert alert-success py-1 px-2 small mb-0 d-inline-flex align-items-center gap-2 border shadow-sm">
                                 <i class="bi bi-patch-check-fill text-success fs-6"></i>
                                 <div>
-                                    <strong>Terverifikasi PDDikti:</strong> 
+                                    <strong>Terverifikasi PDDikti:</strong>
                                     ${pt.kode ? `Kode: <code class="text-dark fw-bold">${pt.kode}</code> &bull; ` : ''}
-                                    ${pt.kota ? `${pt.kota}, ` : ''}${pt.provinsi} &bull; 
+                                    ${pt.kota ? `${pt.kota}, ` : ''}${pt.provinsi} &bull;
                                     Status: <span class="badge bg-success">${pt.kelompok}</span>
                                 </div>
                             </div>
@@ -8167,6 +8286,8 @@
                 });
             }
 
+            let lastCandidateItems = [];
+
             function fetchPartners(q) {
                 let url = '';
                 if (isPtCategory()) {
@@ -8179,6 +8300,7 @@
                 fetch(url)
                     .then(res => res.json())
                     .then(data => {
+                        lastCandidateItems = Array.isArray(data) ? data : [];
                         openDropdown(data, q);
                     })
                     .catch(err => {
@@ -8187,7 +8309,17 @@
             }
 
             input.addEventListener('input', function() {
+                delete input.dataset.partnerConfirmed;
                 const val = this.value.trim();
+                if (val.length > 0 && isRegisteredPartnerKey(val)) {
+                    input.dataset.partnerMatched = '1';
+                    input.dataset.partnerSource = 'DATABASE_MASTER';
+                    updateQuickAddBtnState(true);
+                } else {
+                    delete input.dataset.partnerMatched;
+                    delete input.dataset.partnerSource;
+                    updateQuickAddBtnState(false);
+                }
                 if (val.length > 0) {
                     if (clearBtn) clearBtn.classList.remove('d-none');
                 } else {
@@ -8222,9 +8354,58 @@
                 }
             });
 
+            // Auto-resolve & anti-human-error notice saat keluar dari kolom tanpa klik dropdown
+            input.addEventListener('blur', function() {
+                if (isCreateMode || isManualMode) return;
+                const typedVal = this.value.replace(/\s+/g, ' ').trim();
+                if (typedVal.length < 2 || this.dataset.partnerMatched === '1') return;
+
+                setTimeout(async () => {
+                    if (document.activeElement === input || this.dataset.partnerMatched === '1') return;
+                    const typedKey = normalizeMatchKey(typedVal);
+                    try {
+                        const res = await fetch('/simkerma/api/partners?q=' + encodeURIComponent(typedVal));
+                        const masterMatches = await res.json();
+                        const exact = Array.isArray(masterMatches)
+                            ? masterMatches.find(m => normalizeMatchKey(m.nama) === typedKey)
+                            : null;
+                        if (exact) {
+                            selectPartner(exact);
+                            return;
+                        }
+                        if (isPtCategory()) {
+                            const ptRes = await fetch('/simkerma/api/universities?q=' + encodeURIComponent(typedVal));
+                            const ptMatches = await ptRes.json();
+                            const exactPt = Array.isArray(ptMatches)
+                                ? ptMatches.find(m => normalizeMatchKey(m.nama) === typedKey)
+                                : null;
+                            if (exactPt) {
+                                selectPartner(exactPt);
+                                return;
+                            }
+                        }
+                        if (verifiedInfo) {
+                            verifiedInfo.innerHTML = `
+                                <div class="alert alert-warning py-1 px-2 small mb-0 d-inline-flex align-items-center gap-2 border">
+                                    <i class="bi bi-exclamation-triangle-fill text-warning fs-6"></i>
+                                    <div>
+                                        Mitra belum dipilih dari daftar. Pilih mitra terdaftar atau klik <strong>Tambah Mitra</strong> agar tidak membuat entri kosong baru.
+                                    </div>
+                                </div>
+                            `;
+                            verifiedInfo.classList.remove('d-none');
+                        }
+                    } catch (e) {}
+                }, 220);
+            });
+
             if (clearBtn) {
                 clearBtn.addEventListener('click', function() {
                     input.value = '';
+                    delete input.dataset.partnerMatched;
+                    delete input.dataset.partnerSource;
+                    delete input.dataset.partnerConfirmed;
+                    updateQuickAddBtnState(false);
                     input.focus();
                     clearBtn.classList.add('d-none');
                     if (verifiedInfo) verifiedInfo.classList.add('d-none');
@@ -8255,14 +8436,48 @@
                     activeIndex = (activeIndex - 1 + items.length) % items.length;
                     highlightItem(items);
                 } else if (e.key === 'Enter') {
+                    e.preventDefault();
                     if (activeIndex >= 0 && activeIndex < items.length) {
-                        e.preventDefault();
                         items[activeIndex].click();
+                    } else {
+                        activeIndex = 0;
+                        highlightItem(items);
                     }
                 } else if (e.key === 'Escape') {
                     closeDropdown();
                 }
             });
+
+            // Cegah submit langsung tanpa sengaja bila ada mitra serupa belum dipilih
+            if (form && !isCreateMode) {
+                form.addEventListener('submit', async function(e) {
+                    const typedVal = input.value.trim();
+                    if (!typedVal || isManualMode || input.dataset.partnerMatched === '1' || input.dataset.partnerConfirmed === '1') {
+                        return;
+                    }
+                    if (lastCandidateItems.length > 0 && typeof Swal !== 'undefined') {
+                        e.preventDefault();
+                        const topMatch = lastCandidateItems[0];
+                        const result = await Swal.fire({
+                            icon: 'warning',
+                            title: 'Konfirmasi Nama Mitra',
+                            html: `Anda belum memilih mitra dari daftar saran. Ditemukan mitra serupa:<br><strong>${topMatch.nama}</strong><br><small class="text-muted">Memilih dari daftar mencegah duplikat mitra kosong.</small>`,
+                            showCancelButton: true,
+                            showDenyButton: true,
+                            confirmButtonText: `Gunakan "${topMatch.nama.slice(0, 28)}"`,
+                            denyButtonText: 'Tetap Simpan Sesuai Ketikan',
+                            cancelButtonText: 'Periksa Lagi'
+                        });
+                        if (result.isConfirmed) {
+                            selectPartner(topMatch);
+                            form.submit();
+                        } else if (result.isDenied) {
+                            input.dataset.partnerConfirmed = '1';
+                            form.submit();
+                        }
+                    }
+                });
+            }
 
             function highlightItem(items) {
                 items.forEach((item, idx) => {
@@ -8275,8 +8490,13 @@
                 });
             }
 
-            // Initial UI check
+            // Initial UI check (juga deteksi mitra jika input sudah terisi sebelumnya)
             updateCategoryUI();
+            if (!isCreateMode && input.value.trim().length > 0 && isRegisteredPartnerKey(input.value.trim())) {
+                input.dataset.partnerMatched = '1';
+                input.dataset.partnerSource = 'DATABASE_MASTER';
+                updateQuickAddBtnState(true);
+            }
         }
 
         // Robust Bootstrap 5.0 compatible modal helpers
@@ -8336,12 +8556,14 @@
             }, 300);
         }
 
-        function openQuickAddModal(prefillName, prefillCategory) {
-            const modalEl = document.getElementById('quickAddPartnerModal');
+        function resetAndPrepareQuickAddModal(modalEl, prefillName, prefillCategory) {
             if (!modalEl) return;
+            const quickFormEl = modalEl.querySelector('#quickAddPartnerForm');
+            if (quickFormEl) quickFormEl.reset();
 
             const nameInput = modalEl.querySelector('#quick_partner_name');
             const catSelect = modalEl.querySelector('#quick_partner_category');
+            const scopeSelect = modalEl.querySelector('#quick_partner_scope');
             const alertBox = modalEl.querySelector('#quickAddAlert');
             if (alertBox) alertBox.classList.add('d-none');
 
@@ -8349,24 +8571,44 @@
                 nameInput.value = prefillName;
             }
             if (catSelect && prefillCategory) {
+                const targetLower = prefillCategory.toLowerCase();
                 for (let i = 0; i < catSelect.options.length; i++) {
-                    if (catSelect.options[i].value === prefillCategory || catSelect.options[i].text.includes(prefillCategory)) {
+                    const optVal = catSelect.options[i].value.toLowerCase();
+                    const optText = catSelect.options[i].text.toLowerCase();
+                    if (optVal === targetLower || optText.includes(targetLower) || targetLower.includes('pemerintah') && optVal.includes('pemerintah') || targetLower.includes('bumn') && optVal.includes('bumn') || targetLower.includes('kesehatan') && optVal.includes('kesehatan')) {
                         catSelect.selectedIndex = i;
                         break;
                     }
                 }
             }
+            if (catSelect && scopeSelect) {
+                scopeSelect.value = catSelect.value.toLowerCase().includes('luar negeri')
+                    ? 'Internasional'
+                    : 'Dalam Negeri (Nasional/Lokal)';
+            }
+        }
 
+        function openQuickAddModal(prefillName, prefillCategory) {
+            const modalEl = document.getElementById('quickAddPartnerModal');
+            if (!modalEl) return;
+            resetAndPrepareQuickAddModal(modalEl, prefillName, prefillCategory);
             showModalSafe(modalEl);
         }
 
         // Listener saat Modal Quick Add dibuka (baik via data-bs-toggle maupun script)
         const quickModalEl = document.getElementById('quickAddPartnerModal');
         if (quickModalEl) {
-            quickModalEl.addEventListener('show.bs.modal', function(e) {
-                const alertBox = quickModalEl.querySelector('#quickAddAlert');
-                if (alertBox) alertBox.classList.add('d-none');
+            const qCat = quickModalEl.querySelector('#quick_partner_category');
+            const qScope = quickModalEl.querySelector('#quick_partner_scope');
+            if (qCat && qScope) {
+                qCat.addEventListener('change', function() {
+                    qScope.value = this.value.toLowerCase().includes('luar negeri')
+                        ? 'Internasional'
+                        : 'Dalam Negeri (Nasional/Lokal)';
+                });
+            }
 
+            quickModalEl.addEventListener('show.bs.modal', function(e) {
                 let trigger = e.relatedTarget;
                 let container = null;
                 if (trigger && typeof trigger.closest === 'function') {
@@ -8379,36 +8621,30 @@
                     container = document.querySelector('.hybrid-partner-combobox');
                 }
 
+                let pName = '';
+                let pCat = '';
                 if (container) {
                     currentActiveCombobox = container;
                     const input = container.querySelector('.smart-partner-input');
+                    if (input && input.dataset.partnerMatched === '1' && input.dataset.partnerSource === 'DATABASE_MASTER') {
+                        e.preventDefault();
+                        return;
+                    }
                     const form = container.closest('form');
                     const catSelect = form ? form.querySelector('[name="category"]') : null;
-
-                    const nameInput = quickModalEl.querySelector('#quick_partner_name');
-                    const modalCatSelect = quickModalEl.querySelector('#quick_partner_category');
-
-                    if (nameInput && input && input.value.trim()) {
-                        nameInput.value = input.value.trim();
-                    }
-                    if (modalCatSelect && catSelect && catSelect.value) {
-                        for (let i = 0; i < modalCatSelect.options.length; i++) {
-                            if (modalCatSelect.options[i].value === catSelect.value || modalCatSelect.options[i].text.includes(catSelect.value)) {
-                                modalCatSelect.selectedIndex = i;
-                                break;
-                            }
-                        }
-                    }
+                    pName = input ? input.value.trim() : '';
+                    pCat = catSelect ? catSelect.value : '';
                 }
+                resetAndPrepareQuickAddModal(quickModalEl, pName, pCat);
             });
         }
 
-        // Global delegated click listener for quick add button
+        // Fallback click hanya jika tombol berada di luar initHybridSmartCombobox
         document.addEventListener('click', function(e) {
             const btn = e.target.closest('.btn-open-quick-add');
             if (btn) {
                 const container = btn.closest('.hybrid-partner-combobox');
-                if (container) {
+                if (container && !container.dataset.comboboxInitialized) {
                     currentActiveCombobox = container;
                     const input = container.querySelector('.smart-partner-input');
                     const form = container.closest('form');
@@ -8442,15 +8678,27 @@
                         'Accept': 'application/json'
                     }
                 })
-                .then(res => res.json())
+                .then(async res => {
+                    const data = await res.json().catch(() => null);
+                    if (!res.ok) {
+                        const errMsg = (data && data.message)
+                            ? data.message
+                            : (res.status === 419 ? 'Sesi halaman habis, silakan muat ulang halaman.' : `Gagal menyimpan (HTTP ${res.status}).`);
+                        throw new Error(errMsg);
+                    }
+                    return data;
+                })
                 .then(data => {
                     if (submitBtn) {
                         submitBtn.disabled = false;
                         submitBtn.innerHTML = '<i class="bi bi-save me-1"></i> Simpan ke Master Data Mitra (Menu 02)';
                     }
 
-                    if (data.success && data.partner) {
+                    if (data && data.success && data.partner) {
                         const partner = data.partner;
+                        if (window.__registeredPartnerKeys && partner.name) {
+                            window.__registeredPartnerKeys.add(String(partner.name).toLowerCase().replace(/[.,]+/g, '').replace(/\s+/g, ' ').trim());
+                        }
                         // Close modal safely
                         const modalEl = document.getElementById('quickAddPartnerModal');
                         hideModalSafe(modalEl);
@@ -8462,8 +8710,47 @@
                             const verifiedInfo = targetCombobox.querySelector('.partner-verified-info');
                             const clearBtn = targetCombobox.querySelector('.btn-clear-partner');
 
-                            if (input) input.value = partner.name;
+                            if (input) {
+                                input.value = partner.name;
+                                input.dataset.partnerMatched = '1';
+                                input.dataset.partnerSource = 'DATABASE_MASTER';
+                                delete input.dataset.partnerConfirmed;
+                            }
+                            const quickBtn = targetCombobox.querySelector('.btn-open-quick-add');
+                            if (quickBtn) {
+                                quickBtn.classList.remove('btn-primary');
+                                quickBtn.classList.add('btn-outline-success');
+                                quickBtn.innerHTML = '<i class="bi bi-patch-check-fill me-1"></i> Sudah Terdaftar';
+                                quickBtn.title = 'Mitra ini sudah terdaftar di Master Data';
+                            }
                             if (clearBtn) clearBtn.classList.remove('d-none');
+
+                            // Sync category & city back to parent form
+                            const parentForm = targetCombobox.closest('form');
+                            if (parentForm) {
+                                const parentCat = parentForm.querySelector('[name="category"]');
+                                if (parentCat && partner.category) {
+                                    const pCatLower = partner.category.toLowerCase();
+                                    for (let i = 0; i < parentCat.options.length; i++) {
+                                        const oVal = parentCat.options[i].value.toLowerCase();
+                                        if (oVal === pCatLower
+                                            || (pCatLower.includes('perguruan tinggi') && oVal.includes('perguruan tinggi'))
+                                            || (pCatLower.includes('pemerintah') && oVal.includes('pemerintah'))
+                                            || (pCatLower.includes('bumn') && oVal.includes('bumn'))
+                                            || ((pCatLower.includes('rumah sakit') || pCatLower.includes('kesehatan')) && oVal.includes('kesehatan'))
+                                            || (pCatLower.includes('dudi') && oVal.includes('dudi'))) {
+                                            parentCat.selectedIndex = i;
+                                            break;
+                                        }
+                                    }
+                                }
+                                if (partner.city) {
+                                    const cityInput = parentForm.querySelector('[name="city"]');
+                                    if (cityInput && !cityInput.value) {
+                                        cityInput.value = partner.city;
+                                    }
+                                }
+                            }
 
                             // Update datalist if present
                             const datalist = targetCombobox.querySelector('datalist');
@@ -8475,40 +8762,32 @@
                             }
 
                             if (verifiedInfo) {
+                                const verStatusText = partner.status_verification || 'Belum Diverifikasi';
                                 verifiedInfo.innerHTML = `
-                                    <div class="alert alert-success py-1 px-2.5 small mb-0 d-inline-flex align-items-center gap-2 border shadow-sm">
+                                    <div class="alert alert-success py-1 px-2 small mb-0 d-inline-flex align-items-center gap-2 border shadow-sm">
                                         <i class="bi bi-patch-check-fill text-success fs-6"></i>
                                         <div>
-                                            <strong>Tersimpan di Master Data Mitra (Menu 02):</strong> 
-                                            ${partner.category} &bull; ${partner.city || 'Kota Manado'} &bull; Status: Sah
+                                            <strong>Tersimpan di Master Data Mitra:</strong>
+                                            ${partner.category} &bull; ${partner.city || 'Kota Manado'} &bull; Status: ${verStatusText}
                                         </div>
                                     </div>
                                 `;
                                 verifiedInfo.classList.remove('d-none');
-                            }
-
-                            // Autofill city if field exists in the form
-                            const form = targetCombobox.closest('form');
-                            if (form && partner.city) {
-                                const cityInput = form.querySelector('[name="city"]');
-                                if (cityInput && !cityInput.value) {
-                                    cityInput.value = partner.city;
-                                }
                             }
                         }
 
                         if (typeof Swal !== 'undefined') {
                             Swal.fire({
                                 icon: 'success',
-                                title: 'Mitra Tersimpan di Menu 02!',
-                                text: `Data mitra "${partner.name}" berhasil disimpan ke Master Data (Menu 02) dan langsung terpilih di formulir.`,
-                                timer: 2500,
+                                title: data.is_existing ? 'Mitra Ditemukan & Dipilih' : 'Mitra Baru Tersimpan!',
+                                text: `Data mitra "${partner.name}" siap digunakan pada formulir.`,
+                                timer: 2400,
                                 showConfirmButton: false
                             });
                         }
                     } else {
                         if (alertBox) {
-                            alertBox.innerText = data.message || 'Gagal menyimpan data mitra.';
+                            alertBox.innerText = (data && data.message) || 'Gagal menyimpan data mitra.';
                             alertBox.classList.remove('d-none');
                         }
                     }
@@ -8519,7 +8798,7 @@
                         submitBtn.innerHTML = '<i class="bi bi-save me-1"></i> Simpan ke Master Data Mitra (Menu 02)';
                     }
                     if (alertBox) {
-                        alertBox.innerText = 'Terjadi kesalahan sistem saat menyimpan mitra ke database.';
+                        alertBox.innerText = err.message || 'Terjadi kesalahan sistem saat menyimpan mitra ke database.';
                         alertBox.classList.remove('d-none');
                     }
                 });
@@ -8540,6 +8819,12 @@
         document.addEventListener('shown.bs.modal', function() {
             initAllComboboxes();
         });
+
+        @if ($errors->any() && session('open_create_partner_modal'))
+        document.addEventListener('DOMContentLoaded', function() {
+            showModalSafe(document.getElementById('createPartnerModal'));
+        });
+        @endif
     })();
     </script>
     @endpush

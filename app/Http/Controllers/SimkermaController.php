@@ -361,7 +361,7 @@ class SimkermaController extends Controller
 
         [$newId, $regId] = $this->generateUniqueDocId();
         $typePrefix = ($docType === 'MoU') ? 'MoU' : (($docType === 'IA') ? 'IA' : 'MoA');
-        $partnerName = $request->input('partner_name', 'Mitra Baru');
+        $partnerName = preg_replace('/\s+/', ' ', trim((string)$request->input('partner_name', 'Mitra Baru'))) ?: 'Mitra Baru';
         $inputDocNumber = trim((string)$request->input('doc_number', ''));
         $inputPartnerDocNumber = trim((string)$request->input('partner_doc_number', ''));
 
@@ -436,6 +436,14 @@ class SimkermaController extends Controller
             $picSecondParty, $startDate, $endDate, $nominalValue,
             $description, $validity, $scope, $paperSize, $warningThreshold
         ) {
+            // Selesaikan/cocokkan mitra ke Master Data terlebih dahulu agar nama & kategori kanonis
+            $resolvedPartner = Partner::syncFromDocument(
+                $partnerName,
+                $request->input('category', 'DUDI / Swasta'),
+                $picSecondParty,
+                $scope
+            );
+
             $document = Document::create([
                 'doc_id' => $newId,
                 'reg_id' => $regId,
@@ -447,8 +455,8 @@ class SimkermaController extends Controller
                 'first_party_signer' => $firstPartySigner,
                 'first_party_position' => $firstPartyPosition,
                 'collab_unit' => null,
-                'partner_name' => $partnerName,
-                'partner_category' => $request->input('category') ?: 'DUDI / Swasta',
+                'partner_name' => $resolvedPartner->name,
+                'partner_category' => $resolvedPartner->category,
                 'second_party_signer' => $secondPartySigner,
                 'second_party_position' => $secondPartyPosition,
                 'pic_first_party' => $picFirstParty,
@@ -508,17 +516,9 @@ class SimkermaController extends Controller
                 'event' => 'CREATE_DRAFT',
                 'from_status' => '-',
                 'to_status' => 'DRAFT',
-                'notes' => 'Penyusunan naskah draf baru ' . $docType . ' bersama ' . $partnerName . ($parentMou !== '-' ? ' (Menginduk ke: ' . $parentMou . ')' : '') . '. Berkas draf siap diajukan untuk penelaahan legal.',
+                'notes' => 'Penyusunan naskah draf baru ' . $docType . ' bersama ' . $resolvedPartner->name . ($parentMou !== '-' ? ' (Menginduk ke: ' . $parentMou . ')' : '') . '. Berkas draf siap diajukan untuk penelaahan legal.',
                 'timestamp_wita' => now()->format('Y-m-d H:i:s') . ' WITA',
             ]);
-
-            // Sinkronisasi otomatis ke Master Data Mitra (Menu 2)
-            Partner::syncFromDocument(
-                $partnerName,
-                $request->input('category', 'DUDI / Swasta'),
-                $picSecondParty,
-                $scope
-            );
 
             return $document;
         });
@@ -558,7 +558,7 @@ class SimkermaController extends Controller
         ]);
 
         [$newId, $regId] = $this->generateUniqueDocId();
-        $partnerName = $request->input('partner_name', 'Mitra Kerja Sama Lampau');
+        $partnerName = preg_replace('/\s+/', ' ', trim((string)$request->input('partner_name', 'Mitra Kerja Sama Lampau'))) ?: 'Mitra Kerja Sama Lampau';
         $rawPartnerDocNumber = trim((string)$request->input('partner_doc_number', ''));
         $partnerDocNumber = ($rawPartnerDocNumber !== '') ? $rawPartnerDocNumber : '-';
         $unitMain = $request->input('unit_main', 'Fakultas Ilmu Komputer');
@@ -589,6 +589,13 @@ class SimkermaController extends Controller
                 $docNumber = sprintf('%03d/UNIPAR/IA/X/2026', rand(360, 499));
             } while (Document::where('doc_number', $docNumber)->exists());
 
+            $resolvedPartner = Partner::syncFromDocument(
+                $partnerName,
+                $request->input('category', 'DUDI / Swasta'),
+                $picSecondParty,
+                $topic
+            );
+
             $document = Document::create([
                 'doc_id' => $newId,
                 'reg_id' => $regId,
@@ -601,8 +608,8 @@ class SimkermaController extends Controller
                 'first_party_signer' => $firstPartySigner,
                 'first_party_position' => $firstPartyPosition,
                 'collab_unit' => $unitCollab,
-                'partner_name' => $partnerName,
-                'partner_category' => $request->input('category') ?: 'DUDI / Swasta',
+                'partner_name' => $resolvedPartner->name,
+                'partner_category' => $resolvedPartner->category,
                 'second_party_signer' => $secondPartySigner,
                 'second_party_position' => $secondPartyPosition,
                 'pic_first_party' => $picFirstParty,
@@ -663,17 +670,9 @@ class SimkermaController extends Controller
                 'event' => 'CREATE_DRAFT',
                 'from_status' => '-',
                 'to_status' => 'DRAFT',
-                'notes' => 'Penyusunan dokumen lampau (legacy) bersama ' . $partnerName . '. QR Code registrasi resmi diterbitkan dalam status DRAFT.',
+                'notes' => 'Penyusunan dokumen lampau (legacy) bersama ' . $resolvedPartner->name . '. QR Code registrasi resmi diterbitkan dalam status DRAFT.',
                 'timestamp_wita' => now()->format('Y-m-d H:i:s') . ' WITA',
             ]);
-
-            // Sinkronisasi otomatis ke Master Data Mitra (Menu 2)
-            Partner::syncFromDocument(
-                $partnerName,
-                $request->input('category', 'DUDI / Swasta'),
-                $picSecondParty,
-                $topic
-            );
 
             return $document;
         });
@@ -1217,19 +1216,53 @@ class SimkermaController extends Controller
     public function storePartner(Request $request)
     {
         $isAjax = $request->ajax() || $request->wantsJson() || $request->input('is_ajax');
+        $cleanOrNull = fn(string $key): ?string => trim((string)$request->input($key, '')) !== '' ? trim((string)$request->input($key)) : null;
 
-        $name = trim((string)$request->input('name', ''));
-        $category = $request->input('category', 'DUDI / Swasta');
+        $normalizedName = preg_replace('/\s+/', ' ', trim((string)$request->input('name', '')));
+        $request->merge(['name' => $normalizedName]);
 
-        if (empty($name)) {
+        $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
+            'name' => 'required|string|max:255',
+            'category' => 'required|string|in:' . implode(',', array_keys(Partner::OFFICIAL_CATEGORIES)),
+            'scope_coverage' => 'nullable|string|max:100',
+            'city' => 'nullable|string|max:120',
+            'address' => 'nullable|string|max:1000',
+            'phone' => 'nullable|string|max:60',
+            'email' => 'nullable|email|max:255',
+            'pic_name' => 'nullable|string|max:150',
+            'pic_title' => 'nullable|string|max:150',
+            'pic_contact' => 'nullable|string|max:100',
+            'profile_desc' => 'nullable|string|max:2000',
+            'status_verification' => 'nullable|string|in:' . implode(',', Partner::VERIFICATION_STATUSES),
+        ], [
+            'name.required' => 'Nama lembaga / instansi mitra wajib diisi.',
+            'name.max' => 'Nama mitra maksimal 255 karakter.',
+            'category.required' => 'Kategori mitra wajib dipilih.',
+            'category.in' => 'Kategori mitra tidak valid.',
+            'email.email' => 'Format email resmi kemitraan tidak valid.',
+        ]);
+
+        if ($validator->fails()) {
+            $firstError = $validator->errors()->first();
             if ($isAjax) {
-                return response()->json(['success' => false, 'message' => 'Nama mitra wajib diisi.'], 422);
+                return response()->json([
+                    'success' => false,
+                    'message' => $firstError,
+                    'errors' => $validator->errors(),
+                ], 422);
             }
-            return redirect()->back()->with('flash', ['type' => 'danger', 'msg' => 'Nama mitra wajib diisi.']);
+            return redirect()->route('simkerma.index', ['menu' => 2])
+                ->withInput()
+                ->withErrors($validator)
+                ->with('open_create_partner_modal', true)
+                ->with('flash', ['type' => 'danger', 'msg' => $firstError]);
         }
 
-        // Cek jika nama mitra sudah pernah terdaftar di database
-        $existing = Partner::where('name', $name)->first();
+        $name = $normalizedName;
+        $category = $request->input('category', 'DUDI / Swasta');
+
+        // Cek jika nama mitra sudah pernah terdaftar (case-insensitive & normalisasi spasi)
+        $existing = Partner::whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower($name)])->first();
         if ($existing) {
             if ($isAjax) {
                 return response()->json([
@@ -1248,7 +1281,6 @@ class SimkermaController extends Controller
 
         $activeRole = session('active_role', auth()->check() ? auth()->user()->role : 'ADMIN');
         $canVerify = in_array($activeRole, ['MASTER', 'ADMIN', 'LEGAL'], true);
-        $cleanOrNull = fn(string $key): ?string => trim((string)$request->input($key, '')) !== '' ? trim((string)$request->input($key)) : null;
 
         $scopeCoverage = $cleanOrNull('scope_coverage')
             ?: ((stripos($name, 'international') !== false || stripos($category, 'luar') !== false)
@@ -1287,7 +1319,7 @@ class SimkermaController extends Controller
         return redirect()->route('simkerma.index', ['menu' => 2])
             ->with('flash', [
                 'type' => 'success',
-                'msg' => "Data mitra baru '{$partner->name}' berhasil didaftarkan secara mandiri ke basis data SIMKERMA."
+                'msg' => "Data mitra baru '{$partner->name}' berhasil didaftarkan ke Master Data Mitra."
             ]);
     }
 
@@ -1498,15 +1530,19 @@ class SimkermaController extends Controller
             }
         }
 
-        $document->update($updateData);
-
-        // Sinkronisasi nama/kategori mitra jika diubah
+        // Sinkronisasi aman ke Master Data Mitra sebelum menyimpan dokumen agar nama & kategori kanonis
         if (!$isFrozen && $request->filled('partner_name')) {
-            Partner::updateOrCreate(
-                ['name' => $request->input('partner_name')],
-                ['category' => $category]
+            $resolvedPartner = Partner::syncFromDocument(
+                preg_replace('/\s+/', ' ', trim((string)$request->input('partner_name'))),
+                $category,
+                $updateData['pic_second_party'] ?? null,
+                $updateData['scope'] ?? null
             );
+            $updateData['partner_name'] = $resolvedPartner->name;
+            $updateData['partner_category'] = $resolvedPartner->category;
         }
+
+        $document->update($updateData);
 
         $changeSummary = count($diffItems) > 0
             ? ' Perubahan: [' . implode('; ', $diffItems) . '].'
@@ -1726,7 +1762,7 @@ class SimkermaController extends Controller
 
         [$newId, $regId] = $this->generateUniqueDocId();
         $docType = $request->input('doc_type', 'MoU');
-        $partnerName = $request->input('partner_name', 'Mitra Lampau');
+        $partnerName = preg_replace('/\s+/', ' ', trim((string)$request->input('partner_name', 'Mitra Lampau'))) ?: 'Mitra Lampau';
         $rawDocNumber = trim((string)$request->input('doc_number', ''));
         $docNumber = ($rawDocNumber !== '') ? $rawDocNumber : '-';
         $rawPartnerDocNumber = trim((string)$request->input('partner_doc_number', ''));
@@ -1797,6 +1833,13 @@ class SimkermaController extends Controller
             $validity, $scope, $paperSize, $warningThreshold, $initialStatus,
             $unit, $category
         ) {
+            $resolvedPartner = Partner::syncFromDocument(
+                $partnerName,
+                $category,
+                $request->input('pic_second_party'),
+                $scope
+            );
+
             $document = Document::create([
                 'doc_id' => $newId,
                 'reg_id' => $regId,
@@ -1807,8 +1850,8 @@ class SimkermaController extends Controller
                 'unit' => $unit,
                 'first_party_signer' => $firstPartySigner,
                 'collab_unit' => null,
-                'partner_name' => $partnerName,
-                'partner_category' => $category,
+                'partner_name' => $resolvedPartner->name,
+                'partner_category' => $resolvedPartner->category,
                 'second_party_signer' => $secondPartySigner,
                 'pic_first_party' => $request->input('pic_first_party'),
                 'pic_second_party' => $request->input('pic_second_party'),
@@ -1867,17 +1910,9 @@ class SimkermaController extends Controller
                 'event' => 'RECORD_HISTORICAL_DATA',
                 'from_status' => '-',
                 'to_status' => $initialStatus,
-                'notes' => 'Pencatatan naskah kerja sama lampau (pra-sistem) ' . $docType . ' bersama ' . $partnerName . ' (' . $docNumber . '). Status awal ditetapkan: ' . $initialStatus . '.',
+                'notes' => 'Pencatatan naskah kerja sama lampau (pra-sistem) ' . $docType . ' bersama ' . $resolvedPartner->name . ' (' . $docNumber . '). Status awal ditetapkan: ' . $initialStatus . '.',
                 'timestamp_wita' => now()->format('Y-m-d H:i:s') . ' WITA',
             ]);
-
-            // Sinkronisasi otomatis ke Master Data Mitra (Menu 2)
-            Partner::syncFromDocument(
-                $partnerName,
-                $category,
-                $request->input('pic_second_party'),
-                $scope
-            );
 
             return $document;
         });
@@ -1970,6 +2005,28 @@ class SimkermaController extends Controller
             return response()->json([]);
         }
 
+        $registeredByNorm = Partner::all(['id', 'name', 'category', 'status_verification'])
+            ->keyBy(fn($p) => Partner::normalizeNameForMatch($p->name));
+
+        $formatPt = function(array $pt) use ($registeredByNorm): array {
+            $name = $pt['nama'] ?? '';
+            $reg = $registeredByNorm->get(Partner::normalizeNameForMatch($name));
+            return [
+                'id' => $name,
+                'text' => $name,
+                'nama' => $name,
+                'kode' => $pt['kode'] ?? '',
+                'bentuk' => $pt['bentuk'] ?? 'Universitas',
+                'kota' => $pt['kabupatenKota'] ?? 'Kota Manado',
+                'provinsi' => $pt['provinsi'] ?? 'Sulawesi Utara',
+                'kelompok' => $pt['kelompok'] ?? 'PTS',
+                'is_registered' => (bool) $reg,
+                'source' => $reg ? 'DATABASE_MASTER' : 'PDDIKTI',
+                'category' => $reg ? $reg->category : 'Perguruan Tinggi Dalam Negeri',
+                'status_verification' => $reg ? ($reg->status_verification ?: 'Belum Diverifikasi') : null,
+            ];
+        };
+
         if (empty($query)) {
             // Berikan saran prioritas: Kampus lokal Sulawesi Utara & mitra populer
             $priorities = [
@@ -1994,16 +2051,7 @@ class SimkermaController extends Controller
                 $nameLower = strtolower($pt['nama'] ?? '');
                 $provLower = strtolower($pt['provinsi'] ?? '');
                 if (in_array($nameLower, $priorities) || str_contains($provLower, 'sulawesi utara')) {
-                    $results[] = [
-                        'id' => $pt['nama'],
-                        'text' => $pt['nama'],
-                        'nama' => $pt['nama'],
-                        'kode' => $pt['kode'] ?? '',
-                        'bentuk' => $pt['bentuk'] ?? 'Universitas',
-                        'kota' => $pt['kabupatenKota'] ?? 'Kota Manado',
-                        'provinsi' => $pt['provinsi'] ?? 'Sulawesi Utara',
-                        'kelompok' => $pt['kelompok'] ?? 'PTS',
-                    ];
+                    $results[] = $formatPt($pt);
                     if (count($results) >= $limit) {
                         break;
                     }
@@ -2033,16 +2081,7 @@ class SimkermaController extends Controller
             }
 
             if ($matched) {
-                $results[] = [
-                    'id' => $name,
-                    'text' => $name,
-                    'nama' => $name,
-                    'kode' => $kode,
-                    'bentuk' => $pt['bentuk'] ?? 'Universitas',
-                    'kota' => $kota,
-                    'provinsi' => $prov,
-                    'kelompok' => $pt['kelompok'] ?? 'PTS',
-                ];
+                $results[] = $formatPt($pt);
                 if (count($results) >= $limit) {
                     break;
                 }
@@ -2072,25 +2111,31 @@ class SimkermaController extends Controller
             });
         }
 
+        $partners = $dbQuery->orderBy('name', 'asc')->get();
+
         if (!empty($category) && stripos($category, 'semua') === false) {
-            $dbQuery->where('category', $category);
+            $targetGroup = Partner::normalizeCategoryGroup($category);
+            $partners = $partners->filter(function($p) use ($category, $targetGroup) {
+                return strcasecmp((string)$p->category, $category) === 0
+                    || Partner::normalizeCategoryGroup($p->category) === $targetGroup;
+            })->values();
         }
 
-        $partners = $dbQuery->orderBy('name', 'asc')->limit($limit)->get();
-
-        $results = $partners->map(function($p) {
+        $results = $partners->take($limit)->map(function($p) {
             return [
                 'id' => $p->name,
                 'text' => $p->name,
                 'nama' => $p->name,
                 'kode' => 'ID-' . str_pad($p->id, 4, '0', STR_PAD_LEFT),
                 'bentuk' => $p->category,
+                'category' => $p->category,
                 'kota' => $p->city ?: 'Kota Manado',
                 'provinsi' => $p->scope_coverage,
+                'status_verification' => $p->status_verification ?: 'Belum Diverifikasi',
                 'kelompok' => 'MITRA-UNIPAR',
                 'source' => 'DATABASE_MASTER'
             ];
-        });
+        })->values();
 
         return response()->json($results);
     }

@@ -154,7 +154,43 @@ class Partner extends Model
     }
 
     /**
-     * Sinkronisasi atau pembuatan entri mitra otomatis saat dokumen diajukan dari Menu 4.
+     * Normalisasi string nama mitra untuk perbandingan aman dari typo spasi/titik/kapitalisasi.
+     */
+    public static function normalizeNameForMatch(?string $name): string
+    {
+        $clean = preg_replace('/\s+/', ' ', mb_strtolower(trim((string) $name)));
+        $clean = preg_replace('/[.,]+/', '', $clean);
+        return trim((string) preg_replace('/\s+/', ' ', $clean));
+    }
+
+    /**
+     * Memetakan kategori pendek (Menu 4) ke kategori resmi OFFICIAL_CATEGORIES.
+     */
+    public static function mapToOfficialCategory(?string $category, ?string $partnerName = null): string
+    {
+        $raw = trim((string) $category);
+        if (array_key_exists($raw, self::OFFICIAL_CATEGORIES)) {
+            return $raw;
+        }
+
+        $lower = mb_strtolower($raw);
+        $nameLower = mb_strtolower((string) $partnerName);
+
+        return match (true) {
+            str_contains($lower, 'luar') || str_contains($nameLower, 'international') => 'Perguruan Tinggi Luar Negeri',
+            str_contains($lower, 'perguruan tinggi') => 'Perguruan Tinggi Dalam Negeri',
+            str_contains($lower, 'pemerintah') || str_contains($lower, 'pemda') => 'Pemerintah / Instansi Daerah',
+            str_contains($lower, 'bumn') || str_contains($lower, 'bumd') => 'BUMN / BUMD',
+            str_contains($lower, 'rumah sakit') || str_contains($lower, 'kesehatan') || str_contains($lower, 'puskesmas') => 'Rumah Sakit / Fasilitas Kesehatan',
+            str_contains($lower, 'sekolah') || str_contains($lower, 'madrasah') => 'Sekolah / Madrasah',
+            str_contains($lower, 'penelitian') || str_contains($lower, 'riset') => 'Lembaga Penelitian / Riset',
+            str_contains($lower, 'keagamaan') || str_contains($lower, 'komunitas') || str_contains($lower, 'organisasi') || $lower === 'lainnya' => 'Organisasi / Komunitas / Lainnya',
+            default => 'DUDI / Swasta',
+        };
+    }
+
+    /**
+     * Mencari mitra yang sudah ada secara toleran atau membuat entri mitra resmi baru.
      */
     public static function syncFromDocument(
         string $partnerName,
@@ -162,18 +198,36 @@ class Partner extends Model
         ?string $picName = null,
         ?string $scopeDesc = null
     ): self {
-        $cat = trim((string) ($category ?: 'DUDI / Swasta'));
-        $isIntl = stripos($partnerName, 'international') !== false || stripos($cat, 'luar') !== false;
+        $cleanName = preg_replace('/\s+/', ' ', trim($partnerName));
+        if ($cleanName === '') {
+            $cleanName = 'Mitra Kerja Sama';
+        }
 
-        return self::firstOrCreate(
-            ['name' => $partnerName],
-            [
-                'category' => $cat,
-                'scope_coverage' => $isIntl ? 'Internasional' : 'Dalam Negeri (Nasional/Lokal)',
-                'pic_name' => trim((string) $picName) !== '' ? trim((string) $picName) : null,
-                'profile_desc' => $scopeDesc ? ('Mitra institusi kerja sama dengan fokus: ' . $scopeDesc) : null,
-                'status_verification' => 'Belum Diverifikasi',
-            ]
-        );
+        // 1. Cek kecocokan persis case-insensitive
+        $existing = self::whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower($cleanName)])->first();
+
+        // 2. Cek kecocokan ternormalisasi (abaikan titik/koma & spasi ekstra)
+        if (!$existing) {
+            $targetKey = self::normalizeNameForMatch($cleanName);
+            $existing = self::query()->get()->first(function ($p) use ($targetKey) {
+                return self::normalizeNameForMatch($p->name) === $targetKey;
+            });
+        }
+
+        if ($existing) {
+            return $existing;
+        }
+
+        $officialCat = self::mapToOfficialCategory($category, $cleanName);
+        $isIntl = stripos($cleanName, 'international') !== false || stripos($officialCat, 'luar') !== false;
+
+        return self::create([
+            'name' => $cleanName,
+            'category' => $officialCat,
+            'scope_coverage' => $isIntl ? 'Internasional' : 'Dalam Negeri (Nasional/Lokal)',
+            'pic_name' => trim((string) $picName) !== '' ? trim((string) $picName) : null,
+            'profile_desc' => $scopeDesc ? ('Mitra institusi kerja sama dengan fokus: ' . $scopeDesc) : null,
+            'status_verification' => 'Belum Diverifikasi',
+        ]);
     }
 }

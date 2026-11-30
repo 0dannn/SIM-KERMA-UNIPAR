@@ -6,12 +6,13 @@
     <title>SIKERMA - Universitas Parna Raya</title>
 
     <!-- App favicon -->
-    <link rel="shortcut icon" href="{{ asset('partial/images/favicon.ico') }}">
+    <link rel="icon" type="image/png" href="{{ asset('images/logo-unipar.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/logo-unipar.png') }}">
 
-    <!-- Google Fonts: Plus Jakarta Sans -->
+    <!-- Google Fonts: Merriweather Sans & Plus Jakarta Sans -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Merriweather+Sans:wght@400;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
     <!-- Bootstrap CSS (Minia BS 5.0.2) -->
     <link href="{{ asset('partial/css/bootstrap.min.css') }}" rel="stylesheet">
@@ -23,17 +24,17 @@
 
     <style>
         :root {
-            --uni-navy: #0b1f3a;
-            --uni-navy-dark: #071529;
-            --uni-navy-soft: #eef2f8;
-            --uni-teal: #0f766e;
-            --uni-amber: #92400e;
-            --uni-gold: #d97706;
-            --uni-border: #cbd5e1;
-            --uni-border-soft: #e2e8f0;
-            --uni-bg: #f4f6f9;
-            --uni-text: #1e293b;
-            --uni-muted: #475569;
+            --base-700: #0a2140;
+            --base-600: #0c294f;
+            --base-500: #0f325e;
+            --base-100: #dbeafe;
+            --accent-gold: #fbbf24;
+            --accent-crimson: #b91c1c;
+            --accent-crimson-hover: #991b1b;
+            --surface: #f2f6fb;
+            --text-main: #1e293b;
+            --text-soft: #475569;
+            --border-soft: rgba(15, 50, 94, 0.14);
         }
 
         html {
@@ -42,10 +43,13 @@
 
         body {
             font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            background-color: var(--uni-bg);
-            color: var(--uni-text);
-            font-size: 0.92rem;
-            line-height: 1.55;
+            background: radial-gradient(circle at top, #f8fbff 0%, #edf3fb 45%, #e6eef8 100%);
+            color: var(--text-main);
+            line-height: 1.6;
+        }
+
+        h1, h2, h3, .modern-heading, .navbar-brand {
+            font-family: 'Merriweather Sans', 'Plus Jakarta Sans', sans-serif;
         }
 
         /* Kontras WCAG 2.1 AA atas Bootstrap Minia */
@@ -54,212 +58,256 @@
             color: #475569 !important;
         }
         .text-primary {
-            color: #1e40af !important;
+            color: #0f325e !important;
         }
-        .text-success {
-            color: #0f766e !important;
+        .bg-primary {
+            background-color: var(--base-500) !important;
         }
-        .btn-uni-primary {
-            background-color: var(--uni-navy);
-            border-color: var(--uni-navy);
+        .text-shadow {
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.42);
+        }
+        .drop-shadow {
+            filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.28));
+        }
+
+        hr.divider {
+            height: 0.22rem;
+            max-width: 3.25rem;
+            margin: 1.25rem auto;
+            background-color: var(--accent-gold);
+            border: 0;
+            opacity: 1;
+            border-radius: 999px;
+        }
+
+        .modern-section {
+            position: relative;
+            overflow: clip;
+        }
+
+        .page-section {
+            padding: 4.5rem 0;
+            scroll-margin-top: 76px;
+        }
+
+        .modern-heading {
+            color: var(--base-700);
+            font-weight: 800;
+            letter-spacing: -0.01em;
+        }
+
+        .modern-subtext {
+            color: var(--text-soft);
+        }
+
+        /* Navbar Transparan saat di Puncak Hero -> Glass Sticky on Scroll (.navbar-shrink) */
+        #mainNav {
+            background-color: transparent !important;
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+            border-bottom: 1px solid transparent;
+            box-shadow: none !important;
+            transition: background-color 0.25s ease, box-shadow 0.25s ease, backdrop-filter 0.25s ease, border-color 0.25s ease;
+        }
+        #mainNav .navbar-brand {
+            color: #ffffff;
+            font-weight: 800;
+            font-size: 1.15rem;
+            letter-spacing: 0.02em;
+            white-space: nowrap;
+        }
+        #mainNav .nav-link {
+            color: rgba(255, 255, 255, 0.92);
+            font-weight: 600;
+            font-size: 0.9rem;
+            padding: 0.5rem 0.9rem;
+            white-space: nowrap;
+            transition: color 0.18s ease;
+        }
+        #mainNav .nav-link:hover,
+        #mainNav .nav-link:focus,
+        #mainNav .nav-link.active {
+            color: #fde68a;
+        }
+        #mainNav .navbar-toggler {
+            border-color: rgba(255, 255, 255, 0.45);
+            color: #ffffff;
+        }
+        #mainNav.navbar-shrink {
+            background-color: rgba(15, 50, 94, 0.92) !important;
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border-bottom: 2px solid var(--accent-gold);
+            box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.16) !important;
+        }
+
+        @media (max-width: 991.98px) {
+            #mainNav {
+                background-color: rgba(10, 33, 64, 0.94) !important;
+            }
+        }
+
+        /* Masthead Hero Penuh Gaya SIKERMA UNJ */
+        header.masthead {
+            min-height: 100vh;
+            padding-top: 6.5rem;
+            padding-bottom: 4.5rem;
+            display: flex;
+            align-items: center;
+            background:
+                radial-gradient(rgba(10, 33, 64, 0.72) 0%, rgba(15, 50, 94, 0.80) 100%),
+                url("{{ asset('images/gedung-unipar.png') }}");
+            background-color: var(--base-700);
+            background-position: center 62%;
+            background-repeat: no-repeat;
+            background-size: cover;
+        }
+        header.masthead h1 {
+            font-size: 2.1rem;
+            line-height: 1.22;
+        }
+        @media (min-width: 992px) {
+            header.masthead h1 {
+                font-size: 2.85rem;
+            }
+        }
+        @media (min-width: 1200px) {
+            header.masthead h1 {
+                font-size: 3.15rem;
+            }
+        }
+        header.masthead .hero-desc {
+            max-width: 46rem;
+            margin-left: auto;
+            margin-right: auto;
+            font-size: 1.05rem;
+            color: rgba(255, 255, 255, 0.94);
+        }
+        .btn-xl {
+            padding: 0.95rem 2.15rem;
+            font-size: 0.9rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            border-radius: 9999px;
+        }
+        .btn-unj-cta {
+            background-color: var(--accent-crimson);
+            border-color: var(--accent-crimson);
             color: #ffffff !important;
         }
-        .btn-uni-primary:hover,
-        .btn-uni-primary:focus {
-            background-color: #143258;
-            border-color: #143258;
-            color: #ffffff !important;
-        }
-        .btn-uni-outline {
-            background-color: #ffffff;
-            border: 1px solid var(--uni-navy);
-            color: var(--uni-navy) !important;
-        }
-        .btn-uni-outline:hover,
-        .btn-uni-outline:focus {
-            background-color: var(--uni-navy);
+        .btn-unj-cta:hover,
+        .btn-unj-cta:focus {
+            background-color: var(--accent-crimson-hover);
+            border-color: var(--accent-crimson-hover);
             color: #ffffff !important;
         }
 
-        /* Navbar Rapi 1 Baris */
-        .uni-navbar {
-            background-color: #ffffff;
-            border-bottom: 1px solid var(--uni-border-soft);
-            padding: 10px 0;
-            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+        /* Section #stats: Glass Section on Dark Gradient */
+        .glass-section {
+            background-color: var(--base-700);
+            background-image: linear-gradient(135deg, var(--base-700) 0%, var(--base-500) 100%);
         }
-        .brand-logo-area {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            text-decoration: none;
-            flex-shrink: 0;
+        #stats .glass-card {
+            background: rgba(255, 255, 255, 0.11);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            border-top: 3px solid var(--card-accent, #38bdf8);
+            border-radius: 1rem;
+            backdrop-filter: blur(16px) saturate(140%);
+            -webkit-backdrop-filter: blur(16px) saturate(140%);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+            transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
         }
-        .brand-text h1 {
-            font-size: 0.98rem;
-            font-weight: 800;
-            color: var(--uni-navy);
-            margin: 0;
-            line-height: 1.2;
-            white-space: nowrap;
+        #stats .glass-card.glass-card-mou { --card-accent: #38bdf8; }
+        #stats .glass-card.glass-card-moa { --card-accent: #2dd4bf; }
+        #stats .glass-card.glass-card-ia  { --card-accent: #fbbf24; }
+        #stats .glass-card:hover {
+            transform: translateY(-4px);
+            background: rgba(255, 255, 255, 0.16);
+            border-color: rgba(255, 255, 255, 0.34);
+            border-top-color: var(--card-accent, #38bdf8);
+            box-shadow: 0 14px 36px rgba(0, 0, 0, 0.3);
         }
-        .brand-text p {
-            font-size: 0.75rem;
-            color: var(--uni-muted);
-            margin: 0;
-            font-weight: 600;
-            white-space: nowrap;
-        }
-        .uni-nav-links {
-            display: flex;
-            align-items: center;
-            gap: 4px;
-        }
-        .nav-link-custom {
-            color: #334155;
-            font-size: 0.85rem;
-            font-weight: 600;
-            padding: 7px 12px;
-            border-radius: 4px;
-            text-decoration: none;
-            white-space: nowrap;
+        .glass-card-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
             display: inline-flex;
             align-items: center;
+            justify-content: center;
+            background-color: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            color: var(--card-accent, #38bdf8);
+            font-size: 1.35rem;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
         }
-        .nav-link-custom:hover,
-        .nav-link-custom:focus {
-            color: var(--uni-navy);
-            background-color: var(--uni-navy-soft);
-        }
-        .nav-actions {
-            flex-shrink: 0;
-        }
-        .nav-actions .btn {
-            white-space: nowrap;
-            font-size: 0.82rem;
-            padding: 6px 13px;
-            border-radius: 4px;
-        }
-
-        /* Banner Masthead Kampus Klasik (Ringkas, Solid Navy, Non-AI) */
-        .uni-banner {
-            background-color: var(--uni-navy);
-            background-image: linear-gradient(135deg, var(--uni-navy-dark) 0%, #122c50 100%);
+        .glass-card-title {
             color: #ffffff;
-            padding: 40px 0;
-            border-bottom: 3px solid var(--uni-gold);
-        }
-        .uni-banner .btn-outline-light {
-            color: #ffffff !important;
-            border-color: rgba(255, 255, 255, 0.55) !important;
-        }
-        .uni-banner .btn-outline-light:hover {
-            background-color: #ffffff !important;
-            color: var(--uni-navy) !important;
-        }
-        .uni-banner-title {
-            font-size: 1.85rem;
             font-weight: 800;
+            font-size: 1.15rem;
+            letter-spacing: 0.01em;
+        }
+        .glass-card-sub {
+            color: rgba(255, 255, 255, 0.88);
+            font-size: 0.84rem;
+        }
+        .glass-card-num {
+            color: #ffffff;
+            font-weight: 800;
+            font-size: 3rem;
+            line-height: 1;
+            font-variant-numeric: tabular-nums;
             letter-spacing: -0.02em;
-            color: #ffffff;
-            margin-bottom: 6px;
-        }
-        .uni-banner-sub {
-            font-size: 0.95rem;
-            color: #cbd5e1;
-            margin-bottom: 0;
-        }
-        .verify-inline-box {
-            background-color: rgba(255, 255, 255, 0.08);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            border-radius: 6px;
-            padding: 14px;
-        }
-        .verify-inline-label {
-            font-size: 0.78rem;
-            font-weight: 600;
-            color: #e2e8f0;
-            margin-bottom: 6px;
-            display: block;
-        }
-        .verify-inline-btn {
-            background-color: #f59e0b;
-            border-color: #f59e0b;
-            color: #0b1f3a !important;
-            font-weight: 700;
-        }
-        .verify-inline-btn:hover {
-            background-color: #fbbf24;
-            border-color: #fbbf24;
-            color: #0b1f3a !important;
-        }
-        .verify-sample-link {
-            font-size: 0.75rem;
-            color: #fde68a;
-            background: transparent;
-            border: none;
-            padding: 0;
-            text-decoration: underline;
-            cursor: pointer;
+            text-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
         }
 
-        /* Kartu Statistik Ringkas (#stats) */
-        .stat-card-clean {
-            background-color: #ffffff;
-            border: 1px solid var(--uni-border-soft);
-            border-radius: 6px;
-            padding: 18px 20px;
-            height: 100%;
-            transition: border-color 0.15s ease;
+        /* Soft Panel untuk Grafik, Tabel & Kontak */
+        .soft-panel {
+            background: rgba(255, 255, 255, 0.88);
+            border: 1px solid var(--border-soft);
+            border-radius: 1rem;
+            box-shadow: 0 10px 26px rgba(10, 33, 64, 0.07);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
         }
-        .stat-card-clean:hover {
-            border-color: #94a3b8;
+
+        #graphic-stat {
+            background: linear-gradient(180deg, #f3f7fc 0%, #ebf2f9 100%);
         }
-        .stat-card-label {
-            font-size: 0.82rem;
-            font-weight: 700;
-            color: var(--uni-muted);
-            text-transform: uppercase;
-            letter-spacing: 0.03em;
+        #info {
+            background: linear-gradient(180deg, #ebf2f9 0%, #e4edf7 100%);
         }
-        .stat-card-val {
-            font-size: 2rem;
-            font-weight: 800;
-            line-height: 1.15;
-            margin: 6px 0 4px 0;
-        }
-        .stat-card-sub {
-            font-size: 0.8rem;
-            color: var(--uni-muted);
+        #contact {
+            background: linear-gradient(145deg, rgba(15, 50, 94, 0.06), rgba(255, 255, 255, 0.88));
         }
 
         /* Chart Tabs */
         .custom-chart-tabs {
-            border-bottom: 1px solid var(--uni-border-soft);
-            padding-bottom: 10px;
             gap: 6px;
         }
         .custom-chart-tabs .nav-link {
-            color: var(--uni-muted);
-            background-color: #f1f5f9;
-            border-radius: 4px;
-            padding: 7px 14px;
-            font-size: 0.83rem;
+            color: var(--text-soft);
+            background-color: #ffffff;
+            border: 1px solid var(--border-soft);
+            border-radius: 8px;
+            padding: 8px 16px;
+            font-size: 0.84rem;
             font-weight: 600;
-            border: 1px solid var(--uni-border-soft);
+            transition: all 0.18s ease;
         }
         .custom-chart-tabs .nav-link:hover {
-            color: var(--uni-navy);
-            background-color: #e2e8f0;
+            color: var(--base-700);
+            background-color: #f1f5f9;
         }
         .custom-chart-tabs .nav-link.active {
             color: #ffffff;
-            background-color: var(--uni-navy);
-            border-color: var(--uni-navy);
+            background-color: var(--base-500);
+            border-color: var(--base-500);
+            box-shadow: 0 4px 10px rgba(15, 50, 94, 0.22);
         }
 
-        /* Badge Status & Jenis Kompatibel Bootstrap 5.0.2 */
-        .badge-home {
+        /* Badge WCAG AA Kompatibel BS 5.0.2 */
+        .badge-unj {
             display: inline-flex;
             align-items: center;
             gap: 4px;
@@ -269,9 +317,9 @@
             border-radius: 4px;
             line-height: 1.25;
         }
-        .badge-home-mou { background-color: #dbeafe; color: #1e3a8a; border: 1px solid #bfdbfe; }
-        .badge-home-moa { background-color: #ccfbf1; color: #115e59; border: 1px solid #99f6e4; }
-        .badge-home-ia  { background-color: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+        .badge-unj-mou { background-color: #dbeafe; color: #1e3a8a; border: 1px solid #bfdbfe; }
+        .badge-unj-moa { background-color: #ccfbf1; color: #115e59; border: 1px solid #99f6e4; }
+        .badge-unj-ia  { background-color: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
 
         .badge-st-active   { background-color: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
         .badge-st-verified { background-color: #dbeafe; color: #1e40af; border: 1px solid #bfdbfe; }
@@ -279,23 +327,41 @@
         .badge-st-draft    { background-color: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
         .badge-st-expired  { background-color: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
 
-        /* Tabel Klasik (Serasi Menu 3 & Menu 4) */
+        /* Tabel #table-info-kerjasama ala SIKERMA UNJ */
         #table-info-kerjasama {
-            border-color: var(--uni-border-soft);
+            background-color: #ffffff;
+            border-color: #cbd5e1;
         }
         #table-info-kerjasama thead th {
-            font-size: 0.8rem;
+            background-color: var(--base-500);
+            color: #ffffff;
+            border-color: #164075;
+            font-size: 0.82rem;
             font-weight: 700;
-            padding: 10px;
-            border-color: var(--uni-border-soft);
+            padding: 11px 10px;
             white-space: nowrap;
-            color: var(--uni-navy);
         }
         #table-info-kerjasama tbody td {
-            font-size: 0.82rem;
+            font-size: 0.84rem;
             padding: 10px;
-            border-color: var(--uni-border-soft);
+            border-color: #e2e8f0;
         }
+        #table-info-kerjasama tbody tr:hover {
+            background-color: rgba(15, 50, 94, 0.06);
+        }
+
+        .btn-detail-unj {
+            background-color: #ffffff;
+            color: var(--base-700) !important;
+            border: 1px solid var(--base-500);
+            font-weight: 600;
+        }
+        .btn-detail-unj:hover,
+        .btn-detail-unj:focus {
+            background-color: var(--base-500);
+            color: #ffffff !important;
+        }
+
         .pagination-container {
             display: flex;
             flex-wrap: wrap;
@@ -305,7 +371,7 @@
             font-size: 0.82rem;
             margin-top: 14px;
             padding-top: 12px;
-            border-top: 1px solid var(--uni-border-soft);
+            border-top: 1px solid var(--border-soft);
         }
         .home-page-btn {
             min-width: 30px;
@@ -314,20 +380,19 @@
             font-size: 0.8rem;
             font-weight: 600;
             border-radius: 4px;
-            border: 1px solid var(--uni-border);
+            border: 1px solid #cbd5e1;
             background-color: #ffffff;
-            color: var(--uni-navy);
+            color: var(--base-700);
             display: inline-flex;
             align-items: center;
             justify-content: center;
         }
         .home-page-btn:hover:not(:disabled) {
-            background-color: var(--uni-navy-soft);
-            border-color: var(--uni-navy);
+            background-color: #e2e8f0;
         }
         .home-page-btn.active {
-            background-color: var(--uni-navy);
-            border-color: var(--uni-navy);
+            background-color: var(--base-500);
+            border-color: var(--base-500);
             color: #ffffff;
         }
         .home-page-btn:disabled {
@@ -335,372 +400,347 @@
             cursor: not-allowed;
         }
 
-        /* Footer Ringkas */
-        .uni-footer {
-            background-color: var(--uni-navy);
-            color: #cbd5e1;
-            padding: 28px 0 20px 0;
-            border-top: 3px solid var(--uni-gold);
-            font-size: 0.83rem;
+        /* Peta & Kontak */
+        #contact iframe {
+            width: 100%;
+            min-height: 380px;
+            border-radius: 1rem;
+            box-shadow: 0 12px 24px rgba(0, 0, 0, 0.14);
         }
-        .uni-footer a {
-            color: #e2e8f0;
-            text-decoration: none;
-        }
-        .uni-footer a:hover {
+
+        /* Modern Footer ala SIKERMA UNJ */
+        .modern-footer {
+            background-color: var(--base-700);
+            background-image: linear-gradient(140deg, var(--base-700) 0%, var(--base-500) 100%);
             color: #ffffff;
-            text-decoration: underline;
+            border-top: 3px solid var(--accent-gold);
+        }
+        .modern-footer .footer-copy p {
+            margin-bottom: 0.35rem;
+            color: rgba(255, 255, 255, 0.92);
+        }
+        .modern-footer .footer-link {
+            color: rgba(255, 255, 255, 0.92) !important;
+            text-decoration: none;
+            transition: color 0.18s ease, transform 0.18s ease;
+            display: inline-block;
+        }
+        .modern-footer .footer-link:hover {
+            color: #fde68a !important;
+            transform: translateX(2px);
         }
     </style>
 </head>
-<body id="page-top">
-    @php
-        $mouActiveCount = $allDocuments->filter(fn($d) => stripos((string)$d->doc_type, 'MoU') !== false && $d->status === 'ACTIVE')->count();
-        $moaActiveCount = $allDocuments->filter(fn($d) => stripos((string)$d->doc_type, 'MoA') !== false && $d->status === 'ACTIVE')->count();
-        $iaActiveCount  = $allDocuments->filter(fn($d) => stripos((string)$d->doc_type, 'IA') !== false && $d->status === 'ACTIVE')->count();
-        $totalActiveCount = $allDocuments->where('status', 'ACTIVE')->count();
+<body id="page-top" class="welcome-landing">
 
-        $sampleVerifyDoc = $allDocuments->first(fn($d) => $d->status === 'ACTIVE' && !empty($d->reg_id)) ?: $allDocuments->first();
-        $sampleRegCode = $sampleVerifyDoc ? ($sampleVerifyDoc->reg_id ?: $sampleVerifyDoc->doc_id) : 'UNIPAR-2023-055';
-    @endphp
-
-    <!-- MAIN NAVBAR -->
-    <nav class="uni-navbar sticky-top">
-        <div class="container d-flex align-items-center justify-content-between gap-2">
-            <a href="#page-top" class="brand-logo-area">
-                <svg viewBox="0 0 40 40" width="38" height="38" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                    <path d="M20 2L36 8V20.5C36 29.5 29.2 35.8 20 38.5C10.8 35.8 4 29.5 4 20.5V8L20 2Z" fill="#0b1f3a"/>
-                    <path d="M20 4.5L33.5 9.6V20.4C33.5 28 27.8 33.4 20 35.8C12.2 33.4 6.5 28 6.5 20.4V9.6L20 4.5Z" fill="none" stroke="#d97706" stroke-width="1.3"/>
-                    <path d="M13.5 15H26.5M16 19.5H24M20 12V28" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"/>
-                </svg>
-                <div class="brand-text">
-                    <h1>UNIVERSITAS PARNA RAYA</h1>
-                    <p>SIKERMA &bull; Sistem Informasi Kerja Sama</p>
-                </div>
+    <!-- NAVBAR TRANSPARAN -> GLASSY STICKY ON SCROLL -->
+    <nav class="navbar navbar-expand-lg fixed-top py-3" id="mainNav">
+        <div class="container px-4 px-lg-5">
+            <a class="navbar-brand text-shadow d-inline-flex align-items-center gap-2" href="#page-top">
+                <img src="{{ asset('images/logo-unipar.png') }}" alt="Logo UNIPAR" height="39" width="39" style="object-fit: contain;">
+                <span>SIKERMA UNIPAR</span>
             </a>
 
-            <div class="d-none d-lg-flex uni-nav-links">
-                <a href="#page-top" class="nav-link-custom">Beranda</a>
-                <a href="#stats" class="nav-link-custom">Statistik</a>
-                <a href="#graphic-stat" class="nav-link-custom">Grafik</a>
-                <a href="#info" class="nav-link-custom">Dokumen</a>
-                <a href="#contact" class="nav-link-custom">Kontak</a>
-            </div>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarResponsive" aria-controls="navbarResponsive" aria-expanded="false" aria-label="Toggle navigasi">
+                <i class="bi bi-list fs-4"></i>
+            </button>
 
-            <div class="d-flex align-items-center gap-2 nav-actions">
-                @if (auth()->check())
-                    <a href="{{ route('simkerma.index') }}" class="btn btn-uni-primary btn-sm fw-bold">
-                        <i class="bi bi-speedometer2 me-1"></i> Dashboard
-                    </a>
-                @else
-                    <a href="{{ route('login') }}" class="btn btn-uni-outline btn-sm fw-semibold">
-                        Masuk
-                    </a>
-                    <a href="{{ route('simkerma.index') }}" class="btn btn-uni-primary btn-sm fw-bold">
-                        Portal SIM-KERMA
-                    </a>
-                @endif
+            <div class="collapse navbar-collapse" id="navbarResponsive">
+                <ul class="navbar-nav ms-auto my-2 my-lg-0 align-items-lg-center">
+                    <li class="nav-item"><a class="nav-link text-shadow" href="#stats">Statistik</a></li>
+                    <li class="nav-item"><a class="nav-link text-shadow" href="#graphic-stat">Grafik</a></li>
+                    <li class="nav-item"><a class="nav-link text-shadow" href="#info">Kerja Sama</a></li>
+                    <li class="nav-item"><a class="nav-link text-shadow" href="#contact">Kontak</a></li>
+                    <li class="nav-item"><a class="nav-link text-shadow" href="{{ route('login') }}">Masuk</a></li>
+                </ul>
             </div>
         </div>
     </nav>
 
-    <!-- BANNER PORTAL RESMI (RINGKAS, TANPA COPYWRITING AI) -->
-    <header class="uni-banner">
-        <div class="container">
-            <div class="row align-items-center g-4">
-                <div class="col-lg-7">
-                    <h2 class="uni-banner-title">Sistem Informasi Kerja Sama UNIPAR</h2>
-                    <p class="uni-banner-sub">Direktori publik dokumen MoU, MoA/PKS, dan IA Universitas Parna Raya Manado.</p>
-                    <div class="d-flex flex-wrap gap-2 mt-3">
-                        <a href="#info" class="btn btn-light btn-sm fw-bold px-3 py-2" style="color: var(--uni-navy);">
-                            Daftar Dokumen ({{ $totalDocs }})
-                        </a>
-                        <a href="{{ route('simkerma.index', ['menu' => 4, 'view' => 'new']) }}" class="btn btn-outline-light btn-sm fw-semibold px-3 py-2">
-                            Ajukan Kerja Sama
-                        </a>
+    <!-- MASTHEAD HERO TERPUSAT ALA SIKERMA UNJ -->
+    <header class="masthead modern-section">
+        <div class="container px-4 px-lg-5 h-100">
+            <div class="row gx-4 gx-lg-5 h-100 align-items-center justify-content-center text-center">
+                <div class="col-lg-10">
+                    <!-- Logo Resmi Universitas Parna Raya -->
+                    <div class="mb-3 drop-shadow d-inline-block">
+                        <img src="{{ asset('images/logo-unipar.png') }}" alt="Logo Universitas Parna Raya" style="height: 178px; width: auto; object-fit: contain;">
                     </div>
-                </div>
-                <div class="col-lg-5">
-                    <div class="verify-inline-box">
-                        <form action="{{ route('simkerma.verify') }}" method="GET">
-                            <label for="homeVerifyInput" class="verify-inline-label">
-                                <i class="bi bi-qr-code-scan me-1"></i> Verifikasi Nomor Registrasi / ID Dokumen
-                            </label>
-                            <div class="input-group input-group-sm">
-                                <input type="text" name="reg" id="homeVerifyInput" class="form-control" placeholder="Contoh: {{ $sampleRegCode }}" required>
-                                <button type="submit" class="btn verify-inline-btn px-3">Periksa</button>
-                            </div>
-                        </form>
-                        <div class="mt-2 d-flex align-items-center justify-content-between">
-                            <button type="button" class="verify-sample-link" onclick="fillSampleVerify('{{ $sampleRegCode }}')">
-                                Isi contoh: {{ $sampleRegCode }}
-                            </button>
-                            <span style="font-size: 0.75rem; color: #cbd5e1;">Biro Kerja Sama (BKUI)</span>
-                        </div>
-                    </div>
+
+                    <h1 class="text-white fw-bold text-shadow mb-0">
+                        Sistem Informasi Kerja Sama<br>Universitas Parna Raya
+                    </h1>
+                    <hr class="divider">
+                    <p class="hero-desc mb-4 text-shadow">
+                        Portal pengelolaan dan publikasi kemitraan Universitas Parna Raya untuk mendukung kolaborasi akademik, riset, pengabdian masyarakat, dan program MBKM secara berkelanjutan.
+                    </p>
+                    <a class="btn btn-unj-cta btn-xl drop-shadow" href="{{ route('login') }}">
+                        <i class="bi bi-box-arrow-in-right me-2"></i>Masuk SIKERMA
+                    </a>
                 </div>
             </div>
         </div>
     </header>
 
-    <!-- 1. STATISTIK RINGKAS -->
-    <section class="pt-4 pb-3" id="stats">
-        <div class="container">
-            <div class="row g-3">
-                <div class="col-md-3 col-6">
-                    <div class="stat-card-clean">
-                        <div class="stat-card-label">Total Dokumen</div>
-                        <div class="stat-card-val" style="color: var(--uni-navy);">{{ $totalDocs }}</div>
-                        <div class="stat-card-sub">{{ $totalActiveCount }} berstatus aktif</div>
+    @php
+        $statCards = [
+            ['variant' => 'glass-card-mou', 'icon' => 'bi-journal-bookmark-fill', 'title' => 'MoU', 'sub' => 'Memorandum of Understanding', 'total' => $mouCount],
+            ['variant' => 'glass-card-moa', 'icon' => 'bi-file-earmark-check-fill', 'title' => 'MoA', 'sub' => 'Memorandum of Agreement', 'total' => $moaCount],
+            ['variant' => 'glass-card-ia', 'icon' => 'bi-lightning-charge-fill', 'title' => 'IA', 'sub' => 'Implementation Arrangement', 'total' => $iaCount],
+        ];
+    @endphp
+    <!-- 1. STATISTIK DOKUMEN KERJA SAMA (FROSTED GLASS CARDS) -->
+    <section class="page-section glass-section modern-section" id="stats">
+        <div class="container px-4 px-lg-5">
+            <h2 class="text-center mt-0 text-white fw-bold">Statistik Dokumen Kerja Sama</h2>
+            <p class="text-center mb-0" style="color: rgba(255, 255, 255, 0.9);">Bagian ini memberikan gambaran umum mengenai dokumen kerja sama Universitas Parna Raya.</p>
+            <hr class="divider">
+
+            <div class="row g-4 text-center mt-2 justify-content-center">
+                @foreach ($statCards as $sc)
+                    <div class="col-lg-4 col-md-6">
+                        <div class="card border-0 h-100 glass-card {{ $sc['variant'] }}">
+                            <div class="card-body py-4 px-4 d-flex flex-column align-items-center justify-content-center">
+                                <span class="glass-card-icon mb-3"><i class="bi {{ $sc['icon'] }}"></i></span>
+                                <h5 class="glass-card-title mb-1">{{ $sc['title'] }}</h5>
+                                <p class="glass-card-sub mb-3">{{ $sc['sub'] }}</p>
+                                <div class="glass-card-num">{{ $sc['total'] }}</div>
+                            </div>
+                        </div>
                     </div>
-                </div>
-                <div class="col-md-3 col-6">
-                    <div class="stat-card-clean">
-                        <div class="stat-card-label">MoU</div>
-                        <div class="stat-card-val" style="color: #1e40af;">{{ $mouCount }}</div>
-                        <div class="stat-card-sub">Nota Kesepahaman ({{ $mouActiveCount }} aktif)</div>
-                    </div>
-                </div>
-                <div class="col-md-3 col-6">
-                    <div class="stat-card-clean">
-                        <div class="stat-card-label">MoA / PKS</div>
-                        <div class="stat-card-val" style="color: var(--uni-teal);">{{ $moaCount }}</div>
-                        <div class="stat-card-sub">Perjanjian Kerja Sama ({{ $moaActiveCount }} aktif)</div>
-                    </div>
-                </div>
-                <div class="col-md-3 col-6">
-                    <div class="stat-card-clean">
-                        <div class="stat-card-label">IA</div>
-                        <div class="stat-card-val" style="color: var(--uni-amber);">{{ $iaCount }}</div>
-                        <div class="stat-card-sub">Implementation ({{ $iaActiveCount }} aktif)</div>
-                    </div>
-                </div>
+                @endforeach
             </div>
         </div>
     </section>
 
-    <!-- 2. GRAFIK KEMITRAAN -->
-    <section class="py-3" id="graphic-stat">
-        <div class="container">
-            <div class="card border shadow-sm">
-                <div class="card-body p-4">
-                    <div class="row g-4 align-items-center">
-                        <div class="col-lg-4">
-                            <h3 class="h6 fw-bold text-center text-dark mb-3">Komposisi Dokumen</h3>
-                            <div id="document-partnership"></div>
-                        </div>
-                        <div class="col-lg-8">
-                            <div id="document-per-year"></div>
-                        </div>
+    <!-- 2. GRAFIK KEMITRAAN (SOFT PANEL + GRID 3:9 & FILTER TAHUN) -->
+    <section class="page-section modern-section" id="graphic-stat">
+        <div class="container px-4 px-lg-5">
+            <div class="soft-panel p-4 p-lg-5">
+                <div class="row g-4 align-items-start">
+                    <div class="col-lg-3 col-md-12">
+                        <h3 class="h6 fw-bold text-center modern-heading mb-3">Komposisi Dokumen</h3>
+                        <div id="document-partnership"></div>
                     </div>
-
-                    <hr class="my-4" style="border-color: var(--uni-border-soft); opacity: 1;">
-
-                    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
-                        <h3 class="h6 fw-bold text-dark mb-0">Sebaran Kemitraan per Tahun</h3>
-                        <div class="d-flex align-items-center gap-2">
-                            <label for="yearFilterSelect" class="fw-semibold text-dark text-nowrap mb-0" style="font-size: 0.82rem;">Tahun:</label>
-                            <select name="year" id="yearFilterSelect" class="form-select form-select-sm" style="min-width: 135px;">
-                                <option value="all">Semua Tahun</option>
-                                @foreach ($availableYears as $yr)
-                                    <option value="{{ $yr }}">{{ $yr }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                    </div>
-
-                    <ul class="nav nav-pills custom-chart-tabs mb-3" id="statsTabs" role="tablist">
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link active" id="tab-unit" data-bs-toggle="pill" data-bs-target="#pane-unit" type="button" role="tab">Unit Pengusul</button>
-                        </li>
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link" id="tab-cat" data-bs-toggle="pill" data-bs-target="#pane-cat" type="button" role="tab">Klasifikasi Mitra</button>
-                        </li>
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link" id="tab-nat" data-bs-toggle="pill" data-bs-target="#pane-nat" type="button" role="tab">Asal Mitra</button>
-                        </li>
-                    </ul>
-
-                    <div class="tab-content" id="statsTabsContent">
-                        <div class="tab-pane fade show active" id="pane-unit" role="tabpanel">
-                            <div class="p-3 border rounded" style="background-color: #f8fafc;">
-                                <div id="chart-faculty-partnership" style="min-height: 340px;"></div>
-                            </div>
-                        </div>
-                        <div class="tab-pane fade" id="pane-cat" role="tabpanel">
-                            <div class="p-3 border rounded" style="background-color: #f8fafc;">
-                                <div id="chart-partner-classification" style="min-height: 340px;"></div>
-                            </div>
-                        </div>
-                        <div class="tab-pane fade" id="pane-nat" role="tabpanel">
-                            <div class="p-3 border rounded" style="background-color: #f8fafc;">
-                                <div id="chart-partner-nationality" style="min-height: 340px;"></div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- 3. DAFTAR DOKUMEN KERJA SAMA (KLASIK & BERPAGINASI) -->
-    <section class="py-3" id="info">
-        <div class="container">
-            <div class="card border shadow-sm">
-                <div class="card-header bg-white py-3">
-                    <div class="row g-2 align-items-end">
-                        <div class="col-lg-3 col-md-12">
-                            <h2 class="h6 fw-bold text-dark mb-0">Daftar Dokumen Kerja Sama</h2>
-                        </div>
-                        <div class="col-lg-2 col-md-4 col-sm-6">
-                            <label for="filterJenisDok" class="form-label fw-semibold mb-1" style="font-size: 0.78rem;">Jenis</label>
-                            <select id="filterJenisDok" class="form-select form-select-sm">
-                                <option value="">Semua Jenis</option>
-                                <option value="MoU">MoU</option>
-                                <option value="MoA">MoA / PKS</option>
-                                <option value="IA">IA</option>
-                            </select>
-                        </div>
-                        <div class="col-lg-2 col-md-4 col-sm-6">
-                            <label for="filterStatusDok" class="form-label fw-semibold mb-1" style="font-size: 0.78rem;">Status</label>
-                            <select id="filterStatusDok" class="form-select form-select-sm">
-                                <option value="">Semua Status</option>
-                                <option value="ACTIVE">Aktif</option>
-                                <option value="VERIFIED">Terverifikasi</option>
-                                <option value="REVIEW">Review</option>
-                                <option value="DRAFT">Draf</option>
-                                <option value="EXPIRED">Kedaluwarsa</option>
-                            </select>
-                        </div>
-                        <div class="col-lg-5 col-md-4 col-sm-12">
-                            <label for="searchTableInput" class="form-label fw-semibold mb-1" style="font-size: 0.78rem;">Pencarian</label>
-                            <div class="input-group input-group-sm">
-                                <input type="text" id="searchTableInput" class="form-control" placeholder="Cari judul, mitra, atau nomor...">
-                                <button type="button" id="btnResetHomeFilter" class="btn btn-outline-secondary d-none" title="Reset Filter">Reset</button>
-                            </div>
-                        </div>
+                    <div class="col-lg-9 col-md-12">
+                        <h3 class="h6 fw-bold text-center modern-heading mb-3">Distribusi Dokumen Kerja Sama Per Tahun (5 Tahun Terakhir)</h3>
+                        <div id="document-per-year"></div>
                     </div>
                 </div>
 
-                <div class="card-body">
-                    <div class="table-responsive">
-                        <table id="table-info-kerjasama" class="table table-sm table-striped table-hover table-bordered align-middle w-100 mb-0">
-                            <thead class="table-light">
-                                <tr>
-                                    <th class="text-center" style="width: 5%;">No.</th>
-                                    <th class="text-center" style="width: 11%;">Jenis</th>
-                                    <th style="width: 40%;">Judul &amp; Mitra Kerja Sama</th>
-                                    <th class="text-center" style="width: 11%;">Mulai</th>
-                                    <th class="text-center" style="width: 11%;">Berakhir</th>
-                                    <th class="text-center" style="width: 12%;">Status</th>
-                                    <th class="text-center" style="width: 10%;">Detail</th>
-                                </tr>
-                            </thead>
-                            <tbody id="tableBodyDocuments">
-                                @forelse ($allDocuments as $index => $doc)
-                                    @php
-                                        $typeBadgeClass = 'badge-home-mou';
-                                        $docTypeName = 'MoU';
-                                        if (str_contains((string)$doc->doc_type, 'MoA')) {
-                                            $typeBadgeClass = 'badge-home-moa';
-                                            $docTypeName = 'MoA';
-                                        } elseif (str_contains((string)$doc->doc_type, 'IA')) {
-                                            $typeBadgeClass = 'badge-home-ia';
-                                            $docTypeName = 'IA';
-                                        }
+                <hr class="my-4" style="border-color: var(--border-soft); opacity: 1;">
 
-                                        $statusBadge = '<span class="badge-home badge-st-draft">DRAF</span>';
-                                        if ($doc->status === 'ACTIVE') {
-                                            $statusBadge = '<span class="badge-home badge-st-active">AKTIF</span>';
-                                        } elseif ($doc->status === 'VERIFIED') {
-                                            $statusBadge = '<span class="badge-home badge-st-verified">VERIFIED</span>';
-                                        } elseif ($doc->status === 'REVIEW') {
-                                            $statusBadge = '<span class="badge-home badge-st-review">REVIEW</span>';
-                                        } elseif ($doc->status === 'EXPIRED') {
-                                            $statusBadge = '<span class="badge-home badge-st-expired">KEDALUWARSA</span>';
-                                        }
-                                    @endphp
-                                    <tr class="home-doc-row" data-jenis="{{ $docTypeName }}" data-status="{{ $doc->status }}">
-                                        <td class="text-center text-muted fw-semibold row-seq-num">{{ $index + 1 }}</td>
-                                        <td class="text-center">
-                                            <span class="badge-home {{ $typeBadgeClass }}">{{ $docTypeName }}</span>
-                                        </td>
-                                        <td>
-                                            <div class="fw-semibold text-dark" style="font-size: 0.84rem; line-height: 1.35;">
-                                                {{ $doc->title ?: ($doc->scope ?: 'Kerja Sama Kemitraan Tridharma') }}
-                                            </div>
-                                            <div class="text-muted" style="font-size: 0.78rem;">
-                                                {{ $doc->partner_name }} &bull; {{ $doc->unit ?: 'Universitas' }}
-                                            </div>
-                                        </td>
-                                        <td class="text-center text-nowrap">
-                                            {{ $doc->start_date ? \Carbon\Carbon::parse($doc->start_date)->format('d/m/Y') : '-' }}
-                                        </td>
-                                        <td class="text-center text-nowrap">
-                                            {{ $doc->end_date ? \Carbon\Carbon::parse($doc->end_date)->format('d/m/Y') : '-' }}
-                                        </td>
-                                        <td class="text-center text-nowrap">
-                                            {!! $statusBadge !!}
-                                        </td>
-                                        <td class="text-center">
-                                            <button type="button"
-                                                    class="btn btn-uni-outline btn-sm px-2 py-1 fw-semibold btn-detail-doc"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#modal-detail-kerjasama"
-                                                    data-id="{{ $doc->id }}"
-                                                    data-docid="{{ $doc->doc_id }}"
-                                                    data-regid="{{ $doc->reg_id }}"
-                                                    data-title="{{ $doc->title ?: $doc->scope }}"
-                                                    data-doctype="{{ $doc->doc_type }}"
-                                                    data-docnum="{{ $doc->doc_number ?: '-' }}"
-                                                    data-partnerdocnum="{{ $doc->partner_doc_number ?: '-' }}"
-                                                    data-partner="{{ $doc->partner_name }}"
-                                                    data-category="{{ $doc->partner_category }}"
-                                                    data-unit="{{ $doc->unit }}"
-                                                    data-status="{{ $doc->status }}"
-                                                    data-start="{{ $doc->start_date ? \Carbon\Carbon::parse($doc->start_date)->format('d F Y') : '-' }}"
-                                                    data-end="{{ $doc->end_date ? \Carbon\Carbon::parse($doc->end_date)->format('d F Y') : '-' }}"
-                                                    data-validity="{{ $doc->validity ?: '-' }}"
-                                                    data-scope="{{ $doc->scope ?: '-' }}"
-                                                    data-desc="{{ $doc->description ?: '-' }}"
-                                                    data-firstsigner="{{ $doc->first_party_signer ?: 'Rektor Universitas Parna Raya' }}"
-                                                    data-secondsigner="{{ $doc->second_party_signer ?: 'Pimpinan Mitra' }}">
-                                                Detail
-                                            </button>
-                                        </td>
-                                    </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="7" class="text-center py-4 text-muted">Belum ada dokumen kerja sama.</td>
-                                    </tr>
-                                @endforelse
-
-                                <tr id="homeEmptyFilterRow" class="d-none">
-                                    <td colspan="7" class="text-center py-4 text-muted">
-                                        <div class="fw-semibold text-dark mb-1">Dokumen tidak ditemukan.</div>
-                                        <button type="button" class="btn btn-uni-outline btn-sm" onclick="resetHomeTableFilters()">Reset Filter</button>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <div class="pagination-container">
-                        <div class="d-flex flex-wrap align-items-center gap-2 text-muted">
-                            <span>Menampilkan <strong id="displayedDocCount" class="text-dark">{{ count($allDocuments) }}</strong> dari <strong>{{ count($allDocuments) }}</strong> dokumen</span>
-                            <span>&bull;</span>
-                            <div class="d-inline-flex align-items-center gap-1">
-                                <label for="homePerPageSelect" class="mb-0">Baris:</label>
-                                <select id="homePerPageSelect" class="form-select form-select-sm" style="width: auto; font-size: 0.8rem;">
-                                    <option value="10" selected>10</option>
-                                    <option value="25">25</option>
-                                    <option value="50">50</option>
-                                    <option value="ALL">Semua</option>
+                <div class="row">
+                    <div class="col-12">
+                        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+                            <div>
+                                <h3 class="h5 fw-bold modern-heading mb-1">Statistik Dokumen Kerja Sama berdasarkan Tahun</h3>
+                                <p class="modern-subtext small mb-0">Pilih tahun untuk menyaring grafik berdasarkan unit pengusul, klasifikasi mitra, dan asal mitra.</p>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <label for="yearFilterSelect" class="fw-semibold text-dark text-nowrap mb-0 small">Tahun:</label>
+                                <select name="year" id="yearFilterSelect" class="form-select form-select-sm" style="min-width: 140px;">
+                                    <option value="all">Semua Tahun</option>
+                                    @foreach ($availableYears as $yr)
+                                        <option value="{{ $yr }}">{{ $yr }}</option>
+                                    @endforeach
                                 </select>
                             </div>
                         </div>
-                        <div id="homePaginationBtns" class="d-flex align-items-center gap-1 flex-wrap"></div>
+
+                        <ul class="nav nav-pills custom-chart-tabs mb-3" id="statsTabs" role="tablist">
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link active" id="tab-unit" data-bs-toggle="pill" data-bs-target="#pane-unit" type="button" role="tab">Unit Pengusul</button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link" id="tab-cat" data-bs-toggle="pill" data-bs-target="#pane-cat" type="button" role="tab">Klasifikasi Mitra</button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link" id="tab-nat" data-bs-toggle="pill" data-bs-target="#pane-nat" type="button" role="tab">Kewarganegaraan Mitra</button>
+                            </li>
+                        </ul>
+
+                        <div class="tab-content" id="statsTabsContent">
+                            <div class="tab-pane fade show active" id="pane-unit" role="tabpanel">
+                                <div class="p-3 bg-white border rounded-3">
+                                    <div id="chart-faculty-partnership" style="min-height: 360px;"></div>
+                                </div>
+                            </div>
+                            <div class="tab-pane fade" id="pane-cat" role="tabpanel">
+                                <div class="p-3 bg-white border rounded-3">
+                                    <div id="chart-partner-classification" style="min-height: 360px;"></div>
+                                </div>
+                            </div>
+                            <div class="tab-pane fade" id="pane-nat" role="tabpanel">
+                                <div class="p-3 bg-white border rounded-3">
+                                    <div id="chart-partner-nationality" style="min-height: 360px;"></div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 3. DAFTAR DOKUMEN KERJA SAMA (SOFT PANEL + PAGINATION 10 BARIS) -->
+    <section class="page-section modern-section" id="info">
+        <div class="container px-4 px-lg-5">
+            <h2 class="text-center mt-0 modern-heading">Daftar Dokumen Kerja Sama Universitas Parna Raya</h2>
+            <p class="text-center modern-subtext mb-0">Bagian ini menyediakan daftar dokumen kerja sama resmi Universitas Parna Raya.</p>
+            <hr class="divider">
+
+            <div class="soft-panel p-3 p-lg-4 mt-4">
+                <!-- Filter Controls -->
+                <div class="row g-2 mb-3 align-items-end">
+                    <div class="col-md-3 col-sm-6">
+                        <label for="filterJenisDok" class="form-label fw-semibold text-dark mb-1" style="font-size: 0.8rem;">Jenis Kerja Sama</label>
+                        <select id="filterJenisDok" class="form-select form-select-sm">
+                            <option value="">Semua Jenis</option>
+                            <option value="MoU">MoU (Nota Kesepahaman)</option>
+                            <option value="MoA">MoA (Perjanjian Kerja Sama)</option>
+                            <option value="IA">IA (Implementation Arrangement)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3 col-sm-6">
+                        <label for="filterStatusDok" class="form-label fw-semibold text-dark mb-1" style="font-size: 0.8rem;">Status Naskah</label>
+                        <select id="filterStatusDok" class="form-select form-select-sm">
+                            <option value="">Semua Status</option>
+                            <option value="ACTIVE">Aktif</option>
+                            <option value="VERIFIED">Terverifikasi</option>
+                            <option value="REVIEW">Review</option>
+                            <option value="DRAFT">Draf</option>
+                            <option value="EXPIRED">Kedaluwarsa</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6 col-sm-12">
+                        <label for="searchTableInput" class="form-label fw-semibold text-dark mb-1" style="font-size: 0.8rem;">Pencarian</label>
+                        <div class="input-group input-group-sm">
+                            <input type="text" id="searchTableInput" class="form-control" placeholder="Cari judul, mitra, atau nomor naskah...">
+                            <button type="button" id="btnResetHomeFilter" class="btn btn-outline-secondary d-none">Reset</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Table -->
+                <div class="table-responsive">
+                    <table id="table-info-kerjasama" class="table table-sm table-bordered table-hover align-middle w-100 mb-0">
+                        <thead>
+                            <tr>
+                                <th class="text-center" style="width: 5%;">No.</th>
+                                <th class="text-center" style="width: 11%;">Jenis</th>
+                                <th style="width: 40%;">Judul Kerja Sama</th>
+                                <th class="text-center" style="width: 11%;">Tanggal Mulai</th>
+                                <th class="text-center" style="width: 11%;">Tanggal Berakhir</th>
+                                <th class="text-center" style="width: 12%;">Status</th>
+                                <th class="text-center" style="width: 10%;">Detail</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableBodyDocuments">
+                            @forelse ($allDocuments as $index => $doc)
+                                @php
+                                    $typeBadgeClass = 'badge-unj-mou';
+                                    $docTypeName = 'MoU';
+                                    if (str_contains((string)$doc->doc_type, 'MoA')) {
+                                        $typeBadgeClass = 'badge-unj-moa';
+                                        $docTypeName = 'MoA';
+                                    } elseif (str_contains((string)$doc->doc_type, 'IA')) {
+                                        $typeBadgeClass = 'badge-unj-ia';
+                                        $docTypeName = 'IA';
+                                    }
+
+                                    $statusBadge = '<span class="badge-unj badge-st-draft">DRAF</span>';
+                                    if ($doc->status === 'ACTIVE') {
+                                        $statusBadge = '<span class="badge-unj badge-st-active">AKTIF</span>';
+                                    } elseif ($doc->status === 'VERIFIED') {
+                                        $statusBadge = '<span class="badge-unj badge-st-verified">VERIFIED</span>';
+                                    } elseif ($doc->status === 'REVIEW') {
+                                        $statusBadge = '<span class="badge-unj badge-st-review">REVIEW</span>';
+                                    } elseif ($doc->status === 'EXPIRED') {
+                                        $statusBadge = '<span class="badge-unj badge-st-expired">KEDALUWARSA</span>';
+                                    }
+                                @endphp
+                                <tr class="home-doc-row" data-jenis="{{ $docTypeName }}" data-status="{{ $doc->status }}">
+                                    <td class="text-center text-muted fw-semibold row-seq-num">{{ $index + 1 }}</td>
+                                    <td class="text-center">
+                                        <span class="badge-unj {{ $typeBadgeClass }}">{{ $docTypeName }}</span>
+                                    </td>
+                                    <td>
+                                        <div class="fw-semibold text-dark" style="line-height: 1.35;">
+                                            {{ $doc->title ?: ($doc->scope ?: 'Kerja Sama Kemitraan Tridharma') }}
+                                        </div>
+                                        <div class="text-muted" style="font-size: 0.78rem;">
+                                            {{ $doc->partner_name }} &bull; {{ $doc->unit ?: 'Universitas' }}
+                                        </div>
+                                    </td>
+                                    <td class="text-center text-nowrap">
+                                        {{ $doc->start_date ? \Carbon\Carbon::parse($doc->start_date)->format('d/m/Y') : '-' }}
+                                    </td>
+                                    <td class="text-center text-nowrap">
+                                        {{ $doc->end_date ? \Carbon\Carbon::parse($doc->end_date)->format('d/m/Y') : '-' }}
+                                    </td>
+                                    <td class="text-center text-nowrap">
+                                        {!! $statusBadge !!}
+                                    </td>
+                                    <td class="text-center">
+                                        <button type="button"
+                                                class="btn btn-detail-unj btn-sm px-2 py-1 btn-detail-doc"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#modal-detail-kerjasama"
+                                                data-id="{{ $doc->id }}"
+                                                data-docid="{{ $doc->doc_id }}"
+                                                data-regid="{{ $doc->reg_id }}"
+                                                data-title="{{ $doc->title ?: $doc->scope }}"
+                                                data-doctype="{{ $doc->doc_type }}"
+                                                data-docnum="{{ $doc->doc_number ?: '-' }}"
+                                                data-partnerdocnum="{{ $doc->partner_doc_number ?: '-' }}"
+                                                data-partner="{{ $doc->partner_name }}"
+                                                data-category="{{ $doc->partner_category }}"
+                                                data-unit="{{ $doc->unit }}"
+                                                data-status="{{ $doc->status }}"
+                                                data-start="{{ $doc->start_date ? \Carbon\Carbon::parse($doc->start_date)->format('d F Y') : '-' }}"
+                                                data-end="{{ $doc->end_date ? \Carbon\Carbon::parse($doc->end_date)->format('d F Y') : '-' }}"
+                                                data-validity="{{ $doc->validity ?: '-' }}"
+                                                data-scope="{{ $doc->scope ?: '-' }}"
+                                                data-desc="{{ $doc->description ?: '-' }}"
+                                                data-firstsigner="{{ $doc->first_party_signer ?: 'Rektor Universitas Parna Raya' }}"
+                                                data-secondsigner="{{ $doc->second_party_signer ?: 'Pimpinan Mitra' }}">
+                                            Detail
+                                        </button>
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="7" class="text-center py-4 text-muted">Belum ada dokumen kerja sama yang dipublikasikan.</td>
+                                </tr>
+                            @endforelse
+
+                            <tr id="homeEmptyFilterRow" class="d-none">
+                                <td colspan="7" class="text-center py-4 text-muted">
+                                    <div class="fw-semibold text-dark mb-1">Dokumen tidak ditemukan.</div>
+                                    <button type="button" class="btn btn-detail-unj btn-sm" onclick="resetHomeTableFilters()">Reset Filter</button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Pagination -->
+                <div class="pagination-container">
+                    <div class="d-flex flex-wrap align-items-center gap-2 text-muted">
+                        <span>Menampilkan <strong id="displayedDocCount" class="text-dark">{{ count($allDocuments) }}</strong> dari <strong>{{ count($allDocuments) }}</strong> entri</span>
+                        <span>&bull;</span>
+                        <div class="d-inline-flex align-items-center gap-1">
+                            <label for="homePerPageSelect" class="mb-0">Tampilkan:</label>
+                            <select id="homePerPageSelect" class="form-select form-select-sm" style="width: auto; font-size: 0.8rem;">
+                                <option value="10" selected>10</option>
+                                <option value="25">25</option>
+                                <option value="50">50</option>
+                                <option value="ALL">Semua</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div id="homePaginationBtns" class="d-flex align-items-center gap-1 flex-wrap"></div>
                 </div>
             </div>
         </div>
@@ -710,139 +750,156 @@
     <div class="modal fade" id="modal-detail-kerjasama" tabindex="-1" aria-labelledby="modalDetailKerjasamaLabel" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content rounded-3 border-0 shadow">
-                <div class="modal-header text-white" style="background-color: var(--uni-navy); border-bottom: 2px solid var(--uni-gold);">
+                <div class="modal-header text-white" style="background-color: var(--base-500); border-bottom: 2px solid var(--accent-gold);">
                     <h5 class="modal-title fw-bold" id="modalDetailKerjasamaLabel">Detail Dokumen Kerja Sama</h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
                 </div>
                 <div class="modal-body p-4">
                     <div class="mb-3 pb-3 border-bottom">
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-                            <span class="badge-home badge-home-mou font-monospace" id="modalDetailType">MoU</span>
-                            <span class="badge-home badge-st-active" id="modalDetailStatus">AKTIF</span>
-                            <span class="badge-home badge-st-draft font-monospace" id="modalDetailDocId">UNIPAR-2026-001</span>
+                            <span class="badge-unj badge-unj-mou font-monospace" id="modalDetailType">MoU</span>
+                            <span class="badge-unj badge-st-active" id="modalDetailStatus">AKTIF</span>
+                            <span class="badge-unj badge-st-draft font-monospace" id="modalDetailDocId">UNIPAR-2026-001</span>
                         </div>
                         <h5 class="fw-bold text-dark mb-1" id="modalDetailTitle">Judul Kerja Sama</h5>
-                        <p class="text-muted mb-0" style="font-size: 0.85rem;">Mitra: <strong id="modalDetailPartner">-</strong> (<span id="modalDetailCategory">-</span>)</p>
+                        <p class="text-muted mb-0 small">Mitra: <strong id="modalDetailPartner">-</strong> (<span id="modalDetailCategory">-</span>)</p>
                     </div>
 
-                    <div class="row g-3">
+                    <div class="row g-3 small">
                         <div class="col-md-6">
                             <div class="p-3 rounded bg-light border">
-                                <div class="text-muted fw-semibold" style="font-size: 0.78rem;">Nomor Naskah Pihak I</div>
+                                <div class="text-muted fw-semibold">Nomor Naskah Pihak I</div>
                                 <div class="fw-bold text-dark font-monospace mt-1" id="modalDetailDocNum">-</div>
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="p-3 rounded bg-light border">
-                                <div class="text-muted fw-semibold" style="font-size: 0.78rem;">Nomor Naskah Pihak II</div>
+                                <div class="text-muted fw-semibold">Nomor Naskah Pihak II</div>
                                 <div class="fw-bold text-dark font-monospace mt-1" id="modalDetailPartnerDocNum">-</div>
                             </div>
                         </div>
-                        <div class="col-md-6" style="font-size: 0.85rem;">
+                        <div class="col-md-6">
                             <span class="text-muted">Unit Pengusul:</span>
                             <div class="fw-bold text-dark" id="modalDetailUnit">-</div>
                         </div>
-                        <div class="col-md-6" style="font-size: 0.85rem;">
+                        <div class="col-md-6">
                             <span class="text-muted">Masa Berlaku:</span>
                             <div class="fw-bold text-dark" id="modalDetailValidity">-</div>
                         </div>
-                        <div class="col-md-6" style="font-size: 0.85rem;">
+                        <div class="col-md-6">
                             <span class="text-muted">Tanggal Mulai:</span>
                             <div class="fw-semibold text-dark" id="modalDetailStart">-</div>
                         </div>
-                        <div class="col-md-6" style="font-size: 0.85rem;">
+                        <div class="col-md-6">
                             <span class="text-muted">Tanggal Berakhir:</span>
                             <div class="fw-semibold text-dark" id="modalDetailEnd">-</div>
                         </div>
-                        <div class="col-md-6" style="font-size: 0.85rem;">
+                        <div class="col-md-6">
                             <span class="text-muted">Penandatangan Pihak I:</span>
                             <div class="fw-semibold text-dark" id="modalDetailFirstSigner">-</div>
                         </div>
-                        <div class="col-md-6" style="font-size: 0.85rem;">
+                        <div class="col-md-6">
                             <span class="text-muted">Penandatangan Pihak II:</span>
                             <div class="fw-semibold text-dark" id="modalDetailSecondSigner">-</div>
                         </div>
-                        <div class="col-12" style="font-size: 0.85rem;">
+                        <div class="col-12">
                             <span class="text-muted">Ruang Lingkup:</span>
                             <div class="p-2 bg-light border rounded mt-1" id="modalDetailScope">-</div>
                         </div>
-                        <div class="col-12" style="font-size: 0.85rem;">
+                        <div class="col-12">
                             <span class="text-muted">Deskripsi:</span>
                             <div class="p-2 bg-light border rounded mt-1" id="modalDetailDesc">-</div>
                         </div>
                     </div>
                 </div>
                 <div class="modal-footer bg-light border-top d-flex justify-content-between">
-                    <a href="#" id="modalVerifyBtn" target="_blank" class="btn btn-uni-primary btn-sm fw-bold">
+                    <a href="#" id="modalVerifyBtn" target="_blank" class="btn btn-primary btn-sm fw-bold" style="background-color: var(--base-500); border-color: var(--base-500);">
                         <i class="bi bi-qr-code-scan me-1"></i> Cek Sertifikat Verifikasi
                     </a>
-                    <button type="button" class="btn btn-uni-outline btn-sm fw-semibold" data-bs-dismiss="modal">Tutup</button>
+                    <button type="button" class="btn btn-detail-unj btn-sm" data-bs-dismiss="modal">Tutup</button>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- 4. KONTAK & LOKASI (RINGKAS) -->
-    <section class="pt-3 pb-5" id="contact">
-        <div class="container">
-            <div class="card border shadow-sm">
-                <div class="card-body p-4">
-                    <div class="row g-4 align-items-stretch">
-                        <div class="col-lg-5 d-flex flex-column justify-content-between">
-                            <div>
-                                <h2 class="h5 fw-bold text-dark mb-3">Kontak Biro Kerja Sama (BKUI)</h2>
-                                <div class="mb-3" style="font-size: 0.86rem;">
-                                    <div class="fw-bold text-dark">Alamat</div>
-                                    <div class="text-muted">Gedung Rektorat Lt. 2, Universitas Parna Raya<br>Jl. Sam Ratulangi No. 1, Manado 95111</div>
-                                </div>
-                                <div class="mb-3" style="font-size: 0.86rem;">
-                                    <div class="fw-bold text-dark">Jam Layanan</div>
-                                    <div class="text-muted">Senin &ndash; Jumat, 08:00 &ndash; 16:00 WITA</div>
-                                </div>
-                                <div class="mb-3" style="font-size: 0.86rem;">
-                                    <div class="fw-bold text-dark">Email Resmi</div>
-                                    <div class="text-muted">kerjasama@unipar.ac.id</div>
-                                </div>
-                            </div>
-                            <div class="pt-2 border-top d-flex gap-2 flex-wrap">
-                                <a href="{{ route('login') }}" class="btn btn-uni-outline btn-sm fw-semibold">Login Staf</a>
-                                <a href="{{ route('simkerma.index', ['menu' => 4, 'view' => 'new']) }}" class="btn btn-uni-primary btn-sm fw-semibold">Ajukan Kerja Sama</a>
-                            </div>
-                        </div>
-                        <div class="col-lg-7">
-                            <div class="rounded overflow-hidden border h-100" style="min-height: 250px;">
-                                <iframe
-                                    title="Peta Lokasi Kampus Universitas Parna Raya Manado"
-                                    src="https://maps.google.com/maps?q=Jalan+Sam+Ratulangi+Manado+Sulawesi+Utara&t=&z=15&ie=UTF8&iwloc=&output=embed"
-                                    width="100%"
-                                    height="100%"
-                                    style="border:0; min-height: 250px;"
-                                    allowfullscreen=""
-                                    loading="lazy"
-                                    referrerpolicy="no-referrer-when-downgrade">
-                                </iframe>
-                            </div>
-                        </div>
+    <!-- 4. KONTAK (PETA KIRI + INFO ALAMAT KANAN DALAM SOFT PANEL ALA SIKERMA UNJ) -->
+    <section class="page-section modern-section" id="contact">
+        <div class="container px-4 px-lg-5">
+            <div class="row gx-4 gx-lg-5 justify-content-center">
+                <div class="col-lg-8 col-xl-6 text-center">
+                    <h2 class="mt-0 modern-heading">Kami Menyambut Pertanyaan Anda</h2>
+                    <hr class="divider">
+                    <p class="modern-subtext mb-5">Jika Anda tertarik untuk memulai kerja sama baru dengan Universitas Parna Raya, silakan hubungi Biro Kerja Sama kami.</p>
+                </div>
+            </div>
+
+            <div class="row mb-2 soft-panel p-3 p-lg-4 align-items-center g-4">
+                <div class="col-md-6">
+                    <iframe
+                        title="Peta Lokasi Kampus Universitas Parna Raya Manado"
+                        src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d1676.9441598607416!2d124.83974933471076!3d1.49078634586218!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3287756a8996d01f%3A0x28c6ce373038c67!2sUniversitas%20Parna%20Raya!5e0!3m2!1sen!2sid!4v1796017450032!5m2!1sen!2sid"
+                        width="600"
+                        height="450"
+                        style="border:0;"
+                        allowfullscreen=""
+                        loading="lazy"
+                        referrerpolicy="strict-origin-when-cross-origin">
+                    </iframe>
+                </div>
+                <div class="col-md-6">
+                    <div class="mb-4">
+                        <h5 class="fw-bold text-dark mb-1">Alamat</h5>
+                        <p class="text-muted mb-0">
+                            Biro Kerja Sama &amp; Urusan Internasional (BKUI)<br>
+                            Gedung Rektorat Lt. 2, Universitas Parna Raya<br>
+                            Jl. Sam Ratulangi 1 No.2-3, Wenang Utara, Kec. Wenang, Kota Manado, Sulawesi Utara 95111
+                        </p>
+                    </div>
+                    <div class="mb-4">
+                        <h5 class="fw-bold text-dark mb-1">Jam Operasional</h5>
+                        <p class="text-muted mb-0">Senin &ndash; Jumat, 08:00 &ndash; 16:00 WITA</p>
+                    </div>
+                    <div class="mb-3">
+                        <h5 class="fw-bold text-dark mb-1">Kontak</h5>
+                        <p class="text-muted mb-0">kerjasama@unipar.ac.id</p>
+                    </div>
+                    <div class="pt-2 border-top d-flex flex-wrap gap-2">
+                        <a href="{{ route('login') }}" class="btn btn-detail-unj btn-sm">Login Staf</a>
+                        <a href="{{ route('login') }}" class="btn btn-primary btn-sm fw-semibold" style="background-color: var(--base-500); border-color: var(--base-500);">Ajukan Kerja Sama</a>
                     </div>
                 </div>
             </div>
         </div>
     </section>
 
-    <!-- FOOTER RINGKAS -->
-    <footer class="uni-footer">
-        <div class="container d-flex flex-column flex-md-row justify-content-between align-items-center gap-2">
-            <div>
-                <strong class="text-white">SIKERMA Universitas Parna Raya</strong> &mdash; Manado, Sulawesi Utara
-            </div>
-            <div class="d-flex flex-wrap gap-3">
-                <a href="#stats">Statistik</a>
-                <a href="#graphic-stat">Grafik</a>
-                <a href="#info">Dokumen</a>
-                <a href="#contact">Kontak</a>
-            </div>
-            <div>
-                &copy; {{ date('Y') }} UNIPAR
+    <!-- FOOTER GRADIENT ALA SIKERMA UNJ -->
+    <footer class="py-5 shadow-lg modern-footer">
+        <div class="container px-4 px-lg-5">
+            <div class="row align-items-start g-4">
+                <div class="col-lg-8">
+                    <div class="d-flex flex-column flex-md-row align-items-md-center">
+                        <img src="{{ asset('images/logo-unipar.png') }}" alt="Logo Universitas Parna Raya" width="87" height="87" class="me-md-4 mb-3 mb-md-0 flex-shrink-0 drop-shadow" style="object-fit: contain;">
+                        <div class="text-white footer-copy">
+                            <p>
+                                Platform resmi Universitas Parna Raya untuk mengelola dokumen kemitraan, memantau perkembangan pelaksanaan kerja sama, dan mengkoordinasikannya dengan seluruh fakultas dan unit universitas.
+                            </p>
+                            <p class="mb-1 fw-bold">Universitas Parna Raya</p>
+                            <p class="mb-0 small">Copyright &copy; 2021 &ndash; {{ date('Y') }} | SIM-KERMA UNIPAR</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg-4">
+                    <h5 class="text-white fw-bold mb-3">Tautan Cepat</h5>
+                    <ul class="list-unstyled mb-0">
+                        <li class="mb-2"><a href="#page-top" class="footer-link">Beranda</a></li>
+                        <li class="mb-2"><a href="#stats" class="footer-link">Statistik Dokumen</a></li>
+                        <li class="mb-2"><a href="#graphic-stat" class="footer-link">Grafik Kemitraan</a></li>
+                        <li class="mb-2"><a href="#info" class="footer-link">Daftar Kerja Sama</a></li>
+                        <li class="mb-2"><a href="#contact" class="footer-link">Kontak BKUI</a></li>
+                        <li><a href="{{ route('login') }}" class="footer-link">Portal Internal SIM-KERMA</a></li>
+                    </ul>
+                </div>
             </div>
         </div>
     </footer>
@@ -852,24 +909,30 @@
     <script src="{{ asset('partial/libs/apexcharts/apexcharts.min.js') }}"></script>
 
     <script>
-        function fillSampleVerify(code) {
-            const inp = document.getElementById('homeVerifyInput');
-            if (inp) {
-                inp.value = code;
-                inp.focus();
-            }
-        }
-
         document.addEventListener('DOMContentLoaded', function () {
+            // 1. Efek Navbar Shrink ala SIKERMA UNJ (Transparan -> Glass Sticky)
+            const mainNav = document.getElementById('mainNav');
+            const toggleNavbarShrink = () => {
+                if (!mainNav) return;
+                if (window.scrollY > 24) {
+                    mainNav.classList.add('navbar-shrink');
+                } else {
+                    mainNav.classList.remove('navbar-shrink');
+                }
+            };
+            toggleNavbarShrink();
+            document.addEventListener('scroll', toggleNavbarShrink, { passive: true });
+
+            // 2. ApexCharts Row 1 (3:9 Layout Sejajar & Readability Terkalibrasi)
             const donutLabels = @json($chartTypeLabels);
             const donutSeries = @json($chartTypeSeries);
 
             new ApexCharts(document.querySelector("#document-partnership"), {
-                chart: { type: 'donut', height: 330, fontFamily: 'Plus Jakarta Sans, sans-serif' },
+                chart: { type: 'donut', height: 320, fontFamily: 'Plus Jakarta Sans, sans-serif' },
                 series: donutSeries,
                 labels: donutLabels,
-                colors: ['#1e40af', '#0f766e', '#92400e'],
-                legend: { show: true, position: 'bottom', fontSize: '13px', labels: { colors: '#334155' } },
+                colors: ['#0f325e', '#0f766e', '#b45309'],
+                legend: { show: true, position: 'bottom', fontSize: '12.5px', labels: { colors: '#1e293b' } },
                 dataLabels: { enabled: true, formatter: val => Math.round(val) + "%" },
                 plotOptions: {
                     pie: {
@@ -882,7 +945,7 @@
                                     label: 'Total',
                                     fontSize: '13px',
                                     fontWeight: 700,
-                                    color: '#0b1f3a',
+                                    color: '#0a2140',
                                     formatter: w => w.globals.seriesTotals.reduce((a, b) => a + b, 0)
                                 }
                             }
@@ -892,73 +955,197 @@
                 tooltip: { y: { formatter: val => val + " Dokumen" } }
             }).render();
 
+            const docsPerYearData = @json($docsPerYearSeries);
+            const maxYearDocVal = docsPerYearData.reduce((mx, s) => Math.max(mx, ...(s.data || [0])), 0);
+            const yearAxisMax = Math.max(10, Math.ceil((maxYearDocVal * 1.2) / 5) * 5);
+
             new ApexCharts(document.querySelector("#document-per-year"), {
-                chart: { type: 'bar', height: 330, toolbar: { show: false }, fontFamily: 'Plus Jakarta Sans, sans-serif' },
-                title: { text: "Dokumen Kerja Sama Per Tahun (5 Tahun Terakhir)", align: 'center', style: { fontSize: '13px', fontWeight: '700', color: '#0b1f3a' } },
-                series: @json($docsPerYearSeries),
-                colors: ['#1e40af', '#0f766e', '#92400e'],
-                plotOptions: { bar: { horizontal: false, columnWidth: '48%', borderRadius: 3 } },
-                dataLabels: { enabled: true, offsetY: -18, style: { fontSize: '11px', colors: ["#334155"] } },
-                stroke: { show: true, width: 2, colors: ['transparent'] },
-                xaxis: { categories: @json($yearsRange) },
-                yaxis: { title: { text: 'Jumlah' }, tickAmount: 4 },
-                tooltip: { y: { formatter: val => val + " Dokumen" } },
-                legend: { position: 'bottom' }
+                chart: { type: 'bar', height: 320, toolbar: { show: false }, fontFamily: 'Plus Jakarta Sans, sans-serif' },
+                series: docsPerYearData,
+                colors: ['#0f325e', '#0f766e', '#b45309'],
+                fill: { opacity: 1 },
+                plotOptions: {
+                    bar: {
+                        horizontal: false,
+                        columnWidth: '60%',
+                        borderRadius: 4,
+                        borderRadiusApplication: 'end',
+                        dataLabels: { position: 'top' }
+                    }
+                },
+                dataLabels: {
+                    enabled: true,
+                    offsetY: -20,
+                    style: { fontSize: '12px', fontWeight: 700, colors: ['#0f172a'] },
+                    formatter: val => (val > 0 ? val : '')
+                },
+                stroke: { show: true, width: 3, colors: ['transparent'] },
+                grid: {
+                    borderColor: '#e2e8f0',
+                    strokeDashArray: 4,
+                    yaxis: { lines: { show: true } }
+                },
+                xaxis: {
+                    categories: @json($yearsRange),
+                    labels: { style: { fontSize: '12.5px', fontWeight: 600, colors: '#1e293b' } }
+                },
+                yaxis: {
+                    min: 0,
+                    max: yearAxisMax,
+                    tickAmount: 5,
+                    title: { text: 'Jumlah Dokumen', style: { fontSize: '12px', fontWeight: 600, color: '#334155' } },
+                    labels: {
+                        style: { fontSize: '12px', colors: '#334155' },
+                        formatter: val => Math.round(val)
+                    }
+                },
+                tooltip: {
+                    shared: true,
+                    intersect: false,
+                    y: { formatter: val => val + " Dokumen" }
+                },
+                legend: { position: 'bottom', fontSize: '12.5px', labels: { colors: '#1e293b' } }
             }).render();
 
+            // 3. ApexCharts Row 2 Interactive (Lazy-Render per Tab + Full Y-Axis + Outer DataLabels)
             const allYearStats = @json($interactiveStats);
 
-            const chartFaculty = new ApexCharts(document.querySelector("#chart-faculty-partnership"), {
-                chart: { type: 'bar', height: 340, toolbar: { show: false }, fontFamily: 'Plus Jakarta Sans, sans-serif' },
-                plotOptions: { bar: { horizontal: true, borderRadius: 3, barHeight: '55%' } },
-                colors: ['#1e40af'],
-                series: [{ name: 'Dokumen', data: (allYearStats['all'] && allYearStats['all'].units) ? allYearStats['all'].units.series : [] }],
-                xaxis: { categories: (allYearStats['all'] && allYearStats['all'].units) ? allYearStats['all'].units.labels : [], tickAmount: 4 },
-                dataLabels: { enabled: true, style: { fontSize: '11px' } },
-                tooltip: { y: { formatter: val => val + " Dokumen" } }
-            });
-            chartFaculty.render();
+            function buildHorizontalChartOptions(color, seriesName, tooltipSuffix, labels, series) {
+                const safeLabels = Array.isArray(labels) ? labels : [];
+                const safeSeries = Array.isArray(series) ? series : [];
+                const maxVal = safeSeries.length ? Math.max(0, ...safeSeries) : 0;
+                const tickCount = (maxVal > 0 && maxVal <= 4) ? 4 : 5;
+                const stepSize = maxVal > 0 ? Math.max(1, Math.ceil((maxVal * 1.18) / tickCount)) : 1;
+                const xaxisMax = stepSize * tickCount;
+                const dynHeight = safeLabels.length ? Math.max(240, Math.min(420, safeLabels.length * 44 + 95)) : 280;
 
-            const chartClassification = new ApexCharts(document.querySelector("#chart-partner-classification"), {
-                chart: { type: 'bar', height: 340, toolbar: { show: false }, fontFamily: 'Plus Jakarta Sans, sans-serif' },
-                plotOptions: { bar: { horizontal: true, borderRadius: 3, barHeight: '55%' } },
-                colors: ['#0f766e'],
-                series: [{ name: 'Mitra', data: (allYearStats['all'] && allYearStats['all'].categories) ? allYearStats['all'].categories.series : [] }],
-                xaxis: { categories: (allYearStats['all'] && allYearStats['all'].categories) ? allYearStats['all'].categories.labels : [], tickAmount: 4 },
-                dataLabels: { enabled: true, style: { fontSize: '11px' } },
-                tooltip: { y: { formatter: val => val + " Mitra" } }
-            });
-            chartClassification.render();
+                return {
+                    chart: { type: 'bar', height: dynHeight, toolbar: { show: false }, fontFamily: 'Plus Jakarta Sans, sans-serif' },
+                    colors: [color],
+                    fill: { opacity: 1 },
+                    series: safeSeries.length ? [{ name: seriesName, data: safeSeries }] : [],
+                    plotOptions: {
+                        bar: {
+                            horizontal: true,
+                            borderRadius: 4,
+                            borderRadiusApplication: 'end',
+                            barHeight: '56%',
+                            dataLabels: { position: 'top' }
+                        }
+                    },
+                    dataLabels: {
+                        enabled: true,
+                        textAnchor: 'start',
+                        offsetX: 8,
+                        style: { fontSize: '12px', fontWeight: 700, colors: ['#0f172a'] },
+                        formatter: val => String(val)
+                    },
+                    grid: {
+                        borderColor: '#e2e8f0',
+                        strokeDashArray: 4,
+                        xaxis: { lines: { show: true } },
+                        yaxis: { lines: { show: false } }
+                    },
+                    xaxis: {
+                        categories: safeLabels,
+                        min: 0,
+                        max: xaxisMax,
+                        tickAmount: tickCount,
+                        title: { text: seriesName, style: { fontSize: '12px', fontWeight: 600, color: '#334155' } },
+                        labels: {
+                            style: { fontSize: '12px', colors: '#334155' },
+                            formatter: val => String(Math.round(val))
+                        }
+                    },
+                    yaxis: {
+                        labels: {
+                            show: true,
+                            align: 'right',
+                            minWidth: 160,
+                            maxWidth: 365,
+                            style: { fontSize: '12px', fontWeight: 500, colors: '#1e293b' }
+                        }
+                    },
+                    noData: {
+                        text: 'Belum ada dokumen kerja sama pada tahun terpilih.',
+                        align: 'center',
+                        verticalAlign: 'middle',
+                        style: { color: '#475569', fontSize: '13px' }
+                    },
+                    tooltip: { y: { formatter: val => val + ' ' + tooltipSuffix } }
+                };
+            }
 
-            const chartNationality = new ApexCharts(document.querySelector("#chart-partner-nationality"), {
-                chart: { type: 'bar', height: 340, toolbar: { show: false }, fontFamily: 'Plus Jakarta Sans, sans-serif' },
-                plotOptions: { bar: { horizontal: true, borderRadius: 3, barHeight: '48%' } },
-                colors: ['#0b1f3a'],
-                series: [{ name: 'Mitra', data: (allYearStats['all'] && allYearStats['all'].nationalities) ? allYearStats['all'].nationalities.series : [] }],
-                xaxis: { categories: (allYearStats['all'] && allYearStats['all'].nationalities) ? allYearStats['all'].nationalities.labels : [], tickAmount: 4 },
-                dataLabels: { enabled: true, style: { fontSize: '11px' } },
-                tooltip: { y: { formatter: val => val + " Mitra" } }
-            });
-            chartNationality.render();
+            const tabChartSpecs = {
+                units: {
+                    selector: '#chart-faculty-partnership',
+                    color: '#0f325e',
+                    seriesName: 'Jumlah Dokumen Kerja Sama',
+                    tooltipSuffix: 'Dokumen',
+                    instance: null
+                },
+                categories: {
+                    selector: '#chart-partner-classification',
+                    color: '#0f766e',
+                    seriesName: 'Jumlah Mitra Kerja Sama',
+                    tooltipSuffix: 'Mitra',
+                    instance: null
+                },
+                nationalities: {
+                    selector: '#chart-partner-nationality',
+                    color: '#b45309',
+                    seriesName: 'Jumlah Mitra Kerja Sama',
+                    tooltipSuffix: 'Mitra',
+                    instance: null
+                }
+            };
 
             const yearSelect = document.getElementById('yearFilterSelect');
+            const getSelectedStats = () => {
+                const yr = yearSelect ? yearSelect.value : 'all';
+                return allYearStats[yr] || allYearStats['all'] || {};
+            };
+
+            function renderOrUpdateTabChart(key) {
+                const spec = tabChartSpecs[key];
+                const stats = getSelectedStats();
+                const d = stats[key] || { labels: [], series: [] };
+                const opts = buildHorizontalChartOptions(spec.color, spec.seriesName, spec.tooltipSuffix, d.labels, d.series);
+                if (!spec.instance) {
+                    const el = document.querySelector(spec.selector);
+                    if (el) {
+                        spec.instance = new ApexCharts(el, opts);
+                        spec.instance.render();
+                    }
+                } else {
+                    spec.instance.updateOptions(opts, false, true);
+                }
+            }
+
+            // Render Tab 1 (aktif saat awal); Tab 2 & Tab 3 di-render saat tab dibuka agar lebar kontainer nyata > 0
+            renderOrUpdateTabChart('units');
+
             if (yearSelect) {
                 yearSelect.addEventListener('change', function () {
-                    const dataObj = allYearStats[this.value] || allYearStats['all'];
-                    if (dataObj) {
-                        chartFaculty.updateOptions({ xaxis: { categories: dataObj.units.labels }, series: [{ data: dataObj.units.series }] });
-                        chartClassification.updateOptions({ xaxis: { categories: dataObj.categories.labels }, series: [{ data: dataObj.categories.series }] });
-                        chartNationality.updateOptions({ xaxis: { categories: dataObj.nationalities.labels }, series: [{ data: dataObj.nationalities.series }] });
-                    }
+                    Object.keys(tabChartSpecs).forEach(key => {
+                        if (tabChartSpecs[key].instance) {
+                            renderOrUpdateTabChart(key);
+                        }
+                    });
                 });
             }
 
             const statsTabs = document.getElementById('statsTabs');
             if (statsTabs) {
-                statsTabs.addEventListener('shown.bs.tab', () => window.dispatchEvent(new Event('resize')));
+                statsTabs.addEventListener('shown.bs.tab', function (ev) {
+                    const id = ev.target ? ev.target.id : '';
+                    if (id === 'tab-unit') renderOrUpdateTabChart('units');
+                    else if (id === 'tab-cat') renderOrUpdateTabChart('categories');
+                    else if (id === 'tab-nat') renderOrUpdateTabChart('nationalities');
+                });
             }
 
-            // Table Filter & Pagination
+            // 4. Table Filter & Pagination
             const filterJenis = document.getElementById('filterJenisDok');
             const filterStatus = document.getElementById('filterStatusDok');
             const searchInput = document.getElementById('searchTableInput');
@@ -1062,7 +1249,7 @@
 
             renderHomeTable(true);
 
-            // Modal Detail
+            // 5. Modal Detail
             document.querySelectorAll('.btn-detail-doc').forEach(btn => {
                 btn.addEventListener('click', function () {
                     document.getElementById('modalDetailTitle').innerText = this.getAttribute('data-title') || '-';
