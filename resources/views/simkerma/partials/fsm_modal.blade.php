@@ -17,22 +17,23 @@
         }
     }
 
-    // 6 Tahapan Workflow FSM Sesuai UI/FSM-UI.html
+    // 6 Tahapan Workflow Sejati (Selaras 1:1 dengan Stepper Halaman Detail)
     $wfStages = [
-        0 => ['key' => 'DRAFT', 'label' => 'Draft', 'icon' => 'bi-file-earmark-text', 'mat' => 'description'],
-        1 => ['key' => 'REVIEW', 'label' => 'Verifikasi', 'icon' => 'bi-search', 'mat' => 'search'],
-        2 => ['key' => 'VERIFIED', 'label' => 'Persetujuan', 'icon' => 'bi-shield-check', 'mat' => 'verified'],
-        3 => ['key' => 'SIGNING', 'label' => 'Penandatanganan', 'icon' => 'bi-pen', 'mat' => 'edit'],
-        4 => ['key' => 'ACTIVE', 'label' => 'Aktif', 'icon' => 'bi-check-circle', 'mat' => 'check_circle'],
-        5 => ['key' => 'EXPIRED', 'label' => 'Selesai', 'icon' => 'bi-clock-history', 'mat' => 'history'],
+        0 => ['key' => 'DRAFT', 'label' => 'Draf Usulan', 'icon' => 'bi-pencil-fill'],
+        1 => ['key' => 'REVIEW', 'label' => 'Pemeriksaan', 'icon' => 'bi-hourglass-split'],
+        2 => ['key' => 'VERIFIED', 'label' => 'Siap TTD', 'icon' => 'bi-pen-fill'],
+        3 => ['key' => 'ACTIVE', 'label' => 'Aktif', 'icon' => 'bi-check-lg'],
+        4 => ['key' => 'WARNING', 'label' => 'Peringatan', 'icon' => 'bi-bell-fill'],
+        5 => ['key' => 'EXPIRED', 'label' => 'Kedaluwarsa', 'icon' => 'bi-clock-history'],
     ];
 
     $curStatus = $doc->status;
     $activeIdx = match($curStatus) {
         'DRAFT' => 0,
         'REVIEW' => 1,
-        'VERIFIED' => 3, // Pada status VERIFIED, telaah disetujui & sedang penandatanganan fisik
-        'ACTIVE', 'WARNING' => 4,
+        'VERIFIED' => 2,
+        'ACTIVE' => 3,
+        'WARNING' => 4,
         'EXPIRED' => 5,
         'CANCELLED' => -1,
         default => 0
@@ -131,153 +132,52 @@
                     </div>
                 </nav>
 
-                <!-- 2. Highlight Banner: Judul Kerja Sama -->
-                <div class="fsm-title-banner d-flex align-items-center gap-3 mb-3">
-                    <div class="fsm-header-icon shadow-none" style="border: 1px solid rgba(81, 86, 190, 0.2); color: #5156be;">
-                        <i class="bi bi-file-earmark-text fs-5"></i>
-                    </div>
-                    <div class="d-flex flex-column gap-0.5">
-                        <span style="font-size: 0.72rem; color: #5E6472; font-weight: 500;">Judul Kerja Sama</span>
-                        <h6 class="mb-0 fw-bold" style="color: #2b2e6b; font-size: 0.96rem;">{{ $doc->title ?: 'Naskah Kerja Sama Kemitraan' }}</h6>
-                    </div>
-                </div>
-
-                <!-- 3. Two-Column Metadata Cards -->
-                <div class="row g-3 mb-3">
-                    <!-- Left Card: Informasi Dokumen -->
-                    <div class="col-md-6">
-                        <div class="fsm-card-elevated h-100">
-                            <div class="card-header">
-                                <i class="bi bi-bank fs-6"></i>
-                                <span>Informasi Dokumen</span>
-                            </div>
-                            <div class="card-body d-flex flex-column gap-2">
-                                <div class="d-flex align-items-baseline">
-                                    <span class="text-muted flex-shrink-0" style="width: 140px;">No. Registrasi</span>
-                                    <span class="text-muted me-2">:</span>
-                                    <span class="text-dark fw-medium font-monospace">{{ $doc->reg_id }}</span>
-                                </div>
-                                <div class="d-flex align-items-baseline">
-                                    <span class="text-muted flex-shrink-0" style="width: 140px;">Jenis Dokumen</span>
-                                    <span class="text-muted me-2">:</span>
-                                    <span class="text-dark fw-medium">{{ $doc->doc_type }}</span>
-                                </div>
-                                <div class="d-flex align-items-baseline">
-                                    <span class="text-muted flex-shrink-0" style="width: 140px;">Unit Pengusul</span>
-                                    <span class="text-muted me-2">:</span>
-                                    <span class="text-dark fw-medium">{{ $doc->unit }}</span>
-                                </div>
-                                <div class="d-flex align-items-baseline">
-                                    <span class="text-muted flex-shrink-0" style="width: 140px;">Penandatangan UNIPAR</span>
-                                    <span class="text-muted me-2">:</span>
-                                    <span class="text-dark fw-medium">
-                                        {{ $doc->first_party_signer ?: 'Rektor Universitas Parna Raya' }}
-                                        @if (!empty($doc->first_party_position))
-                                            <small class="text-muted">({{ $doc->first_party_position }})</small>
-                                        @endif
-                                    </span>
-                                </div>
-                                <div class="d-flex align-items-baseline">
-                                    <span class="text-muted flex-shrink-0" style="width: 140px;">Penandatangan Mitra</span>
-                                    <span class="text-muted me-2">:</span>
-                                    <span class="text-dark fw-medium">
-                                        {{ $doc->second_party_signer ?: ($doc->pic_second_party ?: 'Pimpinan Mitra') }}
-                                        @if (!empty($doc->second_party_position))
-                                            <small class="text-muted">({{ $doc->second_party_position }})</small>
-                                        @endif
-                                    </span>
-                                </div>
-                                @if (!empty($doc->doc_number))
-                                    <div class="d-flex align-items-baseline">
-                                        <span class="text-muted flex-shrink-0" style="width: 140px;">No. Naskah (Pihak I)</span>
-                                        <span class="text-muted me-2">:</span>
-                                        <span class="text-dark fw-medium">{{ $doc->doc_number }}</span>
-                                    </div>
-                                @endif
-                                @if (!empty($doc->partner_doc_number))
-                                    <div class="d-flex align-items-baseline">
-                                        <span class="text-muted flex-shrink-0" style="width: 140px;">No. Naskah (Pihak II)</span>
-                                        <span class="text-muted me-2">:</span>
-                                        <span class="text-dark fw-medium">{{ $doc->partner_doc_number }}</span>
-                                    </div>
+                <!-- 2. Ringkasan Singkat Konteks Dokumen (Hemat Ruang agar Tombol Aksi Langsung Terlihat) -->
+                <div class="border rounded p-2.5 mb-3 bg-light" style="border-color: #E2E4EC !important;">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                        <div class="d-flex flex-column gap-0.5" style="min-width: 0; flex: 1 1 320px;">
+                            <div class="d-flex flex-wrap align-items-center gap-2 small text-muted" style="font-size: 0.74rem;">
+                                <span class="font-monospace fw-semibold text-dark">{{ $doc->reg_id }}</span>
+                                <span>&bull;</span>
+                                <span><strong>Unit:</strong> {{ $doc->unit }}</span>
+                                <span>&bull;</span>
+                                <span><strong>Masa:</strong> {{ $doc->validity ?: 'Belum Ditetapkan' }}</span>
+                                @if (!empty($doc->start_date) && !empty($doc->end_date))
+                                    <span>({{ $doc->start_date->format('d M Y') }} &ndash; {{ $doc->end_date->format('d M Y') }})</span>
                                 @endif
                             </div>
-                        </div>
-                    </div>
-
-                    <!-- Right Card: Informasi Mitra & Periode -->
-                    <div class="col-md-6">
-                        <div class="fsm-card-elevated h-100">
-                            <div class="card-header">
-                                <i class="bi bi-people-fill fs-6"></i>
-                                <span>Informasi Mitra &amp; Periode</span>
-                            </div>
-                            <div class="card-body d-flex flex-column justify-content-between gap-3">
-                                <div class="d-flex flex-column gap-2">
-                                    <div class="d-flex align-items-baseline">
-                                        <span class="text-muted flex-shrink-0" style="width: 110px;">Nama Mitra</span>
-                                        <span class="text-muted me-2">:</span>
-                                        <span class="text-dark fw-medium">{{ $doc->partner_name }}</span>
-                                    </div>
-                                    <div class="d-flex align-items-baseline">
-                                        <span class="text-muted flex-shrink-0" style="width: 110px;">Kategori</span>
-                                        <span class="text-muted me-2">:</span>
-                                        <span class="text-dark fw-medium">{{ $doc->partner_category ?: 'DUDI / Swasta' }}</span>
-                                    </div>
-                                    <div class="d-flex align-items-baseline">
-                                        <span class="text-muted flex-shrink-0" style="width: 110px;">Masa Berlaku</span>
-                                        <span class="text-muted me-2">:</span>
-                                        <span class="text-dark fw-medium">{{ $doc->validity ?: 'Belum Ditetapkan' }}</span>
-                                    </div>
-                                    <div class="d-flex align-items-baseline">
-                                        <span class="text-muted flex-shrink-0" style="width: 110px;">Periode</span>
-                                        <span class="text-muted me-2">:</span>
-                                        <span class="text-dark fw-medium">
-                                            @if (!empty($doc->start_date) && !empty($doc->end_date))
-                                                {{ $doc->start_date->format('d M Y') }} &ndash; {{ $doc->end_date->format('d M Y') }}
-                                            @else
-                                                -
-                                            @endif
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <div class="pt-1 d-flex flex-wrap gap-2">
-                                    @if ($pdfDocUrl)
-                                        <a href="{{ $pdfDocUrl }}" target="_blank" class="fsm-btn-pdf shadow-2xs">
-                                            <i class="bi bi-file-earmark-pdf-fill fs-6"></i>
-                                            <span>Naskah Dokumen (PDF)</span>
-                                        </a>
-                                    @else
-                                        <button type="button" class="btn btn-sm d-inline-flex align-items-center gap-1 text-muted border" style="background-color: #F8F9FC; border-color: #E2E4EC !important; font-size: 0.8rem;" disabled>
-                                            <i class="bi bi-file-earmark-pdf"></i>
-                                            <span>Naskah Dokumen (PDF Belum Diunggah)</span>
-                                        </button>
-                                    @endif
-
-                                    @if ($docxDocUrl)
-                                        <a href="{{ $docxDocUrl }}" download class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" style="font-size: 0.8rem; border-radius: 8px;">
-                                            <i class="bi bi-file-earmark-word-fill"></i>
-                                            <span>Word (.docx)</span>
-                                        </a>
-                                    @endif
-                                </div>
+                            <div class="small text-secondary text-truncate" style="font-size: 0.75rem;" title="{{ $doc->scope ?: ($doc->description ?: '') }}">
+                                <strong>Ruang Lingkup:</strong> {{ $doc->scope ?: ($doc->description ?: 'Pendidikan, Penelitian, Pengabdian kepada Masyarakat, dan Pengembangan SDM.') }}
                             </div>
                         </div>
-                    </div>
-                </div>
-
-                <!-- 4. Scope Card: Ruang Lingkup -->
-                <div class="card border rounded p-3 mb-3 shadow-none" style="border-color: #E2E4EC !important; background-color: #ffffff;">
-                    <div class="d-flex align-items-start gap-3">
-                        <div class="mt-0.5" style="color: #5156be;">
-                            <i class="bi bi-crosshair fs-5"></i>
+                        <div class="d-flex flex-wrap align-items-center gap-1 flex-shrink-0">
+                            @if ($pdfDocUrl)
+                                <a href="{{ $pdfDocUrl }}" target="_blank" class="btn btn-sm btn-outline-danger py-1 px-2 d-inline-flex align-items-center gap-1 fw-semibold" style="font-size: 0.75rem;">
+                                    <i class="bi bi-file-earmark-pdf-fill"></i> Naskah PDF
+                                </a>
+                            @else
+                                <span class="badge bg-white text-muted border py-1.5 px-2 fw-normal" style="font-size: 0.72rem;">PDF Belum Ada</span>
+                            @endif
+                            @if ($docxDocUrl)
+                                <a href="{{ $docxDocUrl }}" download class="btn btn-sm btn-outline-primary py-1 px-2 d-inline-flex align-items-center gap-1" style="font-size: 0.75rem;">
+                                    <i class="bi bi-file-earmark-word-fill"></i> .docx
+                                </a>
+                            @endif
+                            <button type="button" class="btn btn-sm btn-light border py-1 px-2 text-secondary" style="font-size: 0.73rem;" data-bs-toggle="collapse" data-bs-target="#fsmMetaMore_{{ $doc->id }}">
+                                Detail Pihak <i class="bi bi-chevron-down"></i>
+                            </button>
                         </div>
-                        <div class="d-flex flex-column gap-1">
-                            <h6 class="fw-bold mb-0" style="color: #5156be; font-size: 0.9rem;">Ruang Lingkup</h6>
-                            <p class="mb-0 text-dark" style="font-size: 0.82rem; line-height: 1.45;">
-                                {{ $doc->scope ?: ($doc->description ?: 'Pendidikan, Penelitian, Pengabdian kepada Masyarakat, dan Pengembangan SDM.') }}
-                            </p>
+                    </div>
+                    <div class="collapse mt-2 pt-2 border-top" id="fsmMetaMore_{{ $doc->id }}" style="font-size: 0.74rem;">
+                        <div class="row g-2">
+                            <div class="col-sm-6">
+                                <div><span class="text-muted">Penandatangan UNIPAR:</span> <strong>{{ $doc->first_party_signer ?: 'Rektor Universitas Parna Raya' }}</strong></div>
+                                <div><span class="text-muted">No. Pihak I:</span> <span class="font-monospace">{{ $doc->doc_number ?: '-' }}</span></div>
+                            </div>
+                            <div class="col-sm-6">
+                                <div><span class="text-muted">Penandatangan Mitra:</span> <strong>{{ $doc->second_party_signer ?: ($doc->pic_second_party ?: 'Pimpinan Mitra') }}</strong></div>
+                                <div><span class="text-muted">No. Pihak II:</span> <span class="font-monospace">{{ $doc->partner_doc_number ?: '-' }}</span></div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -299,6 +199,46 @@
                                 <strong>Peringatan Dini Masa Berlaku (WARNING H-90):</strong> Masa berlaku dokumen mendekati akhir. Segera inisiasi perpanjangan atau adendum ke status <strong>DRAFT</strong>.
                             </div>
                         </div>
+                    @endif
+
+                    <!-- FORM KHUSUS STATUS DRAFT (Persiapan Pengajuan & Stempel QR Code Otomatis) -->
+                    @if ($doc->status === 'DRAFT')
+                        @if ($canFsmEvent('SUBMIT'))
+                        <div class="fsm-card-elevated mb-3">
+                            <div class="card-header d-flex justify-content-between align-items-center">
+                                <div class="d-flex align-items-center gap-2">
+                                    <i class="bi bi-send-check-fill fs-6"></i>
+                                    <span>Persiapan Pengajuan ke Pemeriksaan Legal</span>
+                                </div>
+                                <span class="badge" style="background-color: #5156be; font-size: 0.65rem;">Stempel QR Otomatis</span>
+                            </div>
+                            <div class="card-body">
+                                <div class="text-muted mb-2" style="font-size: 0.74rem;">
+                                    Saat naskah diajukan, sistem otomatis membubuhkan <strong>stempel QR Code verifikasi</strong> pada pojok kanan bawah halaman terakhir draf PDF.
+                                </div>
+                                <div class="row g-2">
+                                    <div class="col-sm-4">
+                                        <label class="form-label fw-bold text-dark mb-1" style="font-size: 0.75rem;">Ukuran Kertas Stempel:</label>
+                                        <select name="paper_size" class="form-select form-select-sm bg-white">
+                                            <option value="A4" {{ ($doc->paper_size ?: 'A4') === 'A4' ? 'selected' : '' }}>A4 (210 &times; 297 mm)</option>
+                                            <option value="F4" {{ $doc->paper_size === 'F4' ? 'selected' : '' }}>F4 / Folio (215 &times; 330 mm)</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-sm-8">
+                                        <label class="form-label fw-bold text-dark mb-1" style="font-size: 0.75rem;">Unggah / Perbarui Draf Naskah (PDF, Opsional):</label>
+                                        <input type="file" name="draft_file" class="form-control form-control-sm" accept=".pdf">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        @else
+                        <div class="alert alert-info py-2 px-3 small mb-3 d-flex align-items-center gap-2">
+                            <i class="bi bi-shield-lock text-primary fs-5"></i>
+                            <div>
+                                <strong>Draf Usulan:</strong> Pengajuan naskah ke meja pemeriksaan dilakukan oleh <strong>Unit Pengusul</strong> atau <strong>Admin</strong>.
+                            </div>
+                        </div>
+                        @endif
                     @endif
 
                     <!-- FORM KHUSUS STATUS REVIEW (Checklist Telaah Substansi & Mutu Hukum) -->
@@ -462,6 +402,7 @@
                                             <i class="bi bi-file-earmark-check text-success me-1"></i> Unggah Scan TTD Basah &amp; Meterai (PDF):
                                         </label>
                                         <input type="file" name="signed_scan_file" class="form-control form-control-sm" accept=".pdf">
+                                        <div class="text-muted mt-0.5" style="font-size: 0.68rem;">Disarankan mengunggah PDF scan sah agar arsip digital naskah tersedia lengkap.</div>
                                     </div>
                                 </div>
                             </div>
@@ -578,36 +519,44 @@
                             @if ($canDelete)
                                 <button type="button" class="fsm-btn-destructive" onclick="if (confirm('KONFIRMASI PENGHAPUSAN DOKUMEN:\n\nApakah Anda yakin ingin menghapus naskah {{ $doc->doc_id }} ({{ addslashes($doc->partner_name) }}) secara permanen?\n\nPERHATIAN: Tindakan ini tidak dapat dibatalkan.')) { document.getElementById('deleteForm_{{ $doc->id }}').submit(); }">
                                     <i class="bi bi-trash fs-6"></i>
-                                    <span>{{ $doc->status === 'DRAFT' ? 'Hapus Draft' : 'Hapus Dokumen' }}</span>
+                                    <span>{{ $doc->status === 'DRAFT' ? 'Hapus Draf' : 'Hapus Dokumen' }}</span>
+                                </button>
+                            @endif
+
+                            <!-- Tombol Batalkan Pengajuan (Arsip Status Dibatalkan) -->
+                            @if ($doc->status === 'DRAFT' && $canFsmEvent('CANCEL'))
+                                <button type="submit" name="event" value="CANCEL" class="fsm-btn-secondary" onclick="return confirm('KONFIRMASI PEMBATALAN PENGAJUAN:\n\nDokumen {{ $doc->doc_id }} akan berstatus DIBATALKAN (CANCELLED) secara permanen di arsip dan tidak dapat diajukan kembali. Lanjutkan?')">
+                                    <i class="bi bi-slash-circle fs-6"></i>
+                                    <span>Batalkan Pengajuan</span>
                                 </button>
                             @endif
 
                             <!-- Tombol Kembalikan (Secondary Button) -->
                             @if (in_array($doc->status, ['REVIEW', 'VERIFIED']) && $canFsmEvent('RETURN_TO_DRAFT'))
-                                <button type="submit" name="event" value="RETURN_TO_DRAFT" class="fsm-btn-secondary" onclick="return confirm('KONFIRMASI PENGEMBALIAN KE DRAF:\n\nApakah Anda yakin ingin mengembalikan naskah {{ $doc->doc_id }} ke status DRAFT?')">
+                                <button type="submit" name="event" value="RETURN_TO_DRAFT" class="fsm-btn-secondary" onclick="return confirm('KONFIRMASI PENGEMBALIAN KE DRAF:\n\nApakah Anda yakin ingin mengembalikan naskah {{ $doc->doc_id }} ke status Draf Usulan?')">
                                     <i class="bi bi-arrow-counterclockwise fs-6"></i>
-                                    <span>Kembalikan</span>
+                                    <span>Kembalikan ke Draf</span>
                                 </button>
-                            @else
+                            @elseif ($doc->status !== 'DRAFT')
                                 <button type="button" class="fsm-btn-secondary" data-bs-dismiss="modal">
                                     <i class="bi bi-x-lg fs-6"></i>
                                     <span>Tutup</span>
                                 </button>
                             @endif
 
-                            <!-- Tombol Aksi Utama (Primary Button Sesuai Status FSM & RBAC) -->
+                            <!-- Tombol Aksi Utama (Primary Button Sesuai Status & RBAC) -->
                             @if ($doc->status === 'DRAFT' && $canFsmEvent('SUBMIT'))
-                                <button type="submit" name="event" value="SUBMIT" class="fsm-btn-primary shadow-sm" onclick="return confirm('KONFIRMASI PENGAJUAN KE MEJA PEMERIKSAAN:\n\nAjukan naskah {{ $doc->doc_id }} ke meja pemeriksaan/telaah legal?')">
+                                <button type="submit" name="event" value="SUBMIT" class="fsm-btn-primary shadow-sm">
                                     <i class="bi bi-send fs-6"></i>
                                     <span>Ajukan ke Pemeriksaan</span>
                                 </button>
                             @elseif ($doc->status === 'REVIEW' && $canFsmEvent('VERIFY'))
-                                <button type="submit" name="event" value="VERIFY" class="fsm-btn-primary shadow-sm" onclick="return confirm('KONFIRMASI PERSETUJUAN & VERIFIKASI DRAF:\n\nNaskah telah memenuhi evaluasi mutu Tridharma & regulasi. Setujui dan bekukan teks naskah untuk proses penandatanganan fisik oleh Pimpinan?')">
+                                <button type="submit" name="event" value="VERIFY" class="fsm-btn-primary shadow-sm">
                                     <i class="bi bi-patch-check-fill fs-6"></i>
-                                    <span>Setujui &amp; Verifikasi Kelayakan Draf</span>
+                                    <span>Setujui &amp; Siapkan Tanda Tangan</span>
                                 </button>
                             @elseif ($doc->status === 'VERIFIED' && $canFsmEvent('ACTIVATE'))
-                                <button type="submit" name="event" value="ACTIVATE" class="fsm-btn-primary shadow-sm" onclick="return confirm('KONFIRMASI PENGESAHAN DOKUMEN:\n\nSahkan dan aktifkan naskah {{ $doc->doc_id }} menjadi status ACTIVE (Berlaku Sah)?')">
+                                <button type="submit" name="event" value="ACTIVATE" class="fsm-btn-primary shadow-sm">
                                     <i class="bi bi-check-circle-fill fs-6"></i>
                                     <span>Sahkan &amp; Aktifkan</span>
                                 </button>
@@ -618,7 +567,7 @@
                                 </button>
                             @elseif ($doc->status === 'ACTIVE')
                                 @if ($canFsmEvent('RENEW'))
-                                    <button type="submit" name="event" value="RENEW" class="fsm-btn-secondary" onclick="return confirm('Inisiasi adendum / perpanjangan dokumen {{ $doc->doc_id }}?\n\nStatus akan kembali ke DRAFT.')">
+                                    <button type="submit" name="event" value="RENEW" class="fsm-btn-secondary" onclick="return confirm('Inisiasi adendum / perpanjangan dokumen {{ $doc->doc_id }}?\n\nStatus akan kembali ke Draf Usulan.')">
                                         <i class="bi bi-arrow-repeat fs-6"></i>
                                         <span>Inisiasi Adendum</span>
                                     </button>
@@ -626,7 +575,7 @@
                                 @if (!empty($fullFsmMatrix['ACTIVE']['TRIGGER_WARNING']) && $canFsmEvent('TRIGGER_WARNING'))
                                     <button type="submit" name="event" value="TRIGGER_WARNING" class="btn btn-warning text-dark fw-bold d-inline-flex align-items-center gap-1 shadow-sm" style="border-radius: 8px; padding: 10px 16px;">
                                         <i class="bi bi-bell-fill"></i>
-                                        <span>Pemeriksaan Masa Berlaku</span>
+                                        <span>Tandai Peringatan H-90</span>
                                     </button>
                                 @endif
                             @endif

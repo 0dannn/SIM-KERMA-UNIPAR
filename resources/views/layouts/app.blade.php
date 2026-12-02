@@ -1262,8 +1262,8 @@
         .detail-doc-shell .detail-stepper-line {
             position: absolute;
             top: 15px;
-            left: calc(100% / 14);
-            right: calc(100% / 14);
+            left: calc(100% / 12);
+            right: calc(100% / 12);
             height: 3px;
             background-color: #e2e8f0;
             z-index: 1;
@@ -1272,7 +1272,7 @@
         }
         .detail-doc-shell .detail-stepper-grid {
             display: grid;
-            grid-template-columns: repeat(7, minmax(0, 1fr));
+            grid-template-columns: repeat(6, minmax(0, 1fr));
             position: relative;
             z-index: 2;
             gap: 4px;
@@ -1791,7 +1791,7 @@
                             <h4 class="mb-sm-0 font-size-18 text-uppercase">{{ $current['title'] }}</h4>
 
                             <div class="page-title-right d-flex align-items-center gap-2">
-                                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 {{ in_array($activeMenu ?? 0, [1, 2, 3], true) ? '' : 'd-none' }}" id="btnToggleSpecAlert" onclick="toggleSpecAlert('{{ $activeMenu ?? '' }}')" title="Tampilkan Poin Spesifikasi">
+                                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 {{ (($isViewingDetail ?? false) || in_array($activeMenu ?? 0, [1, 2, 3, 4], true)) ? '' : 'd-none' }}" id="btnToggleSpecAlert" onclick="toggleSpecAlert('{{ $activeMenu ?? '' }}')" title="Tampilkan Poin Spesifikasi">
                                     <i class="mdi mdi-information-outline me-1"></i> Spesifikasi
                                 </button>
                                 <ol class="breadcrumb m-0">
@@ -1805,7 +1805,7 @@
                 <!-- end page title -->
 
                 <!-- Kotak Informasi Spesifikasi Dokumen Resmi -->
-                <div class="alert alert-secondary alert-dismissible fade {{ in_array($activeMenu ?? 0, [1, 2, 3], true) ? 'd-none' : 'show' }} border-0 bg-soft-secondary mb-4" id="specDocAlert" role="alert">
+                <div class="alert alert-secondary alert-dismissible fade {{ (($isViewingDetail ?? false) || in_array($activeMenu ?? 0, [1, 2, 3, 4], true)) ? 'd-none' : 'show' }} border-0 bg-soft-secondary mb-4" id="specDocAlert" role="alert">
                     <div class="d-flex align-items-start gap-2">
                         <i class="mdi mdi-information-outline font-size-18 text-secondary mt-1"></i>
                         <div class="small">
@@ -2116,7 +2116,7 @@ function toggleSpecAlert(curMenu) {
         alertEl.classList.add('show');
         if (curMenu) {
             try {
-                if (['1', '2', '3'].includes(curMenu)) localStorage.setItem('hide_spec_alert_' + curMenu, 'false');
+                if (['1', '2', '3', '4'].includes(curMenu)) localStorage.setItem('hide_spec_alert_' + curMenu, 'false');
                 else localStorage.removeItem('hide_spec_alert_' + curMenu);
             } catch(e) {}
         }
@@ -2136,7 +2136,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const toggleBtn = document.getElementById('btnToggleSpecAlert');
     if (curMenu && alertEl && toggleBtn) {
         try {
-            if (['1', '2', '3'].includes(curMenu)) {
+            if (['1', '2', '3', '4'].includes(curMenu)) {
                 if (localStorage.getItem('hide_spec_alert_' + curMenu) === 'false') {
                     alertEl.classList.remove('d-none');
                     alertEl.classList.add('show');

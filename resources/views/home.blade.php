@@ -659,6 +659,19 @@
                                     } elseif ($doc->status === 'EXPIRED') {
                                         $statusBadge = '<span class="badge-unj badge-st-expired">KEDALUWARSA</span>';
                                     }
+
+                                    $naskahUrl = '';
+                                    $naskahExt = '';
+                                    $naskahLabel = '';
+                                    foreach (['signed_file' => 'Naskah Resmi', 'draft_file' => 'Draf Naskah', 'docx_path' => 'Draf Naskah (DOCX)'] as $fileCol => $fileLbl) {
+                                        $rawPath = trim((string)($doc->{$fileCol} ?? ''));
+                                        if ($rawPath !== '' && file_exists(public_path($rawPath))) {
+                                            $naskahUrl = asset($rawPath);
+                                            $naskahExt = strtolower(pathinfo($rawPath, PATHINFO_EXTENSION));
+                                            $naskahLabel = $fileLbl;
+                                            break;
+                                        }
+                                    }
                                 @endphp
                                 <tr class="home-doc-row" data-jenis="{{ $docTypeName }}" data-status="{{ $doc->status }}">
                                     <td class="text-center text-muted fw-semibold row-seq-num">{{ $index + 1 }}</td>
@@ -704,7 +717,10 @@
                                                 data-scope="{{ $doc->scope ?: '-' }}"
                                                 data-desc="{{ $doc->description ?: '-' }}"
                                                 data-firstsigner="{{ $doc->first_party_signer ?: 'Rektor Universitas Parna Raya' }}"
-                                                data-secondsigner="{{ $doc->second_party_signer ?: 'Pimpinan Mitra' }}">
+                                                data-secondsigner="{{ $doc->second_party_signer ?: 'Pimpinan Mitra' }}"
+                                                data-naskahurl="{{ $naskahUrl }}"
+                                                data-naskahext="{{ $naskahExt }}"
+                                                data-naskahlabel="{{ $naskahLabel }}">
                                             Detail
                                         </button>
                                     </td>
@@ -751,7 +767,7 @@
         <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content rounded-3 border-0 shadow">
                 <div class="modal-header text-white" style="background-color: var(--base-500); border-bottom: 2px solid var(--accent-gold);">
-                    <h5 class="modal-title fw-bold" id="modalDetailKerjasamaLabel">Detail Dokumen Kerja Sama</h5>
+                    <h5 class="modal-title fw-bold" id="modalDetailKerjasamaLabel" style="color: #ffffff;">Detail Dokumen Kerja Sama</h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
                 </div>
                 <div class="modal-body p-4">
@@ -809,6 +825,31 @@
                         <div class="col-12">
                             <span class="text-muted">Deskripsi:</span>
                             <div class="p-2 bg-light border rounded mt-1" id="modalDetailDesc">-</div>
+                        </div>
+                        <div class="col-12 pt-2 border-top mt-3" id="modalDetailFileSection">
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-3 rounded border bg-light">
+                                <div class="d-flex align-items-center gap-2">
+                                    <i class="bi bi-file-earmark-pdf-fill fs-4 text-danger" id="modalDetailFileIcon"></i>
+                                    <div>
+                                        <div class="fw-bold text-dark" id="modalDetailFileLabel">File Naskah Kerja Sama</div>
+                                        <div class="text-muted" id="modalDetailFileSub" style="font-size: 0.78rem;">Dokumen tersedia untuk dilihat atau diunduh</div>
+                                    </div>
+                                </div>
+                                <div class="d-flex flex-wrap align-items-center gap-2" id="modalDetailFileActions">
+                                    <button type="button" id="btnToggleNaskahPreview" class="btn btn-detail-unj btn-sm fw-semibold">
+                                        <i class="bi bi-eye me-1"></i>Lihat Pratinjau
+                                    </button>
+                                    <a href="#" id="modalDetailFileOpenBtn" target="_blank" rel="noopener" class="btn btn-primary btn-sm fw-semibold" style="background-color: var(--base-500); border-color: var(--base-500);">
+                                        <i class="bi bi-box-arrow-up-right me-1"></i>Buka Naskah
+                                    </a>
+                                </div>
+                            </div>
+                            <div id="modalDetailFileEmpty" class="alert alert-secondary py-2 px-3 small mt-2 mb-0 d-none">
+                                <i class="bi bi-info-circle me-1"></i>Berkas naskah untuk dokumen ini belum tersedia.
+                            </div>
+                            <div id="modalDetailFilePreviewBox" class="mt-2 border rounded overflow-hidden d-none" style="background-color: #f8fafc;">
+                                <iframe id="modalDetailPdfFrame" title="Pratinjau File Naskah Kerja Sama" src="about:blank" style="width: 100%; height: 430px; border: 0; display: block;"></iframe>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -1249,9 +1290,49 @@
 
             renderHomeTable(true);
 
-            // 5. Modal Detail
+            // 5. Modal Detail + Pratinjau File Naskah
+            const detailModalEl = document.getElementById('modal-detail-kerjasama');
+            const previewToggleBtn = document.getElementById('btnToggleNaskahPreview');
+            const openFileBtn = document.getElementById('modalDetailFileOpenBtn');
+            const fileActionsBox = document.getElementById('modalDetailFileActions');
+            const fileEmptyAlert = document.getElementById('modalDetailFileEmpty');
+            const previewBox = document.getElementById('modalDetailFilePreviewBox');
+            const pdfFrame = document.getElementById('modalDetailPdfFrame');
+            const fileLabelEl = document.getElementById('modalDetailFileLabel');
+            const fileSubEl = document.getElementById('modalDetailFileSub');
+            const fileIconEl = document.getElementById('modalDetailFileIcon');
+            let currentNaskahUrl = '';
+
+            function resetNaskahPreview() {
+                if (previewBox) previewBox.classList.add('d-none');
+                if (pdfFrame) pdfFrame.src = 'about:blank';
+                if (previewToggleBtn) {
+                    previewToggleBtn.innerHTML = '<i class="bi bi-eye me-1"></i>Lihat Pratinjau';
+                }
+            }
+
+            if (previewToggleBtn) {
+                previewToggleBtn.addEventListener('click', function () {
+                    if (!currentNaskahUrl || !previewBox || !pdfFrame) return;
+                    const isHidden = previewBox.classList.contains('d-none');
+                    if (isHidden) {
+                        pdfFrame.src = currentNaskahUrl;
+                        previewBox.classList.remove('d-none');
+                        previewToggleBtn.innerHTML = '<i class="bi bi-eye-slash me-1"></i>Tutup Pratinjau';
+                    } else {
+                        resetNaskahPreview();
+                    }
+                });
+            }
+
+            if (detailModalEl) {
+                detailModalEl.addEventListener('hidden.bs.modal', resetNaskahPreview);
+            }
+
             document.querySelectorAll('.btn-detail-doc').forEach(btn => {
                 btn.addEventListener('click', function () {
+                    resetNaskahPreview();
+
                     document.getElementById('modalDetailTitle').innerText = this.getAttribute('data-title') || '-';
                     document.getElementById('modalDetailType').innerText = this.getAttribute('data-doctype') || '-';
                     document.getElementById('modalDetailStatus').innerText = this.getAttribute('data-status') || '-';
@@ -1268,6 +1349,31 @@
                     document.getElementById('modalDetailSecondSigner').innerText = this.getAttribute('data-secondsigner') || '-';
                     document.getElementById('modalDetailScope').innerText = this.getAttribute('data-scope') || '-';
                     document.getElementById('modalDetailDesc').innerText = this.getAttribute('data-desc') || '-';
+
+                    currentNaskahUrl = this.getAttribute('data-naskahurl') || '';
+                    const naskahExt = (this.getAttribute('data-naskahext') || '').toLowerCase();
+                    const naskahLabel = this.getAttribute('data-naskahlabel') || 'File Naskah Kerja Sama';
+
+                    if (currentNaskahUrl) {
+                        if (fileActionsBox) fileActionsBox.classList.remove('d-none');
+                        if (fileEmptyAlert) fileEmptyAlert.classList.add('d-none');
+                        if (fileLabelEl) fileLabelEl.innerText = naskahLabel;
+                        if (fileSubEl) fileSubEl.innerText = naskahExt === 'pdf'
+                            ? 'Format PDF — dapat dipratinjau langsung atau dibuka di tab baru'
+                            : 'Klik Buka Naskah untuk mengunduh/melihat berkas (' + (naskahExt.toUpperCase() || 'DOC') + ')';
+                        if (fileIconEl) {
+                            fileIconEl.className = naskahExt === 'pdf'
+                                ? 'bi bi-file-earmark-pdf-fill fs-4 text-danger'
+                                : 'bi bi-file-earmark-word-fill fs-4 text-primary';
+                        }
+                        if (openFileBtn) openFileBtn.href = currentNaskahUrl;
+                        if (previewToggleBtn) previewToggleBtn.classList.toggle('d-none', naskahExt !== 'pdf');
+                    } else {
+                        if (fileActionsBox) fileActionsBox.classList.add('d-none');
+                        if (fileEmptyAlert) fileEmptyAlert.classList.remove('d-none');
+                        if (fileLabelEl) fileLabelEl.innerText = 'File Naskah Kerja Sama';
+                        if (fileSubEl) fileSubEl.innerText = 'Belum ada berkas terunggah';
+                    }
 
                     const regId = this.getAttribute('data-regid');
                     const verifyBtn = document.getElementById('modalVerifyBtn');

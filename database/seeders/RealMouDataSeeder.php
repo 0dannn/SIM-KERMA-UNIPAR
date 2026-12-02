@@ -2678,7 +2678,7 @@ class RealMouDataSeeder extends Seeder
             }
         }
 
-        // 4. Data Kegiatan Realisasi Asli (Berdasarkan LIST KERJASAMA.xlsx & Folder MOU)
+        // 4. Data Kegiatan Realisasi Asli (Hanya entri nyata; detail estimasi/fiktif dikosongkan)
         $activities = [
             // No 1: UBM Gorontalo
             [
@@ -2686,15 +2686,15 @@ class RealMouDataSeeder extends Seeder
                 'activity_name' => 'Pelatihan Tenaga Perpustakaan & Pengelolaan Repositori Institusi Berbasis OAI-PMH',
                 'schedule_start' => '16 Nov 2023',
                 'schedule_end' => '17 Nov 2023',
-                'target_qty' => '20 Tenaga Pengelola',
-                'realized_qty' => '22 Peserta Hadir (110%)',
+                'target_qty' => null,
+                'realized_qty' => null,
                 'parties_involved' => 'Suleman Saputra, Meidy Sembung, Tim Pengelola Perpustakaan UBM Gorontalo',
-                'outputs' => 'Dokumen Interoperabilitas Repositori, 22 Sertifikat Pelatihan, Modul Open Archives Initiative',
-                'budget_info' => 'Kontribusi Mitra UBM & DIPA LPPM: Rp 8.000.000',
+                'outputs' => null,
+                'budget_info' => null,
                 'evidence_file' => 'uploads/documents/ia_ubm.pdf',
                 'evidence_photos' => 'uploads/activities/photo_6298577863686862991_y.jpg',
                 'execution_status' => 'SELESAI',
-                'notes' => 'Pelaksanaan sesuai catatan LIST KERJASAMA.xlsx No. 1. Peserta menguasai sinkronisasi metadata e-library.'
+                'notes' => null
             ],
 
             // No 2: Perpustakaan Daerah Sulut
@@ -2703,15 +2703,15 @@ class RealMouDataSeeder extends Seeder
                 'activity_name' => 'Pelatihan Tenaga Perpustakaan untuk Membuat Katalog Buku Digital & Otomasi SLiMS',
                 'schedule_start' => '11 Nov 2024',
                 'schedule_end' => '12 Nov 2024',
-                'target_qty' => '15 Tenaga Perpustakaan',
-                'realized_qty' => '18 Orang Pustakawan (120%)',
+                'target_qty' => null,
+                'realized_qty' => null,
                 'parties_involved' => 'Suleman Saputra, Meidy Sembung, Pustakawan Dinas Perpustakaan dan Kearsipan Daerah Prov. Sulut',
-                'outputs' => 'Buku Panduan Katalogisasi Digital, 18 Sertifikat Kelulusan Bimbingan Teknis, Database Bibliografi SLiMS',
-                'budget_info' => 'Dukungan Fasilitas Dispusar Sulut & LPPM UNIPAR: Rp 7.500.000',
+                'outputs' => null,
+                'budget_info' => null,
                 'evidence_file' => 'uploads/documents/Kerja_sama_UNIPAR___Perpustakaan_Daerah_Sulut.pdf',
                 'evidence_photos' => 'uploads/activities/WhatsApp_Image_2024-11-11_at_15.46.36_d80f12db.jpg',
                 'execution_status' => 'SELESAI',
-                'notes' => 'Pelaksanaan sesuai catatan LIST KERJASAMA.xlsx No. 2. Berita acara dan foto dokumentasi lengkap.'
+                'notes' => null
             ],
 
             // No 3: Kelurahan Buha
@@ -2720,15 +2720,15 @@ class RealMouDataSeeder extends Seeder
                 'activity_name' => 'Pelatihan Bisnis Digital kepada Ibu-Ibu PKK di Kelurahan Buha Manado',
                 'schedule_start' => '20 Okt 2021',
                 'schedule_end' => '21 Okt 2021',
-                'target_qty' => '30 Ibu PKK',
-                'realized_qty' => '32 Ibu PKK Hadir (107%)',
+                'target_qty' => null,
+                'realized_qty' => null,
                 'parties_involved' => 'Marcelitha Montolalu, Rosdiana Simbolon, Gede Erik Aktama, Tonny Denny Laloan, Hence Kandow, Jaya Perana Bangun',
-                'outputs' => 'Laporan Hasil PkM Buha, SK Pelaksanaan Rektor, 32 Peserta Memiliki Toko Online Marketplace',
-                'budget_info' => 'Dana Pengabdian Internal UNIPAR: Rp 8.000.000',
+                'outputs' => null,
+                'budget_info' => null,
                 'evidence_file' => 'uploads/documents/SURAT_TUGAS_PENELITIAN_BUHA.pdf',
                 'evidence_photos' => null,
                 'execution_status' => 'SELESAI',
-                'notes' => 'Pelaksanaan sesuai catatan LIST KERJASAMA.xlsx No. 3. Tim dosen lengkap mendampingi pembuatan akun e-commerce.'
+                'notes' => null
             ],
 
             // No 4: Kelurahan Lawangirung
@@ -2737,15 +2737,15 @@ class RealMouDataSeeder extends Seeder
                 'activity_name' => 'Pelatihan Bisnis Digital & Pemasaran Online bagi Perkumpulan Ibu-Ibu di Kelurahan Lawangirung',
                 'schedule_start' => '10 Apr 2023',
                 'schedule_end' => '10 Apr 2023',
-                'target_qty' => '25 Pelaku UMKM Rumah Tangga',
-                'realized_qty' => '26 Orang Hadir (104%)',
+                'target_qty' => null,
+                'realized_qty' => null,
                 'parties_involved' => 'Marcelitha Montolalu, Rosdiana Simbolon, Gede Erik Aktama, Tonny Denny Laloan, Hence Kandow',
-                'outputs' => 'Modul Pemasaran Digital Berbasis WhatsApp Business, Sertifikat Pelatihan',
-                'budget_info' => 'Dana PkM Mandiri Dosen UNIPAR: Rp 5.500.000',
-                'evidence_file' => 'uploads/documents/MOU_UNIPAR-__PEMPROV_SULUT__Draft_.pdf',
+                'outputs' => null,
+                'budget_info' => null,
+                'evidence_file' => null,
                 'evidence_photos' => null,
                 'execution_status' => 'SELESAI',
-                'notes' => 'Pelaksanaan sesuai catatan LIST KERJASAMA.xlsx No. 4. Menghasilkan katalog produk olahan rumahan Lawangirung.'
+                'notes' => null
             ],
 
             // No 5: SMKN 1 Ratahan
@@ -2754,15 +2754,15 @@ class RealMouDataSeeder extends Seeder
                 'activity_name' => 'Pelatihan Bisnis Digital kepada Orangtua Siswa dan Siswa di SMK Negeri 1 Ratahan',
                 'schedule_start' => '03 Jun 2022',
                 'schedule_end' => '03 Jun 2022',
-                'target_qty' => '50 Orang Peserta',
-                'realized_qty' => '53 Peserta Hadir (106%)',
+                'target_qty' => null,
+                'realized_qty' => null,
                 'parties_involved' => 'Marcelitha Montolalu, Andhi M.C Sumarjo, Hence Kandow, Andhi Sumarjo',
-                'outputs' => 'Laporan Hasil PkM Ratahan, Berita Acara Pelaksanaan, 53 Sertifikat Keterampilan Digital Siswa',
-                'budget_info' => 'Dukungan SMKN 1 Ratahan & LPPM: Rp 9.000.000',
+                'outputs' => null,
+                'budget_info' => null,
                 'evidence_file' => 'uploads/documents/LAPORAN_PkM_SMK_N_1_RATAHAN.pdf',
                 'evidence_photos' => null,
                 'execution_status' => 'SELESAI',
-                'notes' => 'Pelaksanaan sesuai catatan LIST KERJASAMA.xlsx No. 5. Siswa dibimbing membuat portofolio digital usaha rintisan.'
+                'notes' => null
             ],
 
             // No 6: SMA Negeri 1 Siau Timur
@@ -2771,15 +2771,15 @@ class RealMouDataSeeder extends Seeder
                 'activity_name' => 'Pelatihan Bisnis Digital kepada Guru-guru dan Siswa-siswi di SMAN 1 Siau Timur',
                 'schedule_start' => '19 Okt 2022',
                 'schedule_end' => '19 Okt 2022',
-                'target_qty' => '35 Guru & Siswa',
-                'realized_qty' => '38 Peserta Hadir (108%)',
+                'target_qty' => null,
+                'realized_qty' => null,
                 'parties_involved' => 'Marcelitha Montolalu, Rosdiana Simbolon, Gede Erik Aktama, Tonny Denny Laloan, Hence Kandow, Jaya Perana Bangun, Jenny Palunsu',
-                'outputs' => 'Laporan Kegiatan Wilayah Kepulauan, 38 Sertifikat Keterampilan Desain Konten Digital Promosi',
-                'budget_info' => 'Dana Hibah Pengabdian Kepulauan 3T: Rp 10.000.000',
+                'outputs' => null,
+                'budget_info' => null,
                 'evidence_file' => 'uploads/documents/BERITA_ACARA_SIAU_TIMUR.pdf',
                 'evidence_photos' => 'uploads/activities/20221018_121044.jpg',
                 'execution_status' => 'SELESAI',
-                'notes' => 'Pelaksanaan sesuai catatan LIST KERJASAMA.xlsx No. 6. Sinergi pemberdayaan teknologi di kepulauan Sitaro.'
+                'notes' => null
             ],
 
             // No 7: Kecamatan Siau Timur
@@ -2788,15 +2788,15 @@ class RealMouDataSeeder extends Seeder
                 'activity_name' => 'Pelatihan Bisnis Digital kepada Ibu-ibu PKK di Kecamatan Siau Timur',
                 'schedule_start' => '18 Okt 2022',
                 'schedule_end' => '18 Okt 2022',
-                'target_qty' => '30 Ibu PKK Kecamatan',
-                'realized_qty' => '35 Ibu PKK Hadir (116%)',
+                'target_qty' => null,
+                'realized_qty' => null,
                 'parties_involved' => 'Marcelitha Montolalu, Rosdiana Simbolon, Gede Erik Aktama, Tonny Denny Laloan, Hence Kandow, Jaya Perana Bangun, Jenny Palunsu',
-                'outputs' => 'Berita Acara Resmi Siau Timur, Modul Digital Marketing PKK Siau, Foto Dokumentasi Kegiatan',
-                'budget_info' => 'Swadaya Kemitraan Kecamatan Siau Timur: Rp 10.000.000',
+                'outputs' => null,
+                'budget_info' => null,
                 'evidence_file' => 'uploads/documents/Foto_Foto_Berita_Acara_dan_Absen_Peserta.pdf',
                 'evidence_photos' => 'uploads/activities/20221018_105805.jpg',
                 'execution_status' => 'SELESAI',
-                'notes' => 'Pelaksanaan sesuai catatan LIST KERJASAMA.xlsx No. 7. Ibu PKK antusias memasarkan produk rempah pala online.'
+                'notes' => null
             ],
 
             // No 8: Ranotana Weru
@@ -2805,15 +2805,15 @@ class RealMouDataSeeder extends Seeder
                 'activity_name' => 'Pelatihan Pengembangan Potensi Ekonomi Keluarga dengan Bisnis Digital kepada Ibu-ibu PKK di Kelurahan Weru',
                 'schedule_start' => '02 Agu 2024',
                 'schedule_end' => '02 Agu 2024',
-                'target_qty' => '30 Ibu PKK',
-                'realized_qty' => '33 Peserta Hadir (110%)',
+                'target_qty' => null,
+                'realized_qty' => null,
                 'parties_involved' => 'Marcelitha Montolalu, Stefen R.A. Taroreh, Jenny Evelin Palunsu, Rosdiana Simbolon, Tonny Denny Laloan, Gede Erik Aktama',
-                'outputs' => 'Berita Acara Ranotana Weru, Lampiran Evaluasi Ekonomi Keluarga, Foto Kegiatan Terverifikasi',
-                'budget_info' => 'Dukungan LPPM & Kelurahan Ranotana Weru: Rp 8.500.000',
+                'outputs' => null,
+                'budget_info' => null,
                 'evidence_file' => 'uploads/documents/lampiran_pengabdian.pdf',
                 'evidence_photos' => 'uploads/activities/20240726_100145.jpg',
                 'execution_status' => 'SELESAI',
-                'notes' => 'Pelaksanaan sesuai catatan LIST KERJASAMA.xlsx No. 8. Sesi praktik pembukuan kas digital keluarga.'
+                'notes' => null
             ],
 
             // No 9: Kelurahan Sawangan
@@ -2822,15 +2822,15 @@ class RealMouDataSeeder extends Seeder
                 'activity_name' => 'Pelatihan Penyuluhan Kewirausahaan tentang Peningkatan Pendapatan Melalui Bisnis Digital kepada Perkumpulan Ibu-Ibu Sawangan',
                 'schedule_start' => '17 Mei 2024',
                 'schedule_end' => '17 Mei 2024',
-                'target_qty' => '30 Peserta Warga Sawangan',
-                'realized_qty' => '31 Orang Hadir (103%)',
+                'target_qty' => null,
+                'realized_qty' => null,
                 'parties_involved' => 'Marcelitha Montolalu, Stefen R.A. Taroreh, Jenny Evelin Palunsu, Rosdiana Simbolon, Tonny Denny Laloan, Gede Erik Aktama',
-                'outputs' => 'Modul Kewirausahaan Mandiri, 31 Peserta Memiliki Akun Promosi Produk Kerajinan Desa Wisata',
-                'budget_info' => 'Dukungan Dana Pengabdian Desa: Rp 6.000.000',
-                'evidence_file' => 'uploads/documents/MOU_UNIPAR-__PEMPROV_SULUT__Draft_.pdf',
+                'outputs' => null,
+                'budget_info' => null,
+                'evidence_file' => null,
                 'evidence_photos' => null,
                 'execution_status' => 'SELESAI',
-                'notes' => 'Pelaksanaan sesuai catatan LIST KERJASAMA.xlsx No. 9. Sinergi dengan potensi wisata budaya waruga Minut.'
+                'notes' => null
             ],
 
             // No 10: Kharisma Koka
@@ -2839,15 +2839,15 @@ class RealMouDataSeeder extends Seeder
                 'activity_name' => 'Pelatihan Penyuluhan Kewirausahaan tentang Peningkatan Pendapatan Melalui Bisnis Digital kepada Ibu-Ibu Kharisma Koka',
                 'schedule_start' => '21 Jun 2024',
                 'schedule_end' => '21 Jun 2024',
-                'target_qty' => '25 Pelaku Usaha Mikro Koka',
-                'realized_qty' => '27 Orang Hadir (108%)',
+                'target_qty' => null,
+                'realized_qty' => null,
                 'parties_involved' => 'Marcelitha Montolalu, Stefen R.A. Taroreh, Jenny Evelin Palunsu, Rosdiana Simbolon, Tonny Denny Laloan, Gede Erik Aktama',
-                'outputs' => 'Desain Kemasan Digital & Logo Produk UMKM Koka, Laporan Pengabdian Dosen',
-                'budget_info' => 'Dana Hibah Internal PkM: Rp 6.000.000',
-                'evidence_file' => 'uploads/documents/MOU_UNIPAR-__PEMPROV_SULUT__Draft_.pdf',
+                'outputs' => null,
+                'budget_info' => null,
+                'evidence_file' => null,
                 'evidence_photos' => null,
                 'execution_status' => 'SELESAI',
-                'notes' => 'Pelaksanaan sesuai catatan LIST KERJASAMA.xlsx No. 10. Pendampingan legalitas NIB dan branding kemasan.'
+                'notes' => null
             ],
 
             // No 11: UNPI Manado Pertukaran Dosen
@@ -2856,15 +2856,15 @@ class RealMouDataSeeder extends Seeder
                 'activity_name' => 'Pertukaran Dosen Mengajar Mata Kuliah Sistem Tertanam & Jaringan Komputer Lanjut',
                 'schedule_start' => '04 Mar 2024',
                 'schedule_end' => '25 Jul 2024',
-                'target_qty' => '60 Mahasiswa Terbina',
-                'realized_qty' => '64 Mahasiswa Lulus Evaluasi (106%)',
+                'target_qty' => null,
+                'realized_qty' => null,
                 'parties_involved' => 'Gede Erik Aktama, Franky Gerald Manoppo, Adityo Laloan, Stefen R.A Taroreh',
-                'outputs' => 'SK Mengajar Bersama Dekan FT UNPI, Lembar Penilaian SIAKAD, Modul Praktikum Lab Tertanam',
-                'budget_info' => 'Honorarium Dosen Tamu: Rp 12.000.000',
+                'outputs' => null,
+                'budget_info' => null,
                 'evidence_file' => 'uploads/documents/SK_Mengajar_Teknik_Elektro_2023-2024.pdf',
                 'evidence_photos' => 'uploads/activities/20221019_102417.jpg',
                 'execution_status' => 'SELESAI',
-                'notes' => 'Pelaksanaan sesuai catatan LIST KERJASAMA.xlsx No. 11. Kegiatan pengajaran MBKM berhasil tuntas 16 pertemuan.'
+                'notes' => null
             ],
 
             // No 12: Siau Timur Pelatihan Web Profesional
@@ -2873,15 +2873,15 @@ class RealMouDataSeeder extends Seeder
                 'activity_name' => 'Kerjasama Pelatihan Bisnis Digital dan Desain Web Profesional kepada Ibu-Ibu dan Bapak-Bapak di Siau Timur',
                 'schedule_start' => '18 Okt 2022',
                 'schedule_end' => '19 Okt 2022',
-                'target_qty' => '25 Peserta Aparatur & Warga',
-                'realized_qty' => '28 Peserta Terlatih (112%)',
+                'target_qty' => null,
+                'realized_qty' => null,
                 'parties_involved' => 'Marcelitha Montolalu, Rosdiana Simbolon, Gede Erik Aktama, Tonny Denny Laloan, Hence Kandow',
-                'outputs' => '2 Prototipe Website Profil Usaha Warga Siau, 28 Sertifikat Desain Web Dasar',
-                'budget_info' => 'Kontribusi Kecamatan Siau Timur: Rp 8.000.000',
+                'outputs' => null,
+                'budget_info' => null,
                 'evidence_file' => 'uploads/documents/BERITA_ACARA_SIAU_TIMUR.pdf',
                 'evidence_photos' => 'uploads/activities/20221018_120700.jpg',
                 'execution_status' => 'SELESAI',
-                'notes' => 'Pelaksanaan sesuai catatan LIST KERJASAMA.xlsx Baris No. 12. Warga dapat mengelola situs web mandiri.'
+                'notes' => null
             ],
 
             // No 13: STIPAR Manado
@@ -2890,66 +2890,15 @@ class RealMouDataSeeder extends Seeder
                 'activity_name' => 'Pelatihan Kewirausahaan & Pembuatan Rencana Bisnis Sektor Pariwisata Kreatif Manado',
                 'schedule_start' => '10 Jun 2023',
                 'schedule_end' => '11 Jun 2023',
-                'target_qty' => '40 Mahasiswa Peserta',
-                'realized_qty' => '44 Mahasiswa Hadir (110%)',
+                'target_qty' => null,
+                'realized_qty' => null,
                 'parties_involved' => 'Rosdiana Simbolon, Dosen Pembina Kewirausahaan STIPAR Manado',
-                'outputs' => '15 Proposal Rencana Bisnis Ekowisata, Sertifikat Pelatihan Inkubator Bisnis',
-                'budget_info' => 'Alokasi Bersama UNIPAR & STIPAR: Rp 10.000.000',
+                'outputs' => null,
+                'budget_info' => null,
                 'evidence_file' => 'uploads/documents/MOA_Sekolah_Tinggi_Ilmu_Pariwisata.pdf',
                 'evidence_photos' => null,
                 'execution_status' => 'SELESAI',
-                'notes' => 'Pelaksanaan sesuai catatan LIST KERJASAMA.xlsx No. 13. Proposal mahasiswa diajukan ke hibah P2MW Dikti.'
-            ],
-
-            // No 14: Telkom Indonesia Tempat Magang
-            [
-                'doc_id_match' => 'UNIPAR-2023-042',
-                'activity_name' => 'Program Magang Industri Bersertifikat Mahasiswa Fasilkom di PT Telkom Witel Sulut',
-                'schedule_start' => '01 Feb 2024',
-                'schedule_end' => '31 Jul 2024',
-                'target_qty' => '8 Mahasiswa Magang',
-                'realized_qty' => '8 Mahasiswa Tuntas Magang (100%)',
-                'parties_involved' => 'Mahasiswa Fakultas Ilmu Komputer UNIPAR & Senior Network Engineers PT Telkom Manado',
-                'outputs' => 'Laporan Kinerja Magang Industri, 8 Sertifikat Sertifikasi Kompetensi Fiber Optik & Routing Telkom',
-                'budget_info' => 'Uang Saku Mitra Telkom: Rp 48.000.000',
-                'evidence_file' => 'uploads/documents/MOU_UNIPAR_dan_PT_Telekomunikasi_Selular.pdf',
-                'evidence_photos' => null,
-                'execution_status' => 'SELESAI',
-                'notes' => 'Pelaksanaan sesuai catatan LIST KERJASAMA.xlsx No. 14. Realisasi penuh IKU 1 dan IKU 6 kampus merdeka.'
-            ],
-
-            // No 15: BPMP Sulut Tempat Magang
-            [
-                'doc_id_match' => 'UNIPAR-2023-040',
-                'activity_name' => 'Program Magang Mahasiswa Analisis Data Pemetaan Mutu Pendidikan di BPMP Sulawesi Utara',
-                'schedule_start' => '01 Mar 2024',
-                'schedule_end' => '31 Agu 2024',
-                'target_qty' => '6 Mahasiswa Magang',
-                'realized_qty' => '6 Mahasiswa (100%)',
-                'parties_involved' => 'Mahasiswa Program Studi Sistem Informasi & Supervisor Penjaminan Mutu BPMP Sulut',
-                'outputs' => 'Laporan Hasil Validasi Rapor Pendidikan Sekolah, Sertifikat Magang Kemendikbudristek',
-                'budget_info' => 'Dana Dukungan Operasional Magang: Rp 18.000.000',
-                'evidence_file' => 'uploads/documents/MOU_UNIPAR_dan_Dinas_Pendidikan_Daerah_Provinsi_SULUT.pdf',
-                'evidence_photos' => null,
-                'execution_status' => 'SELESAI',
-                'notes' => 'Pelaksanaan sesuai catatan LIST KERJASAMA.xlsx No. 15. Mahasiswa mengolah data survei karakter 15 kab/kota.'
-            ],
-
-            // No 16: PT Edu Sinergi Sistem Informasi Akademik
-            [
-                'doc_id_match' => 'UNIPAR-2023-004',
-                'activity_name' => 'Implementasi, Pengujian Keamanan & Migrasi Database Sistem Informasi Akademik (SIAKAD) Cloud',
-                'schedule_start' => '15 Jan 2024',
-                'schedule_end' => '30 Jun 2024',
-                'target_qty' => '1 Sistem SIAKAD Terintegrasi',
-                'realized_qty' => '1 Sistem Live Operasional (100%)',
-                'parties_involved' => 'Pusat Komputer UNIPAR & Tim Pengembang Sistem PT Edu Sinergi Informatika',
-                'outputs' => 'Modul KRS Online, Cetak KHS, Integrasi Neo-Feeder PDDikti Kemendikbud, Manual Book Administrator',
-                'budget_info' => 'Investasi Software Kampus: Rp 35.000.000',
-                'evidence_file' => 'uploads/documents/Nota_Kesepahaman_Universitas_Telkom.pdf',
-                'evidence_photos' => null,
-                'execution_status' => 'SELESAI',
-                'notes' => 'Pelaksanaan sesuai catatan LIST KERJASAMA.xlsx No. 16. SIAKAD terhubung penuh dengan pangkalan data Dikti.'
+                'notes' => null
             ],
 
             // No 17: PWI Sulut Pelatihan Jurnalistik
@@ -2958,66 +2907,15 @@ class RealMouDataSeeder extends Seeder
                 'activity_name' => 'Pelatihan Jurnalistik Digital, Etika Pers & Praktik Produksi Konten Berita Multiplatform Mahasiswa',
                 'schedule_start' => '06 Nov 2024',
                 'schedule_end' => '07 Nov 2024',
-                'target_qty' => '50 Mahasiswa Peserta',
-                'realized_qty' => '54 Mahasiswa Hadir (108%)',
+                'target_qty' => null,
+                'realized_qty' => null,
                 'parties_involved' => 'Dosen Fasilkom, Pengurus Harian PWI Sulut, Mahasiswa 4 Program Studi UNIPAR',
-                'outputs' => 'Daftar Hadir Resmi PWI, 54 Karya Tulisan Berita Feature Mahasiswa, Sertifikat Pelatihan Wartawan Muda',
-                'budget_info' => 'Kontribusi Bersama PWI Sulut & Fakultas: Rp 12.000.000',
+                'outputs' => null,
+                'budget_info' => null,
                 'evidence_file' => 'uploads/documents/Daftar_Hadir_PWI_dengan_UNIPAR.pdf',
                 'evidence_photos' => 'uploads/activities/20241106_105112.jpg',
                 'execution_status' => 'SELESAI',
-                'notes' => 'Pelatihan multi-prodi sukses diselenggarakan di auditorium UNIPAR dengan narasumber wartawan senior PWI.'
-            ],
-
-            // No 18: USF International Guest Lecture
-            [
-                'doc_id_match' => 'UNIPAR-2025-002',
-                'activity_name' => 'International Guest Lecture Series: Artificial Intelligence & Cloud Architecture Trends',
-                'schedule_start' => '10 Sep 2025',
-                'schedule_end' => '20 Nov 2025',
-                'target_qty' => '100 Mahasiswa & Dosen',
-                'realized_qty' => '115 Peserta (115%)',
-                'parties_involved' => 'Prof. Michael Higgins (USF), Gede Erik Aktama (UNIPAR), Mahasiswa Fasilkom',
-                'outputs' => 'Modul Perkuliahan Internasional, Recording Kuliah Daring, Sertifikat Partisipasi Global UNIPAR-USF',
-                'budget_info' => 'Grant Program Kerjasama Internasional: USD 5,000',
-                'evidence_file' => 'uploads/documents/Universitas_Parna_Raya_EXECUTED_MOA_JUNE_2025.pdf',
-                'evidence_photos' => null,
-                'execution_status' => 'SELESAI',
-                'notes' => 'Kuliah tamu internasional berkala memperkaya wawasan global mahasiswa komputasi.'
-            ],
-
-            // No 19: SMKN 1 Manado Guru Tamu & Uji Kompetensi
-            [
-                'doc_id_match' => 'UNIPAR-2025-056',
-                'activity_name' => 'Program Dosen Tamu Kejuruan & Asistensi Uji Kompetensi Keahlian (UKK) Rekayasa Perangkat Lunak',
-                'schedule_start' => '15 Jan 2026',
-                'schedule_end' => '28 Feb 2026',
-                'target_qty' => '60 Siswa Calon Lulusan UKK',
-                'realized_qty' => '60 Siswa Kompeten (100%)',
-                'parties_involved' => 'Andhi M.C. Sumarjo, Tim Dosen Penguji UNIPAR & Guru Produktif SMKN 1 Manado',
-                'outputs' => 'Lembar Penilaian UKK Resmi, 60 Sertifikat Kelayakan Kejuruan Vokasi Kemendikbud',
-                'budget_info' => 'Dana Bantuan Operasional Sekolah SMKN 1 Manado: Rp 15.000.000',
-                'evidence_file' => 'uploads/documents/UNIVERSITAS_PARNA_RAYA_DENGAN_SMK_N_1_MANADO.docx',
-                'evidence_photos' => null,
-                'execution_status' => 'SELESAI',
-                'notes' => '10 lulusan terbaik langsung mendapatkan golden ticket beasiswa kuliah sarjana di UNIPAR.'
-            ],
-
-            // No 20: Pemprov Sulut FGD Digitalisasi
-            [
-                'doc_id_match' => 'UNIPAR-2024-038',
-                'activity_name' => 'FGD & Kajian Kebijakan Transformasi Digital Layanan Administrasi Publik Kelurahan se-Sulut',
-                'schedule_start' => '20 Agu 2024',
-                'schedule_end' => '22 Agu 2024',
-                'target_qty' => '40 Pejabat Perangkat Daerah',
-                'realized_qty' => '45 Peserta Hadir (112%)',
-                'parties_involved' => 'Tim Peneliti LPPM UNIPAR, Pejabat Biro Pemerintahan Setdaprov Sulut, Diskominfosandi Sulut',
-                'outputs' => 'Buku Naskah Akademik Rekomendasi Kebijakan Desa/Kelurahan Digital Sulawesi Utara',
-                'budget_info' => 'Dukungan APBD Provinsi Sulawesi Utara: Rp 25.000.000',
-                'evidence_file' => 'uploads/documents/MOU_UNIPAR-__PEMPROV_SULUT__Draft_.pdf',
-                'evidence_photos' => null,
-                'execution_status' => 'SELESAI',
-                'notes' => 'Kajian akademik diadopsi sebagai rujukan penyusunan roadmap digitalisasi desa/kelurahan Sulut.'
+                'notes' => null
             ]
         ];
 
