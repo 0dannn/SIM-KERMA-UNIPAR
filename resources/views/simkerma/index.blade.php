@@ -4354,7 +4354,7 @@
                             </button>
                         </div>
                         <span class="small text-muted d-none d-lg-inline">
-                            <i class="bi bi-info-circle me-1 text-primary"></i> Klik judul atau ikon mata untuk membuka detail &amp; melanjutkan proses dokumen.
+                            <i class="bi bi-info-circle me-1 text-primary"></i> Klik <strong>Proses</strong> atau judul dokumen untuk mengelola alur status langsung di halaman Detail.
                         </span>
                     </div>
 
@@ -4531,24 +4531,27 @@
                                         <!-- 6. Action -->
                                         <td class="text-center align-middle">
                                             <div class="d-inline-flex align-items-center justify-content-center gap-1 flex-nowrap">
-                                                <a href="{{ route('simkerma.index', ['menu' => 4, 'view' => 'detail', 'doc' => $doc->doc_id]) }}" 
-                                                   class="btn btn-sm btn-info text-white p-0 d-inline-flex align-items-center justify-content-center shadow-sm" 
-                                                   style="width: 31px; height: 31px; border-radius: 4px;" 
-                                                   data-bs-toggle="tooltip" 
-                                                   data-bs-placement="top" 
-                                                   title="Lihat Detail Naskah">
-                                                    <i class="bi bi-eye-fill fs-6"></i>
-                                                </a>
-
-                                                <button type="button" 
-                                                        class="btn btn-sm btn-primary p-0 d-inline-flex align-items-center justify-content-center shadow-sm" 
-                                                        style="width: 31px; height: 31px; border-radius: 4px;" 
-                                                        data-bs-toggle="modal" 
-                                                        data-bs-target="#fsmModal_{{ $doc->id }}" 
-                                                        data-bs-placement="top" 
-                                                        title="Proses &amp; Ubah Status">
-                                                    <i class="bi bi-gear-fill fs-6"></i>
-                                                </button>
+                                                @if (in_array($doc->status, ['DRAFT', 'REVIEW', 'LEGAL_REVIEW', 'VERIFIED', 'APPROVED', 'WARNING', 'WARNING_EXPIRY', 'EXPIRED']))
+                                                    <a href="{{ route('simkerma.index', ['menu' => 4, 'view' => 'detail', 'doc' => $doc->doc_id]) }}#alur-proses" 
+                                                       class="btn btn-sm btn-primary fw-semibold px-2.5 py-1 d-inline-flex align-items-center justify-content-center gap-1 shadow-sm text-nowrap" 
+                                                       style="height: 31px; border-radius: 4px; font-size: 0.76rem;" 
+                                                       data-bs-toggle="tooltip" 
+                                                       data-bs-placement="top" 
+                                                       title="Buka halaman detail untuk memproses tahap status">
+                                                        <span>Proses</span>
+                                                        <i class="bi bi-arrow-right"></i>
+                                                    </a>
+                                                @else
+                                                    <a href="{{ route('simkerma.index', ['menu' => 4, 'view' => 'detail', 'doc' => $doc->doc_id]) }}" 
+                                                       class="btn btn-sm btn-outline-info fw-semibold px-2.5 py-1 d-inline-flex align-items-center justify-content-center gap-1 shadow-2xs text-nowrap" 
+                                                       style="height: 31px; border-radius: 4px; font-size: 0.76rem;" 
+                                                       data-bs-toggle="tooltip" 
+                                                       data-bs-placement="top" 
+                                                       title="Lihat detail &amp; alur dokumen">
+                                                        <i class="bi bi-eye-fill"></i>
+                                                        <span>Detail</span>
+                                                    </a>
+                                                @endif
 
                                                 @if ($doc->status === 'DRAFT' || $activeRole === 'MASTER' || $activeRole === 'ADMIN')
                                                     <form method="POST" action="{{ route('simkerma.delete-draft') }}" class="d-inline m-0 p-0" onsubmit="return confirm('KONFIRMASI PENGHAPUSAN DOKUMEN (AKSES MASTER):\n\nApakah Anda yakin ingin menghapus dokumen {{ $doc->doc_id }} [Status: {{ $doc->status }}] ({{ addslashes($doc->partner_name) }}) secara permanen?\n\nPERHATIAN: Dokumen yang dihapus tidak dapat dipulihkan kembali.')">
@@ -4575,9 +4578,6 @@
                                             </div>
                                         </td>
                                     </tr>
-
-                                <!-- MODAL DEDICATED KONSOL FSM UNTUK DOKUMEN INI (UI/FSM-UI.html) -->
-                                @include('simkerma.partials.fsm_modal', ['doc' => $doc, 'activeRole' => $activeRole, 'fullFsmMatrix' => $fullFsmMatrix ?? []])
 
                             @empty
                                 <tr id="tableEmptyRow">

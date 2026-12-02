@@ -463,7 +463,7 @@
         .text-info-emphasis { color: #1976b2 !important; }
         .bg-warning-subtle { background-color: rgba(255, 191, 83, 0.18) !important; }
         .border-warning-subtle { border-color: rgba(255, 191, 83, 0.42) !important; }
-        .text-warning-emphasis { color: #9a6700 !important; }
+        .text-warning-emphasis { color: #7a4c00 !important; }
         .bg-danger-subtle { background-color: rgba(253, 98, 94, 0.12) !important; }
         .border-danger-subtle { border-color: rgba(253, 98, 94, 0.28) !important; }
         .bg-secondary-subtle { background-color: rgba(116, 120, 141, 0.12) !important; }
@@ -1225,7 +1225,7 @@
             border-bottom: 2px solid transparent !important;
             margin-bottom: -2px;
             background: transparent !important;
-            color: #64748b !important;
+            color: #475569 !important;
             font-size: 0.85rem;
             font-weight: 500;
             padding: 10px 14px !important;
@@ -1235,6 +1235,12 @@
             align-items: center;
             gap: 6px;
             transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+        }
+        .detail-doc-shell a:focus-visible,
+        .detail-doc-shell button:focus-visible,
+        .detail-doc-shell .detail-tabs .nav-link:focus-visible {
+            outline: 2px solid #5156be !important;
+            outline-offset: 2px;
         }
         .detail-doc-shell .detail-tabs .nav-link:hover:not(.active) {
             color: #5156be !important;
@@ -1247,7 +1253,7 @@
             background-color: rgba(81, 86, 190, 0.04) !important;
         }
 
-        /* Symmetrical 7-Node Horizontal Stepper */
+        /* Symmetrical 6-Node Horizontal Stepper */
         .detail-doc-shell .detail-stepper-scroll {
             overflow-x: auto;
             padding-bottom: 6px;
@@ -1292,25 +1298,47 @@
             font-size: 0.78rem;
         }
         .detail-doc-shell .detail-step-label {
-            font-size: 0.76rem;
-            line-height: 1.25;
+            font-size: 0.78rem;
+            line-height: 1.35;
             margin-top: 6px;
             color: #334155;
         }
         .detail-doc-shell .detail-step-date {
-            font-size: 0.71rem;
-            line-height: 1.25;
+            font-size: 0.75rem;
+            line-height: 1.35;
             margin-top: 2px;
-            color: #64748b;
+            color: #475569;
         }
         .detail-doc-shell .detail-step-warning-text {
-            color: #b45309 !important;
+            color: #9a4700 !important;
+        }
+        .detail-doc-shell .badge {
+            font-size: 0.75rem;
         }
 
         /* Clean Key-Value List (Bebas border kotak global .table) */
         .detail-doc-shell .detail-kv-list {
             display: flex;
             flex-direction: column;
+        }
+        .detail-doc-shell .detail-kv-group-title {
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #475569;
+            margin: 12px 0 6px;
+            padding-top: 10px;
+            border-top: 1px dashed #e2e8f0;
+        }
+        .detail-doc-shell .detail-kv-group-title:first-child {
+            margin-top: 0;
+            padding-top: 0;
+            border-top: 0;
+        }
+        .detail-doc-shell .detail-kv-measure {
+            max-width: 68ch;
+            line-height: 1.6;
         }
         .detail-doc-shell .detail-kv-row {
             display: flex;
@@ -1338,15 +1366,15 @@
             }
         }
         .detail-doc-shell .detail-kv-label {
-            font-size: 0.81rem;
+            font-size: 0.82rem;
             font-weight: 500;
-            color: #64748b;
+            color: #475569;
         }
         .detail-doc-shell .detail-kv-value {
             font-size: 0.86rem;
             font-weight: 500;
             color: #0f172a;
-            line-height: 1.5;
+            line-height: 1.55;
             flex: 1;
             min-width: 0;
             word-break: break-word;
@@ -1402,6 +1430,9 @@
             background-color: #f8fafc;
             transition: border-color 0.15s ease, background-color 0.15s ease;
         }
+        .detail-doc-shell .detail-file-item + .detail-file-item {
+            margin-top: 10px;
+        }
         .detail-doc-shell .detail-file-item:hover {
             border-color: #cbd5e1;
             background-color: #ffffff;
@@ -1416,14 +1447,21 @@
             flex-shrink: 0;
             font-size: 1rem;
         }
+        .detail-doc-shell .detail-file-item .btn {
+            min-width: 32px;
+            min-height: 32px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
         .detail-doc-shell .detail-file-name {
-            font-size: 0.82rem;
+            font-size: 0.84rem;
             font-weight: 600;
             color: #0f172a;
         }
         .detail-doc-shell .detail-file-meta {
-            font-size: 0.74rem;
-            color: #64748b;
+            font-size: 0.76rem;
+            color: #475569;
         }
         .detail-doc-shell .detail-timeline {
             position: relative;
@@ -1464,9 +1502,9 @@
             overflow: hidden;
         }
         .detail-doc-shell .detail-timeline-meta {
-            font-size: 0.74rem;
-            color: #64748b;
-            margin-top: 2px;
+            font-size: 0.76rem;
+            color: #475569;
+            margin-top: 3px;
         }
 
         /* Tab 2 PDF Preview Frame */
@@ -1483,12 +1521,67 @@
             height: 100%;
             border: 0;
         }
+        @media (min-width: 768px) {
+            .detail-doc-shell .border-md-0 {
+                border-top: 0 !important;
+            }
+        }
+        @media (min-width: 992px) {
+            .detail-doc-shell .detail-sticky-col {
+                position: sticky;
+                top: 82px;
+            }
+        }
         @media (max-width: 767.98px) {
             .detail-doc-shell .detail-pdf-frame {
                 height: 320px;
             }
             .detail-doc-shell .detail-doc-title {
-                font-size: 1.08rem;
+                font-size: 1.06rem;
+            }
+            .detail-doc-shell .detail-tabs {
+                flex-wrap: wrap;
+                overflow-x: visible;
+                gap: 4px;
+                padding-bottom: 4px;
+                border-bottom: 1px solid #e2e8f0;
+            }
+            .detail-doc-shell .detail-tabs .nav-link {
+                font-size: 0.78rem;
+                padding: 7px 10px !important;
+                margin-bottom: 0;
+                border-radius: 6px;
+            }
+            .detail-doc-shell .detail-tabs .nav-link.active {
+                border-bottom: 2px solid #5156be !important;
+                background-color: rgba(81, 86, 190, 0.08) !important;
+            }
+        }
+        @media (max-width: 575.98px) {
+            .detail-doc-shell .detail-summary-banner > .card-body {
+                padding: 14px 14px !important;
+            }
+            .detail-doc-shell .detail-summary-banner .detail-doc-icon {
+                width: 38px;
+                height: 38px;
+            }
+            .detail-doc-shell .detail-summary-banner .detail-doc-icon i {
+                font-size: 1.15rem !important;
+            }
+            .detail-doc-shell .detail-stepper-scroll {
+                overflow-x: visible;
+                padding-bottom: 2px;
+                margin-bottom: 14px;
+            }
+            .detail-doc-shell .detail-stepper-track {
+                min-width: 0;
+            }
+            .detail-doc-shell .detail-stepper-line {
+                display: none;
+            }
+            .detail-doc-shell .detail-stepper-grid {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 14px 6px;
             }
         }
     </style>
