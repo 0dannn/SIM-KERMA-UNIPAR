@@ -2,7 +2,11 @@
 ## SISTEM INFORMASI DOKUMEN KERJA SAMA BERBASIS FINITE STATE MACHINE (SIMKERMA)
 ### UNIVERSITAS PARNA RAYA (UNIPAR) MANADO — TAHUN 2026
 
-> **CATATAN UNTUK AI PADA SESI / PERANGKAT LAIN (HANDOVER RESMI TERKINI CONVO 5 MENUJU CONVO 6):**  
+> **PEMBARUAN TERKINI (3 DESEMBER 2026 — PASCA COMMIT `f2b8880`):**  
+> Konteks terbaru dan paling lengkap untuk penyusunan **Bab IV (Hasil & Pembahasan)** dan **Bab V** — mencakup pembaruan 11 aturan transisi FSM, 7 tabel basis data (`simkerma_db`), rincian snapshot data riil (55 dokumen, 48 mitra, 14 kegiatan, 174 audit trail), konsolidasi halaman Detail tunggal di Menu 3, pop-up `#fsmModal_` Menu 4, serta hasil uji Playwright & PHPUnit — kini tersedia pada berkas:
+> **`docs/KONTEKS_SKRIPSI_BAB4_HASIL_DAN_PEMBAHASAN.md`**
+
+> **CATATAN HISTORIS (HANDOVER CONVO 5 MENUJU CONVO 6):**  
 > Dokumen ini memuat seluruh rekam jejak keputusan metodologis, arsitektur perangkat lunak, model matematis otomata, skema basis data, implementasi stempel QR Code OpenXML, sistem autentikasi multi-peran, adaptasi antarmuka pengguna (UI), dan repositori GitHub dari skripsi mahasiswa **Jordan Immanuel Pusung**. Gunakan seluruh konteks di bawah ini sebagai dasar utama untuk melanjutkan bimbingan, revisi naskah Word, penyusunan skenario demo, maupun pembuatan slide presentasi tanpa perlu bertanya ulang dari nol.
 
 ---
