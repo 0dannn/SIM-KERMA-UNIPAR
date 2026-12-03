@@ -166,6 +166,9 @@
                             <button type="button" class="btn btn-sm btn-light border py-1 px-2 text-secondary" style="font-size: 0.73rem;" data-bs-toggle="collapse" data-bs-target="#fsmMetaMore_{{ $doc->id }}">
                                 Detail Pihak <i class="bi bi-chevron-down"></i>
                             </button>
+                            <a href="{{ route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $doc->doc_id]) }}" class="btn btn-sm btn-outline-primary py-1 px-2 d-inline-flex align-items-center gap-1 fw-semibold" style="font-size: 0.75rem;" title="Buka halaman Detail Dokumen lengkap">
+                                <i class="bi bi-eye"></i> Detail Lengkap
+                            </a>
                         </div>
                     </div>
                     <div class="collapse mt-2 pt-2 border-top" id="fsmMetaMore_{{ $doc->id }}" style="font-size: 0.74rem;">

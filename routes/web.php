@@ -15,7 +15,7 @@ Route::match(['get', 'post'], '/logout', [AuthController::class, 'logout'])->nam
 
 // Rute Utama Aplikasi Internal SIMKERMA (Mendukung Menu 1 s.d. 7)
 Route::get('/simkerma', [SimkermaController::class, 'index'])->name('simkerma.index');
-Route::get('/dashboard', fn() => redirect()->route('simkerma.index'))->name('dashboard');
+Route::get('/dashboard', fn() => redirect()->route('simkerma.index', ['menu' => 1]))->name('dashboard');
 
 // Rute Aksi Formulir dan FSM
 Route::post('/simkerma/change-role', [SimkermaController::class, 'changeRole'])->name('simkerma.change-role');

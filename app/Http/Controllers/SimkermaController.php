@@ -31,9 +31,9 @@ class SimkermaController extends Controller
      */
     public function index(Request $request)
     {
-        $activeMenu = (int)$request->query('menu', 4);
+        $activeMenu = (int)$request->query('menu', 1);
         if ($activeMenu < 1 || $activeMenu > 7) {
-            $activeMenu = 4;
+            $activeMenu = 1;
         }
 
         // Ambil peran aktif dari auth atau session (default: ADMIN / MASTER)
@@ -69,6 +69,15 @@ class SimkermaController extends Controller
         $isCreatingDerive = ($viewMode === 'new_derive');
         $isCreatingLegacy = ($viewMode === 'legacy' || $viewMode === 'new_legacy');
         $isViewingDetail = ($viewMode === 'detail' && $currentDoc !== null);
+
+        // Konsolidasi Detail Dokumen Kerja Sama hanya pada Menu 3 (Repositori)
+        if ($activeMenu === 4 && $isViewingDetail) {
+            $detailQuery = ['menu' => 3, 'view' => 'detail', 'doc' => $currentDoc->doc_id];
+            if ($request->filled('tab')) {
+                $detailQuery['tab'] = $request->query('tab');
+            }
+            return redirect()->route('simkerma.index', $detailQuery);
+        }
 
         // Pre-fill Turunan Dokumen (Hierarki IKU 6)
         $prefillParentId = $request->query('parent_id', '');
@@ -533,7 +542,7 @@ class SimkermaController extends Controller
             'bi-file-earmark-plus'
         );
 
-        return redirect()->route('simkerma.index', ['menu' => 4, 'view' => 'detail', 'doc' => $doc->doc_id])
+        return redirect()->route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $doc->doc_id])
             ->with('flash', [
                 'type' => 'success',
                 'msg' => 'Dokumen ' . $docType . ' baru ' . $doc->doc_id . ' (' . $doc->doc_number . ') berhasil dibuat dengan status DRAFT.'
@@ -889,7 +898,11 @@ class SimkermaController extends Controller
 
             $routeParams = ['menu' => 4, 'doc' => $document->doc_id];
             if ($request->filled('redirect_view')) {
-                $routeParams['view'] = $request->input('redirect_view');
+                $rv = $request->input('redirect_view');
+                $routeParams['view'] = $rv;
+                if ($rv === 'detail') {
+                    $routeParams['menu'] = 3;
+                }
             }
 
             return redirect()->route('simkerma.index', $routeParams)
@@ -900,7 +913,11 @@ class SimkermaController extends Controller
         } catch (IllegalTransitionException $e) {
             $errParams = ['menu' => 4, 'doc' => $document->doc_id];
             if ($request->filled('redirect_view')) {
-                $errParams['view'] = $request->input('redirect_view');
+                $rv = $request->input('redirect_view');
+                $errParams['view'] = $rv;
+                if ($rv === 'detail') {
+                    $errParams['menu'] = 3;
+                }
             }
             return redirect()->route('simkerma.index', $errParams)
                 ->with('flash', [
@@ -1164,7 +1181,7 @@ class SimkermaController extends Controller
         ]);
 
         if ($request->boolean('redirect_to_detail')) {
-            return redirect()->route('simkerma.index', ['menu' => 4, 'view' => 'detail', 'doc' => $document->doc_id, 'tab' => 'act'])
+            return redirect()->route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $document->doc_id, 'tab' => 'act'])
                 ->with('flash', [
                     'type' => 'success',
                     'msg' => "Kegiatan '{$activity->activity_name}' berhasil dicatat pada naskah {$document->doc_id} ({$document->partner_name})."
@@ -1559,7 +1576,7 @@ class SimkermaController extends Controller
             'timestamp_wita' => now()->format('Y-m-d H:i:s') . ' WITA',
         ]);
 
-        return redirect()->route('simkerma.index', ['menu' => 4, 'view' => 'detail', 'doc' => $document->doc_id])
+        return redirect()->route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $document->doc_id])
             ->with('flash', [
                 'type' => 'success',
                 'msg' => 'Informasi umum dokumen ' . $document->doc_id . ' berhasil diperbarui.'
@@ -1645,7 +1662,7 @@ class SimkermaController extends Controller
                 ]);
         }
 
-        return redirect()->route('simkerma.index', ['menu' => 4, 'view' => 'detail', 'doc' => $document->doc_id, 'tab' => 'docs'])
+        return redirect()->route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $document->doc_id, 'tab' => 'docs'])
             ->with('flash', [
                 'type' => 'success',
                 'msg' => $typeLabel . ' berhasil diunggah.'
@@ -1696,7 +1713,7 @@ class SimkermaController extends Controller
                 ->with('flash', ['type' => 'warning', 'msg' => "Lampiran '{$deletedTitle}' berhasil dihapus."]);
         }
 
-        return redirect()->route('simkerma.index', ['menu' => 4, 'view' => 'detail', 'doc' => $document ? $document->doc_id : null, 'tab' => 'docs'])
+        return redirect()->route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $document ? $document->doc_id : null, 'tab' => 'docs'])
             ->with('flash', ['type' => 'warning', 'msg' => "Lampiran '{$deletedTitle}' berhasil dihapus."]);
     }
 
@@ -1927,7 +1944,7 @@ class SimkermaController extends Controller
             'bi-file-earmark-plus'
         );
 
-        return redirect()->route('simkerma.index', ['menu' => 4, 'view' => 'detail', 'doc' => $doc->doc_id])
+        return redirect()->route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $doc->doc_id])
             ->with('flash', [
                 'type' => 'success',
                 'msg' => 'Kerja sama lampau ' . $doc->doc_id . ' (' . $doc->doc_number . ') berhasil dicatat dengan status ' . $doc->status . '.'
@@ -1964,13 +1981,13 @@ class SimkermaController extends Controller
                 'bi-arrow-repeat'
             );
 
-            return redirect()->route('simkerma.index', ['menu' => 4, 'view' => 'detail', 'doc' => $document->doc_id])
+            return redirect()->route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $document->doc_id])
                 ->with('flash', [
                     'type' => 'success',
                     'msg' => 'Dokumen ' . $document->doc_id . ' berhasil diperpanjang / direaktivasi kembali ke status DRAFT. Anda dapat memperbarui draf dan ketentuan naskah.'
                 ]);
         } catch (\Exception $e) {
-            return redirect()->route('simkerma.index', ['menu' => 4, 'view' => 'detail', 'doc' => $document->doc_id])
+            return redirect()->route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $document->doc_id])
                 ->with('flash', [
                     'type' => 'danger',
                     'msg' => 'Gagal memperbarui status: ' . $e->getMessage()
@@ -2152,7 +2169,7 @@ class SimkermaController extends Controller
             'message' => $message,
             'type' => $type,
             'icon' => $icon,
-            'link' => $document ? route('simkerma.index', ['menu' => 4, 'view' => 'detail', 'doc' => $document->doc_id]) : null,
+            'link' => $document ? route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $document->doc_id]) : null,
             'target_role' => $targetRole,
             'is_read' => false,
         ]);

@@ -585,7 +585,7 @@
                                     $flashType = session('flash')['type'] ?? 'info';
                                     $alertClass = $flashType === 'danger' ? 'alert-unipar-danger' : 'alert-unipar-info';
                                 @endphp
-                                <div class="alert {{ $alertClass }} alert-dismissible fade show mb-3" role="alert">
+                                <div class="alert {{ $alertClass }} alert-dismissible fade show mb-3" data-auto-dismiss="3500" role="alert">
                                     <div class="d-flex align-items-start gap-2">
                                         <i class="bi {{ $flashType === 'danger' ? 'bi-exclamation-triangle-fill' : 'bi-info-circle-fill' }} mt-1"></i>
                                         <div>{{ session('flash')['msg'] }}</div>
@@ -752,6 +752,28 @@
                     demoChevron.classList.replace('bi-chevron-up', 'bi-chevron-down');
                 });
             }
+
+            document.querySelectorAll('.alert[data-auto-dismiss]').forEach(function (alertEl) {
+                const delay = parseInt(alertEl.getAttribute('data-auto-dismiss') || '3500', 10);
+                if (isNaN(delay) || delay <= 0) return;
+                let timerId = null;
+                const scheduleClose = function () {
+                    timerId = setTimeout(function () {
+                        if (typeof bootstrap !== 'undefined' && bootstrap.Alert) {
+                            const inst = bootstrap.Alert.getInstance ? bootstrap.Alert.getInstance(alertEl) : null;
+                            (inst || new bootstrap.Alert(alertEl)).close();
+                        } else {
+                            alertEl.classList.remove('show');
+                            setTimeout(function () { alertEl.remove(); }, 200);
+                        }
+                    }, delay);
+                };
+                alertEl.addEventListener('mouseenter', function () {
+                    if (timerId) { clearTimeout(timerId); timerId = null; }
+                });
+                alertEl.addEventListener('mouseleave', scheduleClose);
+                scheduleClose();
+            });
         })();
 
         function fillCredential(email, password, btnEl) {

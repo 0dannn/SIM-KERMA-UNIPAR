@@ -1584,6 +1584,14 @@
                 gap: 14px 6px;
             }
         }
+        .doc-row a.doc-title-link {
+            text-decoration: none;
+            transition: color 0.15s ease;
+        }
+        .doc-row a.doc-title-link:hover {
+            color: #5156be !important;
+            text-decoration: underline !important;
+        }
     </style>
     @stack('styles')
 </head>
@@ -2241,6 +2249,28 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         } catch(e) {}
     }
+
+    document.querySelectorAll('.alert[data-auto-dismiss]').forEach(function (alertEl) {
+        const delay = parseInt(alertEl.getAttribute('data-auto-dismiss') || '3500', 10);
+        if (isNaN(delay) || delay <= 0) return;
+        let timerId = null;
+        const scheduleClose = function () {
+            timerId = setTimeout(function () {
+                if (typeof bootstrap !== 'undefined' && bootstrap.Alert) {
+                    const inst = bootstrap.Alert.getInstance ? bootstrap.Alert.getInstance(alertEl) : null;
+                    (inst || new bootstrap.Alert(alertEl)).close();
+                } else {
+                    alertEl.classList.remove('show');
+                    setTimeout(function () { alertEl.remove(); }, 200);
+                }
+            }, delay);
+        };
+        alertEl.addEventListener('mouseenter', function () {
+            if (timerId) { clearTimeout(timerId); timerId = null; }
+        });
+        alertEl.addEventListener('mouseleave', scheduleClose);
+        scheduleClose();
+    });
 });
 
 // Kunci Sistem Hanya Menerapkan Tema Terang (Light Mode Only)

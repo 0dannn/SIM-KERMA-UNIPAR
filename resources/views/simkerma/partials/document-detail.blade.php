@@ -1,5 +1,5 @@
 ﻿            @php
-                $detailOriginMenu = (int)($detailOriginMenu ?? ($activeMenu ?? 4));
+                $detailOriginMenu = (int)($detailOriginMenu ?? ($activeMenu ?? 3));
                 $detailMenuTitle = $detailOriginMenu === 3 ? 'Dokumen Kerja Sama' : 'Pengajuan & Persetujuan';
                 $detailBackTitle = $detailOriginMenu === 3 ? 'Kembali ke Dokumen Kerja Sama' : 'Kembali ke Daftar Pengajuan';
                 $docStatus = $currentDoc->status;
@@ -50,7 +50,7 @@
 
                     <div class="d-flex align-items-center flex-wrap gap-2">
                         @if ($detailOriginMenu === 3 && in_array($currentDoc->status, ['DRAFT', 'REVIEW', 'VERIFIED', 'WARNING', 'EXPIRED']))
-                            <a href="{{ route('simkerma.index', ['menu' => 4, 'view' => 'detail', 'doc' => $currentDoc->doc_id]) }}#alur-proses" class="btn btn-outline-primary btn-sm fw-semibold px-3 py-1.5 shadow-2xs d-flex align-items-center gap-1.5" style="font-size: 0.8rem;" title="Buka di Pengajuan & Persetujuan untuk memproses status dokumen">
+                            <a href="{{ route('simkerma.index', ['menu' => 4, 'open_modal' => $currentDoc->doc_id, 'doc' => $currentDoc->doc_id]) }}" class="btn btn-outline-primary btn-sm fw-semibold px-3 py-1.5 shadow-2xs d-flex align-items-center gap-1.5" style="font-size: 0.8rem;" title="Buka konsol proses status di Menu Pengajuan & Persetujuan">
                                 <i class="bi bi-diagram-3"></i> Proses di Pengajuan
                             </a>
                         @endif
@@ -171,6 +171,27 @@
                                         <span class="text-muted">&times;</span>
                                         <span class="text-dark fw-semibold">{{ $currentDoc->partner_name }}</span>
                                     </div>
+                                    @if ($currentDoc->doc_type !== 'MoU' && $parentDoc)
+                                        <div class="mt-2">
+                                            <a href="{{ route('simkerma.index', ['menu' => $detailOriginMenu, 'view' => 'detail', 'doc' => $parentDoc->doc_id]) }}"
+                                               class="d-inline-flex align-items-center flex-wrap gap-1.5 px-2.5 py-1 rounded-pill text-decoration-none fw-semibold shadow-2xs"
+                                               style="font-size: 0.78rem; background-color: #f0f9ff; border: 1px solid #bae6fd; color: #0c4a6e;"
+                                               title="Buka Naskah Induk: {{ $parentDoc->title ?: $parentDoc->partner_name }}">
+                                                <i class="bi bi-diagram-2-fill" style="color: #0284c7;"></i>
+                                                <span>Payung Hukum Induk:</span>
+                                                <span class="font-monospace">[{{ $parentDoc->doc_type }}] {{ $parentDoc->doc_number ?: $parentDoc->doc_id }}</span>
+                                                <i class="bi bi-box-arrow-up-right" style="font-size: 0.72rem;"></i>
+                                            </a>
+                                        </div>
+                                    @elseif ($currentDoc->doc_type !== 'MoU' && !empty($currentDoc->parent_mou) && $currentDoc->parent_mou !== '-')
+                                        <div class="mt-2">
+                                            <span class="d-inline-flex align-items-center flex-wrap gap-1.5 px-2.5 py-1 rounded-pill fw-semibold"
+                                                  style="font-size: 0.78rem; background-color: rgba(255, 191, 83, 0.18); border: 1px solid rgba(255, 191, 83, 0.42); color: #7a4c00;">
+                                                <i class="bi bi-exclamation-circle-fill"></i>
+                                                <span>Rujukan Induk: <span class="font-monospace">{{ $currentDoc->parent_mou }}</span> (belum tertaut di repositori)</span>
+                                            </span>
+                                        </div>
+                                    @endif
                                 </div>
                             </div>
 
@@ -221,36 +242,6 @@
                         </div>
                     </div>
                 </div>
-
-                <!-- PARENT DOCUMENT RELATION BANNER (JIKA MERUPAKAN DOKUMEN TURUNAN MoA / IA) -->
-                @if ($currentDoc->doc_type !== 'MoU' && $parentDoc)
-                    <div class="alert py-2.5 px-3 rounded-3 mb-3 d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 shadow-2xs" style="font-size: 0.84rem; background-color: #f0f9ff; border: 1px solid #bae6fd; color: #0c4a6e;">
-                        <div class="d-flex align-items-center gap-2.5">
-                            <i class="bi bi-diagram-2-fill fs-5" style="color: #0284c7;"></i>
-                            <div>
-                                <div class="fw-bold">Dokumen Induk (Rujukan Payung Hukum):</div>
-                                <div>
-                                    Naskah ini merupakan turunan operasional dari 
-                                    <strong>[{{ $parentDoc->doc_type }}] {{ $parentDoc->title ?: $parentDoc->partner_name }}</strong> 
-                                    (Nomor: <span class="font-monospace fw-semibold">{{ $parentDoc->doc_number ?: $parentDoc->doc_id }}</span>).
-                                </div>
-                            </div>
-                        </div>
-                        <a href="{{ route('simkerma.index', ['menu' => $detailOriginMenu, 'view' => 'detail', 'doc' => $parentDoc->doc_id]) }}" class="btn btn-sm fw-bold px-3 py-1.5 text-nowrap" style="border-color: #0284c7; color: #0c4a6e; background-color: #ffffff;">
-                            <i class="bi bi-arrow-left-circle me-1"></i> Buka Naskah Induk
-                        </a>
-                    </div>
-                @elseif ($currentDoc->doc_type !== 'MoU' && !empty($currentDoc->parent_mou) && $currentDoc->parent_mou !== '-')
-                    <div class="alert alert-warning py-2.5 px-3 rounded-3 mb-3 d-flex align-items-center justify-content-between gap-2 shadow-2xs" style="font-size: 0.84rem;">
-                        <div class="d-flex align-items-center gap-2">
-                            <i class="bi bi-exclamation-circle text-warning-emphasis fs-5"></i>
-                            <div>
-                                <strong>Dokumen Induk (Rujukan):</strong> <span class="font-monospace fw-bold">{{ $currentDoc->parent_mou }}</span>
-                                <span class="text-muted ms-1">(belum tertaut ke naskah induk di repositori)</span>
-                            </div>
-                        </div>
-                    </div>
-                @endif
 
                 @php
                     $detailMainFileCount = (!empty($currentDoc->draft_file) ? 1 : 0) + (!empty($currentDoc->signed_file) ? 1 : 0) + (!empty($currentDoc->docx_path) ? 1 : 0);
@@ -688,7 +679,7 @@
                                             </div>
                                             @if ($detailOriginMenu === 3 && $docStatus !== 'CANCELLED')
                                                 <div class="flex-shrink-0">
-                                                    <a href="{{ route('simkerma.index', ['menu' => 4, 'view' => 'detail', 'doc' => $currentDoc->doc_id]) }}#alur-proses" class="btn btn-outline-primary btn-sm fw-semibold px-3 py-1.5 shadow-2xs text-nowrap">
+                                                    <a href="{{ route('simkerma.index', ['menu' => 4, 'open_modal' => $currentDoc->doc_id, 'doc' => $currentDoc->doc_id]) }}" class="btn btn-outline-primary btn-sm fw-semibold px-3 py-1.5 shadow-2xs text-nowrap">
                                                         Proses di Menu Pengajuan <i class="bi bi-arrow-right ms-1"></i>
                                                     </a>
                                                 </div>
@@ -976,9 +967,8 @@
                                                     <div class="detail-kv-label">Dokumen Induk</div>
                                                     <div class="detail-kv-value">
                                                         @if ($parentDoc)
-                                                            <a href="{{ route('simkerma.index', ['menu' => $detailOriginMenu, 'view' => 'detail', 'doc' => $parentDoc->doc_id]) }}" class="text-primary text-decoration-none fw-semibold">
-                                                                <i class="bi bi-link-45deg me-0.5"></i>[{{ $parentDoc->doc_type }}] {{ $parentDoc->title ?: $parentDoc->partner_name }} <span class="font-monospace text-muted fw-normal">({{ $parentDoc->doc_number ?: $parentDoc->doc_id }})</span>
-                                                            </a>
+                                                            <span class="fw-semibold text-dark">[{{ $parentDoc->doc_type }}] {{ $parentDoc->title ?: $parentDoc->partner_name }}</span>
+                                                            <span class="font-monospace text-secondary fw-normal">({{ $parentDoc->doc_number ?: $parentDoc->doc_id }})</span>
                                                         @elseif (!empty($currentDoc->parent_mou) && $currentDoc->parent_mou !== '-')
                                                             <span class="font-monospace text-dark">{{ $currentDoc->parent_mou }}</span>
                                                         @else

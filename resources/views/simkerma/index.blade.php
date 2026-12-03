@@ -4,7 +4,7 @@
 
     <!-- Flash Notification -->
     @if (session('flash'))
-        <div class="alert alert-{{ session('flash')['type'] }} alert-dismissible fade show mb-4 shadow-sm" role="alert">
+        <div class="alert alert-{{ session('flash')['type'] }} alert-dismissible fade show mb-4 shadow-sm" data-auto-dismiss="3500" role="alert">
             <div class="d-flex align-items-center">
                 <i class="bi bi-{{ session('flash')['type'] === 'success' ? 'check-circle-fill' : (session('flash')['type'] === 'danger' ? 'exclamation-octagon-fill' : 'info-circle-fill') }} me-2 fs-5"></i>
                 <div><strong>Konfirmasi Sistem:</strong> {!! session('flash')['msg'] !!}</div>
@@ -246,7 +246,7 @@
                                             @else
                                                 <span class="badge badge-soft-danger border border-danger-subtle">Kedaluwarsa</span>
                                             @endif
-                                            <a href="{{ route('simkerma.index', ['menu' => 4, 'view' => 'detail', 'doc' => $wDoc->doc_id]) }}" class="btn btn-outline-primary btn-sm py-0 px-2 ms-1" style="font-size: 0.68rem;" title="Buka Detail Naskah di Menu 04" aria-label="Kelola naskah {{ $wDoc->doc_number ?: $wDoc->doc_id }}">
+                                            <a href="{{ route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $wDoc->doc_id]) }}" class="btn btn-outline-primary btn-sm py-0 px-2 ms-1" style="font-size: 0.68rem;" title="Buka Detail Naskah di Menu 03" aria-label="Kelola naskah {{ $wDoc->doc_number ?: $wDoc->doc_id }}">
                                                 <i class="bi bi-box-arrow-up-right me-1"></i>Kelola
                                             </a>
                                         </td>
@@ -496,7 +496,7 @@
                                             'validity' => $d->validity,
                                             'date_signed' => $d->date_signed ? \Carbon\Carbon::parse($d->date_signed)->format('d M Y') : null,
                                             'status' => $d->status,
-                                            'url' => route('simkerma.index', ['menu' => 4, 'view' => 'detail', 'doc' => $d->doc_id]),
+                                            'url' => route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $d->doc_id]),
                                         ];
                                     })->values()->all(),
                                 ];
@@ -3781,7 +3781,7 @@
                             Menurunkan naskah turunan pelaksanaan dari dokumen induk <strong>{{ $prefillParentDocNumber ?: $prefillParentId }}</strong> bersama mitra <strong>{{ $prefillPartnerName }}</strong>.
                         </div>
                     </div>
-                    <a href="{{ route('simkerma.index', ['menu' => 4, 'view' => 'detail', 'doc' => $prefillParentId]) }}" class="btn btn-outline-secondary btn-sm fw-semibold">
+                    <a href="{{ route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $prefillParentId]) }}" class="btn btn-outline-secondary btn-sm fw-semibold">
                         <i class="bi bi-arrow-left me-1"></i> Kembali ke Detail Dokumen Induk
                     </a>
                 </div>
@@ -3937,7 +3937,7 @@
                                 <button type="submit" class="btn btn-primary fw-bold px-4 py-2 shadow-sm">
                                     <i class="bi bi-save me-1"></i> Simpan Draf Dokumen Turunan (Terbitkan QR Code)
                                 </button>
-                                <a href="{{ route('simkerma.index', ['menu' => 4, 'view' => 'detail', 'doc' => $prefillParentId]) }}" class="btn btn-outline-secondary ms-2 px-3 py-2">Batal</a>
+                                <a href="{{ route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $prefillParentId]) }}" class="btn btn-outline-secondary ms-2 px-3 py-2">Batal</a>
                             </div>
                         </div>
                     </form>
@@ -4312,14 +4312,7 @@
             });
             </script>
 
-        {{-- ===================================================================================== --}}
-        {{-- 4. DETAIL DOKUMEN KERJA SAMA (PERSIS SESUAI MOCKUP UI/detail_MoU.png)                 --}}
-        {{-- ===================================================================================== --}}
-        @elseif ($isViewingDetail && $currentDoc)
-
-            @include('simkerma.partials.document-detail', ['detailOriginMenu' => 4])
-
-
+        {{-- Detail Dokumen Kerja Sama dikonsolidasikan tunggal di Menu 3 --}}
 @else
 
             {{-- ================================================================================= --}}
@@ -4354,7 +4347,7 @@
                             </button>
                         </div>
                         <span class="small text-muted d-none d-lg-inline">
-                            <i class="bi bi-info-circle me-1 text-primary"></i> Klik <strong>Proses</strong> atau judul dokumen untuk mengelola alur status langsung di halaman Detail.
+                            <i class="bi bi-info-circle me-1 text-primary"></i> Klik <strong>judul dokumen</strong> untuk Detail lengkap, atau klik tombol <strong>Proses / Status</strong> untuk ubah alur via pop-up.
                         </span>
                     </div>
 
@@ -4470,7 +4463,7 @@
                                             }
                                         }
                                     @endphp
-                                    <tr class="doc-row" data-status="{{ $doc->status }}" data-type="{{ $doc->doc_type }}" data-unit="{{ $doc->unit }}" data-legacy="{{ $doc->is_legacy ? '1' : '0' }}" data-track="{{ $doc->track }}">
+                                    <tr class="doc-row" data-doc-id="{{ $doc->doc_id }}" data-status="{{ $doc->status }}" data-type="{{ $doc->doc_type }}" data-unit="{{ $doc->unit }}" data-legacy="{{ $doc->is_legacy ? '1' : '0' }}" data-track="{{ $doc->track }}">
                                         <!-- 1. No. -->
                                         <td class="text-center">{{ $loop->iteration }}</td>
 
@@ -4480,8 +4473,8 @@
                                                 <span><strong>No. Pihak I:</strong> {{ (!empty($doc->doc_number) && $doc->doc_number !== '-') ? $doc->doc_number : '-' }}</span>
                                                 <span class="text-secondary"><span class="text-muted">|</span> <strong>No. Pihak II:</strong> {{ (!empty($doc->partner_doc_number) && $doc->partner_doc_number !== '-') ? $doc->partner_doc_number : '-' }}</span>
                                             </div>
-                                            <a href="{{ route('simkerma.index', ['menu' => 4, 'view' => 'detail', 'doc' => $doc->doc_id]) }}" class="fw-bold text-dark text-decoration-none d-block mb-1" title="{{ $doc->title }}">
-                                                {{ $doc->title ?: $doc->partner_name }}
+                                            <a href="{{ route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $doc->doc_id]) }}" class="doc-title-link fw-bold text-dark d-block mb-1" title="Klik untuk melihat Detail Dokumen: {{ $doc->title ?: $doc->partner_name }}">
+                                                {{ $doc->title ?: $doc->partner_name }} <i class="bi bi-box-arrow-up-right text-muted ms-1" style="font-size: 0.72rem;"></i>
                                             </a>
                                             <div class="d-flex flex-wrap gap-1 mb-1">
                                                 <span class="badge bg-dark">{{ $doc->doc_type }}</span>
@@ -4532,25 +4525,27 @@
                                         <td class="text-center align-middle">
                                             <div class="d-inline-flex align-items-center justify-content-center gap-1 flex-nowrap">
                                                 @if (in_array($doc->status, ['DRAFT', 'REVIEW', 'LEGAL_REVIEW', 'VERIFIED', 'APPROVED', 'WARNING', 'WARNING_EXPIRY', 'EXPIRED']))
-                                                    <a href="{{ route('simkerma.index', ['menu' => 4, 'view' => 'detail', 'doc' => $doc->doc_id]) }}#alur-proses" 
-                                                       class="btn btn-sm btn-primary fw-semibold px-2.5 py-1 d-inline-flex align-items-center justify-content-center gap-1 shadow-sm text-nowrap" 
-                                                       style="height: 31px; border-radius: 4px; font-size: 0.76rem;" 
-                                                       data-bs-toggle="tooltip" 
-                                                       data-bs-placement="top" 
-                                                       title="Buka halaman detail untuk memproses tahap status">
+                                                    <button type="button" 
+                                                            class="btn btn-sm btn-primary fw-semibold px-2.5 py-1 d-inline-flex align-items-center justify-content-center gap-1 shadow-sm text-nowrap" 
+                                                            style="height: 31px; border-radius: 4px; font-size: 0.76rem;" 
+                                                            data-bs-toggle="modal" 
+                                                            data-bs-target="#fsmModal_{{ $doc->id }}" 
+                                                            data-bs-placement="top" 
+                                                            title="Proses alur status dokumen">
+                                                        <i class="bi bi-sliders"></i>
                                                         <span>Proses</span>
-                                                        <i class="bi bi-arrow-right"></i>
-                                                    </a>
+                                                    </button>
                                                 @else
-                                                    <a href="{{ route('simkerma.index', ['menu' => 4, 'view' => 'detail', 'doc' => $doc->doc_id]) }}" 
-                                                       class="btn btn-sm btn-outline-info fw-semibold px-2.5 py-1 d-inline-flex align-items-center justify-content-center gap-1 shadow-2xs text-nowrap" 
-                                                       style="height: 31px; border-radius: 4px; font-size: 0.76rem;" 
-                                                       data-bs-toggle="tooltip" 
-                                                       data-bs-placement="top" 
-                                                       title="Lihat detail &amp; alur dokumen">
-                                                        <i class="bi bi-eye-fill"></i>
-                                                        <span>Detail</span>
-                                                    </a>
+                                                    <button type="button" 
+                                                            class="btn btn-sm btn-outline-primary fw-semibold px-2.5 py-1 d-inline-flex align-items-center justify-content-center gap-1 shadow-2xs text-nowrap" 
+                                                            style="height: 31px; border-radius: 4px; font-size: 0.76rem;" 
+                                                            data-bs-toggle="modal" 
+                                                            data-bs-target="#fsmModal_{{ $doc->id }}" 
+                                                            data-bs-placement="top" 
+                                                            title="Kelola status &amp; perpanjangan">
+                                                        <i class="bi bi-sliders"></i>
+                                                        <span>Status</span>
+                                                    </button>
                                                 @endif
 
                                                 @if ($doc->status === 'DRAFT' || $activeRole === 'MASTER' || $activeRole === 'ADMIN')
@@ -4578,6 +4573,9 @@
                                             </div>
                                         </td>
                                     </tr>
+
+                                <!-- MODAL KONSOL TRANSISI STATUS UNTUK DOKUMEN INI -->
+                                @include('simkerma.partials.fsm_modal', ['doc' => $doc, 'activeRole' => $activeRole, 'fullFsmMatrix' => $fullFsmMatrix ?? []])
 
                             @empty
                                 <tr id="tableEmptyRow">
@@ -4611,7 +4609,7 @@
         @endif
 
         {{-- SCRIPT FILTER PENCARIAN SISI KLIEN --}}
-        @if (!$isCreatingNew && !$isCreatingDerive && !$isCreatingLegacy && !$isViewingDetail)
+        @if (!$isCreatingNew && !$isCreatingDerive && !$isCreatingLegacy)
         @push('scripts')
         <script>
         let activeQueueGroupM4 = 'all';
@@ -4733,6 +4731,19 @@
             }
             document.body.removeChild(downloadLink);
         }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            const params = new URLSearchParams(window.location.search);
+            const openModalDocId = params.get('open_modal');
+            if (!openModalDocId) return;
+
+            const targetRow = Array.from(document.querySelectorAll('#documentsTable tr.doc-row'))
+                .find(row => row.getAttribute('data-doc-id') === openModalDocId);
+            const modalTrigger = targetRow ? targetRow.querySelector('button[data-bs-target^="#fsmModal_"]') : null;
+            if (modalTrigger) {
+                modalTrigger.click();
+            }
+        });
         </script>
         @endpush
         @endif
