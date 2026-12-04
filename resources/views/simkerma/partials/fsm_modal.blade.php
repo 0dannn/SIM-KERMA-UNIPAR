@@ -564,6 +564,12 @@
                                     <span>Sahkan &amp; Aktifkan</span>
                                 </button>
                             @elseif (($doc->status === 'WARNING' || $doc->status === 'EXPIRED') && $canFsmEvent('RENEW'))
+                                @if ($doc->status === 'WARNING' && $canFsmEvent('EXPIRE'))
+                                    <button type="submit" name="event" value="EXPIRE" class="btn btn-outline-danger fw-semibold d-inline-flex align-items-center gap-1" style="border-radius: 8px; padding: 10px 14px;" onclick="return confirm('Tandai dokumen {{ $doc->doc_id }} sebagai Kedaluwarsa?')">
+                                        <i class="bi bi-clock-history"></i>
+                                        <span>Tandai Kedaluwarsa</span>
+                                    </button>
+                                @endif
                                 <button type="submit" name="event" value="RENEW" class="fsm-btn-primary shadow-sm">
                                     <i class="bi bi-arrow-repeat fs-6"></i>
                                     <span>Inisiasi Perpanjangan</span>

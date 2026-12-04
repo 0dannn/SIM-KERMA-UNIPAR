@@ -157,11 +157,6 @@
                                     <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
                                         <span class="badge rounded-pill text-white fw-bold px-2.5 py-0.5" style="background-color: {{ $currentDoc->doc_type === 'MoU' ? '#1e3a8a' : ($currentDoc->doc_type === 'IA' ? '#059669' : '#0284c7') }}; font-size: 0.72rem;">{{ $currentDoc->doc_type }}</span>
                                         <span class="text-muted fw-medium" style="font-size: 0.8rem;">{{ $currentDoc->doc_type === 'MoU' ? 'Memorandum of Understanding' : ($currentDoc->doc_type === 'IA' ? 'Implementation Arrangement' : 'Memorandum of Agreement') }}</span>
-                                        @if ($currentDoc->is_legacy)
-                                            <span class="badge rounded-pill bg-dark text-warning border border-warning px-2 py-0.5" style="font-size: 0.7rem;">
-                                                <i class="bi bi-clock-history me-1"></i> Data Lampau
-                                            </span>
-                                        @endif
                                     </div>
                                     <h4 class="detail-doc-title" title="{{ $currentDoc->title ?: ($currentDoc->scope ?: ($currentDoc->doc_number ?: $currentDoc->doc_id)) }}">
                                         {{ $currentDoc->title ?: ($currentDoc->scope ?: ($currentDoc->doc_number ?: $currentDoc->doc_id)) }}

@@ -64,4 +64,35 @@ class Document extends Model
                       ->where('id', '!=', $this->id);
             });
     }
+
+    /**
+     * Metadata badge visual pembeda tingkat dokumen (MoU, MoA/PKS, IA).
+     */
+    public function getDocTypeBadgeMetaAttribute(): array
+    {
+        $docTypeUpper = strtoupper((string) $this->doc_type);
+
+        return match (true) {
+            str_contains($docTypeUpper, 'MOU') => [
+                'class' => 'badge-doc-mou',
+                'icon' => 'bi-award-fill',
+                'tooltip' => 'MoU — Nota Kesepahaman (Payung Institusi)',
+            ],
+            str_contains($docTypeUpper, 'MOA') || str_contains($docTypeUpper, 'PKS') => [
+                'class' => 'badge-doc-moa',
+                'icon' => 'bi-file-earmark-ruled',
+                'tooltip' => 'MoA / PKS — Perjanjian Kerja Sama (Turunan Unit/Fakultas)',
+            ],
+            str_contains($docTypeUpper, 'IA') => [
+                'class' => 'badge-doc-ia',
+                'icon' => 'bi-lightning-charge-fill',
+                'tooltip' => 'IA — Implementation Arrangement (Pelaksanaan Kegiatan)',
+            ],
+            default => [
+                'class' => 'bg-light text-dark border',
+                'icon' => 'bi-file-earmark-text',
+                'tooltip' => (string) $this->doc_type,
+            ],
+        };
+    }
 }

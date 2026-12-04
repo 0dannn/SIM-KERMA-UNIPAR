@@ -42,6 +42,13 @@ class SimkermaController extends Controller
         }
         $activeRole = session('active_role', auth()->check() ? auth()->user()->role : 'ADMIN');
 
+        // Sinkronisasi otomatis dokumen yang menyentuh ambang H-N (WARNING) atau melewati tanggal akhir (EXPIRED)
+        try {
+            $this->fsmService->syncExpirationStatuses();
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Auto-sync masa berlaku gagal: ' . $e->getMessage());
+        }
+
         // Data untuk Menu 4 (Pengajuan dan Persetujuan Kerja Sama)
         $documents = Document::with(['auditTrails', 'activities', 'attachments'])->orderBy('id', 'desc')->get();
         

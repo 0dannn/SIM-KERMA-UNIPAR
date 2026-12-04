@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Exceptions\IllegalTransitionException;
 use App\Models\Document;
 use App\Models\AuditTrail;
+use App\Models\AppNotification;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -338,5 +340,130 @@ class FSMWorkflowEngineService
 
             return $document;
         });
+    }
+
+    /**
+     * Ekstrak jumlah hari ambang batas peringatan (mis. "H-90 Hari (3 Bulan)" -> 90).
+     */
+    public static function parseWarningThresholdDays(?string $threshold): int
+    {
+        $raw = (string) $threshold;
+        if (preg_match('/H-\s*(\d+)/i', $raw, $m)) {
+            $days = (int) $m[1];
+        } elseif (preg_match('/(\d+)\s*Bulan/i', $raw, $m)) {
+            $days = ((int) $m[1]) * 30;
+        } elseif (preg_match('/(\d+)/', $raw, $m)) {
+            $days = (int) $m[1];
+        } else {
+            $days = 90;
+        }
+
+        return max(1, min($days, 365));
+    }
+
+    /**
+     * Sinkronisasi otomatis status WARNING (saat menyentuh ambang H-N) dan EXPIRED (melewati end_date).
+     */
+    public function syncExpirationStatuses(?Carbon $asOfDate = null): array
+    {
+        $today = ($asOfDate ?: now())->copy()->startOfDay();
+        $summary = [
+            'checked' => 0,
+            'to_warning' => 0,
+            'to_expired' => 0,
+            'warned_docs' => [],
+            'expired_docs' => [],
+        ];
+
+        $candidates = Document::whereIn('status', ['ACTIVE', 'WARNING'])
+            ->whereNotNull('end_date')
+            ->get();
+
+        $summary['checked'] = $candidates->count();
+
+        foreach ($candidates as $doc) {
+            $endDate = $doc->end_date->copy()->startOfDay();
+            $thresholdDays = self::parseWarningThresholdDays($doc->warning_threshold);
+            $warningTriggerDate = $endDate->copy()->subDays($thresholdDays);
+
+            if ($today->gt($endDate)) {
+                if ($doc->status === 'ACTIVE') {
+                    $this->transition(
+                        $doc,
+                        'TRIGGER_WARNING',
+                        'SYSTEM',
+                        'Penjadwal Otomatis Sistem',
+                        "Ambang peringatan H-{$thresholdDays} terlewati saat sinkronisasi masa berlaku (berakhir {$endDate->format('d M Y')})."
+                    );
+                }
+
+                $this->transition(
+                    $doc,
+                    'EXPIRE',
+                    'SYSTEM',
+                    'Penjadwal Otomatis Sistem',
+                    "Masa berlaku dokumen berakhir pada {$endDate->format('d M Y')} dan diperbarui otomatis menjadi Kedaluwarsa."
+                );
+
+                $this->createExpiryNotification(
+                    $doc,
+                    'Masa Berlaku Berakhir',
+                    "Dokumen {$doc->doc_type} ({$doc->doc_id}) dengan {$doc->partner_name} telah melewati masa berlaku ({$endDate->format('d M Y')}).",
+                    'danger',
+                    'bi-clock-history'
+                );
+
+                $summary['to_expired']++;
+                $summary['expired_docs'][] = $doc->doc_id;
+            } elseif ($doc->status === 'ACTIVE' && $today->gte($warningTriggerDate)) {
+                $this->transition(
+                    $doc,
+                    'TRIGGER_WARNING',
+                    'SYSTEM',
+                    'Penjadwal Otomatis Sistem',
+                    "Peringatan dini H-{$thresholdDays} terpicu otomatis (berakhir pada {$endDate->format('d M Y')})."
+                );
+
+                $this->createExpiryNotification(
+                    $doc,
+                    'Peringatan Masa Berlaku',
+                    "Dokumen {$doc->doc_type} ({$doc->doc_id}) dengan {$doc->partner_name} memasuki masa peringatan H-{$thresholdDays} (berakhir {$endDate->format('d M Y')}).",
+                    'warning',
+                    'bi-exclamation-triangle-fill'
+                );
+
+                $summary['to_warning']++;
+                $summary['warned_docs'][] = $doc->doc_id;
+            }
+        }
+
+        return $summary;
+    }
+
+    /**
+     * Buat notifikasi sistem tanpa duplikasi untuk status peringatan/kedaluwarsa yang sama.
+     */
+    protected function createExpiryNotification(Document $doc, string $title, string $message, string $type, string $icon): void
+    {
+        $existsUnread = AppNotification::where('doc_id', $doc->doc_id)
+            ->where('title', $title)
+            ->where('is_read', false)
+            ->exists();
+
+        if ($existsUnread) {
+            return;
+        }
+
+        AppNotification::create([
+            'document_id' => $doc->id,
+            'doc_id' => $doc->doc_id,
+            'title' => $title,
+            'message' => $message,
+            'type' => $type,
+            'icon' => $icon,
+            'link' => route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $doc->doc_id]),
+            'target_role' => 'ALL',
+            'is_read' => false,
+        ]);
     }
 }

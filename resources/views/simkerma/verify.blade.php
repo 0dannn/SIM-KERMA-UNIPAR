@@ -224,7 +224,7 @@
                         </div>
                         <div class="col-sm-6 border-top pt-2">
                             <div class="field-label">Jalur Pengusulan:</div>
-                            <div class="field-val">{{ $document->track }}</div>
+                            <div class="field-val">{{ (!$document->is_legacy && stripos((string)$document->track, 'lampau') === false && stripos((string)$document->track, 'legacy') === false) ? ($document->track ?: 'Pengajuan Standar') : 'Arsip Resmi Universitas' }}</div>
                         </div>
                         <div class="col-sm-6 border-top pt-2">
                             <div class="field-label">Dokumen Induk Rujukan:</div>

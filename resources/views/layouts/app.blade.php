@@ -776,7 +776,7 @@
             display: inline-block;
             line-height: 1.2;
         }
-        /* Pembeda Visual Jenis Dokumen Menu 3 (MoU = Level 1 Indigo, MoA/PKS = Level 2 Teal, IA = Level 3 Plum) */
+        /* Pembeda Visual Jenis Dokumen Menu 3 & Menu 4 (MoU = Level 1 Indigo, MoA/PKS = Level 2 Teal, IA = Level 3 Plum) */
         .badge-doc-mou {
             background-color: #5156be !important;
             color: #ffffff !important;
@@ -1642,11 +1642,6 @@
             </div>
 
             <div class="d-flex align-items-center">
-                <!-- Tautan Kembali ke Portal Publik Beranda -->
-                <a href="{{ route('home') }}" class="btn btn-outline-primary btn-sm rounded-pill me-2 d-none d-sm-inline-flex align-items-center gap-1.5 px-2.5 py-1 font-size-12 shadow-2xs" style="border-color: #cbd5e1; color: #1e293b;" target="_blank" title="Buka Portal Beranda Publik di Tab Baru">
-                    <i class="bi bi-globe text-primary"></i> <span>Portal Publik</span>
-                </a>
-
                 <!-- NOTIFICATION BELL DROPDOWN (SISTEM NOTIFIKASI IN-APP) -->
                 @php
                     $appNotifs = \App\Models\AppNotification::orderBy('id', 'desc')->take(8)->get();
@@ -1726,21 +1721,11 @@
                     </div>
                 </div>
 
-                <!-- Reset Data Pengajuan (Mode Pengembangan) -->
-                <form method="POST" action="{{ route('simkerma.reset-all-documents') }}" class="d-none d-sm-inline me-2" onsubmit="return confirm('PERINGATAN PENGEMBANGAN:\n\nApakah Anda yakin ingin menghapus SEMUA data pengajuan dan persetujuan kerja sama?\n\nSemua dokumen dan riwayat perubahan akan dihapus permanen.')">
-                    @csrf
-                    <button type="submit" class="btn btn-sm btn-outline-danger shadow-sm d-flex align-items-center gap-1 py-1 px-2" style="font-size: 0.75rem;" title="Hapus Semua Pengajuan dan Persetujuan (Mode Pengembangan)">
-                        <i class="bx bx-trash align-middle"></i>
-                        <span class="d-none d-md-inline">Reset Data Dev</span>
-                    </button>
-                </form>
-
                 <!-- User Profile Dropdown -->
                 @if (auth()->check())
                     <div class="dropdown d-inline-block">
                         <button type="button" class="btn header-item bg-soft-light border-start border-end waves-effect" id="page-header-user-dropdown" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                            <img class="rounded-circle header-profile-user" src="{{ asset('partial/images/users/avatar-1.jpg') }}" alt="Header Avatar">
-                            <span class="d-none d-xl-inline-block ms-1 fw-medium">{{ auth()->user()->name }}</span>
+                            <span class="d-none d-xl-inline-block fw-medium">{{ auth()->user()->name }}</span>
                             <span class="badge bg-primary ms-1 d-none d-md-inline-block">{{ auth()->user()->role }}</span>
                             <i class="mdi mdi-chevron-down d-none d-xl-inline-block"></i>
                         </button>
@@ -1895,10 +1880,6 @@
                                 <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 {{ (($isViewingDetail ?? false) || in_array($activeMenu ?? 0, [1, 2, 3, 4], true)) ? '' : 'd-none' }}" id="btnToggleSpecAlert" onclick="toggleSpecAlert('{{ $activeMenu ?? '' }}')" title="Tampilkan Poin Spesifikasi">
                                     <i class="mdi mdi-information-outline me-1"></i> Spesifikasi
                                 </button>
-                                <ol class="breadcrumb m-0">
-                                    <li class="breadcrumb-item"><a href="{{ route('simkerma.index') }}">SIM-KERMA</a></li>
-                                    <li class="breadcrumb-item active">{{ $current['title'] }}</li>
-                                </ol>
                             </div>
                         </div>
                     </div>

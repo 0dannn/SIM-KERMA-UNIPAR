@@ -1690,11 +1690,6 @@
                                 <span class="repo-type-dot" style="background-color: #7e22ce;"></span>IA ({{ $iaCount }})
                             </button>
                         </li>
-                        <li class="nav-item">
-                            <button class="nav-link repo-tab-btn" data-type="Legacy">
-                                Lampau ({{ $legacyCount }})
-                            </button>
-                        </li>
                     </ul>
 
                     <!-- Pencarian & Tombol Kontrol Lanjutan (Tinggi Seragam 31px) -->
@@ -1853,24 +1848,10 @@
                                 $statusLabel = $statusMeta[0];
                                 $statusBadgeClass = $statusMeta[1];
 
-                                $docTypeUpper = strtoupper((string)$doc->doc_type);
-                                if (str_contains($docTypeUpper, 'MOU')) {
-                                    $docTypeBadgeClass = 'badge-doc-mou';
-                                    $docTypeIcon = 'bi-award-fill';
-                                    $docTypeTooltip = 'MoU — Nota Kesepahaman (Payung Institusi)';
-                                } elseif (str_contains($docTypeUpper, 'MOA') || str_contains($docTypeUpper, 'PKS')) {
-                                    $docTypeBadgeClass = 'badge-doc-moa';
-                                    $docTypeIcon = 'bi-file-earmark-ruled';
-                                    $docTypeTooltip = 'MoA / PKS — Perjanjian Kerja Sama (Turunan Unit/Fakultas)';
-                                } elseif (str_contains($docTypeUpper, 'IA')) {
-                                    $docTypeBadgeClass = 'badge-doc-ia';
-                                    $docTypeIcon = 'bi-lightning-charge-fill';
-                                    $docTypeTooltip = 'IA — Implementation Arrangement (Pelaksanaan Kegiatan)';
-                                } else {
-                                    $docTypeBadgeClass = 'bg-light text-dark border';
-                                    $docTypeIcon = 'bi-file-earmark-text';
-                                    $docTypeTooltip = $doc->doc_type;
-                                }
+                                $docTypeMeta = $doc->doc_type_badge_meta;
+                                $docTypeBadgeClass = $docTypeMeta['class'];
+                                $docTypeIcon = $docTypeMeta['icon'];
+                                $docTypeTooltip = $docTypeMeta['tooltip'];
 
                                 // Verifikasi fisik berkas utama (signed_file -> draft_file -> docx_path)
                                 $signedInfo = $resolvePublicDocFile($doc->signed_file);
@@ -2048,9 +2029,6 @@
                                             <i class="bi {{ $docTypeIcon }}" style="font-size: 0.72rem;"></i>{{ $doc->doc_type }}
                                         </span>
                                         <span class="badge {{ $statusBadgeClass }} badge-repo-compact" title="Status Dokumen: {{ $statusLabel }}">{{ $statusLabel }}</span>
-                                        @if ($isLegacyDoc)
-                                            <span class="badge repo-legacy-badge badge-repo-compact" title="Dokumen Arsip Lampau (Pra-Sistem)"><i class="bi bi-archive me-1"></i>Lampau</span>
-                                        @endif
                                     </div>
                                 </td>
                                 <td>
@@ -4360,7 +4338,6 @@
                                 <option value="MoU">MoU (Kesepahaman)</option>
                                 <option value="MoA">MoA / PKS (Perjanjian Kerjasama)</option>
                                 <option value="IA">IA (Implementation Arrangement)</option>
-                                <option value="legacy">Dokumen Lampau (Legacy)</option>
                             </select>
                         </div>
                         <div class="col-md-3">
@@ -4450,6 +4427,7 @@
                                         $stBadge = $stMeta[0];
                                         $stLabelId = $stMeta[1];
 
+                                        $docTypeMetaM4 = $doc->doc_type_badge_meta;
                                         $docAvailEvents = $fullFsmMatrix[$doc->status] ?? [];
 
                                         $pdfUrl = null;
@@ -4477,8 +4455,12 @@
                                                 {{ $doc->title ?: $doc->partner_name }} <i class="bi bi-box-arrow-up-right text-muted ms-1" style="font-size: 0.72rem;"></i>
                                             </a>
                                             <div class="d-flex flex-wrap gap-1 mb-1">
-                                                <span class="badge bg-dark">{{ $doc->doc_type }}</span>
-                                                <span class="badge bg-light text-dark border">{{ $doc->track }}</span>
+                                                <span class="badge {{ $docTypeMetaM4['class'] }} d-inline-flex align-items-center gap-1 fw-semibold" style="font-size: 0.72rem;" title="{{ $docTypeMetaM4['tooltip'] }}">
+                                                    <i class="bi {{ $docTypeMetaM4['icon'] }}" style="font-size: 0.72rem;"></i>{{ $doc->doc_type }}
+                                                </span>
+                                                @if (!$doc->is_legacy && !empty($doc->track) && stripos($doc->track, 'lampau') === false && stripos($doc->track, 'legacy') === false)
+                                                    <span class="badge bg-light text-dark border">{{ $doc->track }}</span>
+                                                @endif
                                             </div>
                                             @if (!empty($doc->parent_mou) && $doc->parent_mou !== '-')
                                                 <div class="small text-primary">
@@ -4844,7 +4826,7 @@
                         </h6>
                         <span class="badge bg-primary text-white font-monospace" style="font-size: 0.65rem;">SINKRON MENU 04 &bull; MYSQL</span>
                     </div>
-                    <small class="text-muted">Memastikan Perjanjian Benar-Benar Dilaksanakan Berdasarkan Naskah Rujukan Resmi (MoU / MoA / IA / Dokumen Lampau)</small>
+                    <small class="text-muted">Memastikan Perjanjian Benar-Benar Dilaksanakan Berdasarkan Naskah Rujukan Resmi (MoU / MoA / IA)</small>
                 </div>
                 <div class="d-flex align-items-center gap-2">
                     <a href="{{ route('simkerma.index', ['menu' => 4]) }}" class="btn btn-outline-secondary btn-sm fw-semibold">
