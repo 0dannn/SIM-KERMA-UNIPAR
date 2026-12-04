@@ -300,10 +300,11 @@ class SimkermaController extends Controller
             session(['active_role' => $role]);
         }
 
+        $roleLabel = FSMWorkflowEngineService::getRoleLabel(session('active_role'));
         return redirect()->route('simkerma.index', ['menu' => 4])
             ->with('flash', [
                 'type' => 'info',
-                'msg' => 'Peran aktif dialihkan ke: ' . session('active_role')
+                'msg' => 'Peran pengguna aktif dialihkan menjadi: ' . $roleLabel
             ]);
     }
 
@@ -545,7 +546,7 @@ class SimkermaController extends Controller
         return redirect()->route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $doc->doc_id])
             ->with('flash', [
                 'type' => 'success',
-                'msg' => 'Dokumen ' . $docType . ' baru ' . $doc->doc_id . ' (' . $doc->doc_number . ') berhasil dibuat dengan status DRAFT.'
+                'msg' => 'Dokumen ' . $docType . ' baru ' . $doc->doc_id . ' (' . $doc->doc_number . ') berhasil dibuat sebagai Draf Usulan.'
             ]);
     }
 
@@ -691,7 +692,7 @@ class SimkermaController extends Controller
         return redirect()->route('simkerma.index', ['menu' => 4, 'doc' => $doc->doc_id])
             ->with('flash', [
                 'type' => 'success',
-                'msg' => 'Dokumen lampau baru ' . $doc->doc_id . ' berhasil dibuat dengan status DRAFT. QR Code registrasi resmi aktif.'
+                'msg' => 'Dokumen lama ' . $doc->doc_id . ' berhasil dicatat sebagai Draf Usulan dengan QR Code registrasi aktif.'
             ]);
     }
 
@@ -715,7 +716,7 @@ class SimkermaController extends Controller
 
         $docId = $request->input('doc_id');
         $event = $request->input('event');
-        $notes = $request->input('notes', 'Disposisi keputusan FSM dieksekusi oleh pejabat berwenang');
+        $notes = $request->input('notes', 'Keputusan persetujuan diproses oleh pejabat berwenang');
         $activeRole = session('active_role', 'MASTER');
 
         $document = Document::where('doc_id', $docId)->orWhere('id', $docId)->firstOrFail();
@@ -809,10 +810,10 @@ class SimkermaController extends Controller
                 $evalSummary = '[Evaluasi Mutu: ' . implode(', ', $evalItems) . ']';
 
                 $customNotes = trim((string)$request->input('notes', ''));
-                if ($customNotes !== '' && $customNotes !== 'Disposisi keputusan FSM dieksekusi oleh pejabat berwenang') {
+                if ($customNotes !== '' && $customNotes !== 'Keputusan persetujuan diproses oleh pejabat berwenang' && $customNotes !== 'Disposisi keputusan FSM dieksekusi oleh pejabat berwenang') {
                     $notes = $evalSummary . ' ' . $customNotes;
                 } else {
-                    $notes = $evalSummary . ' Draf naskah disetujui, teks dibekukan (Freeze Text), dan siap dicetak untuk proses penandatanganan fisik oleh Pimpinan.';
+                    $notes = $evalSummary . ' Draf naskah disetujui, data pokok perjanjian dikunci, dan siap dicetak untuk penandatanganan fisik oleh Pimpinan.';
                 }
             }
 
@@ -827,7 +828,7 @@ class SimkermaController extends Controller
                 $physSummary = '[Legalitas Fisik: ' . implode(', ', $physicalItems) . ']';
 
                 $customNotes = trim((string)$request->input('notes', ''));
-                if ($customNotes !== '' && $customNotes !== 'Disposisi keputusan FSM dieksekusi oleh pejabat berwenang') {
+                if ($customNotes !== '' && $customNotes !== 'Keputusan persetujuan diproses oleh pejabat berwenang' && $customNotes !== 'Disposisi keputusan FSM dieksekusi oleh pejabat berwenang') {
                     $notes = $physSummary . ' ' . $customNotes;
                 } else {
                     $partnerNum = !empty($additionalData['partner_doc_number']) ? $additionalData['partner_doc_number'] : $document->partner_doc_number;
@@ -905,10 +906,13 @@ class SimkermaController extends Controller
                 }
             }
 
+            $oldLabel = FSMWorkflowEngineService::getStatusLabel($oldStatus);
+            $newLabel = FSMWorkflowEngineService::getStatusLabel($document->status);
+
             return redirect()->route('simkerma.index', $routeParams)
                 ->with('flash', [
                     'type' => 'success',
-                    'msg' => "Status dokumen {$document->doc_id} berhasil ditransisikan: {$oldStatus} &rarr; {$document->status} [{$event}].{$stampSuccessMsg} Status QR Code terbaharui otomatis."
+                    'msg' => "Status dokumen {$document->doc_id} berhasil diperbarui dari {$oldLabel} menjadi {$newLabel}.{$stampSuccessMsg} Data verifikasi QR Code ikut diperbarui otomatis."
                 ]);
         } catch (IllegalTransitionException $e) {
             $errParams = ['menu' => 4, 'doc' => $document->doc_id];
@@ -937,7 +941,7 @@ class SimkermaController extends Controller
             return redirect()->route('simkerma.index', ['menu' => 4])
                 ->with('flash', [
                     'type' => 'danger',
-                    'msg' => 'Akses Ditolak! Fitur reset dokumen ke DRAFT hanya dapat dilakukan oleh Role MASTER atau Administrator.'
+                    'msg' => 'Akses dibatasi: Fitur atur ulang dokumen ke Draf Usulan hanya dapat dilakukan oleh Administrator.'
                 ]);
         }
 
@@ -958,14 +962,14 @@ class SimkermaController extends Controller
             'event' => 'RESET_TO_DRAFT',
             'from_status' => $prevStatus,
             'to_status' => 'DRAFT',
-            'notes' => 'Reset status dokumen kembali ke konsep awal (DRAFT) untuk pengujian alur FSM dari awal.',
+            'notes' => 'Pengaturan ulang status dokumen kembali ke Draf Usulan dari awal.',
             'timestamp_wita' => now()->format('Y-m-d H:i:s') . ' WITA',
         ]);
 
         return redirect()->route('simkerma.index', ['menu' => 4, 'doc' => $document->doc_id])
             ->with('flash', [
                 'type' => 'warning',
-                'msg' => "Dokumen {$document->doc_id} berhasil direset ke status DRAFT. Anda dapat menguji kembali alur FSM dari awal."
+                'msg' => "Status dokumen {$document->doc_id} berhasil dikembalikan ke tahap Draf Usulan."
             ]);
     }
 
@@ -981,10 +985,11 @@ class SimkermaController extends Controller
         // Aturan Integritas FSM: DRAFT boleh dihapus oleh siapapun yang berwenang.
         // Khusus Role MASTER / ADMIN diberikan hak khusus untuk menghapus pada SEMUA status (Master Bypass / Super Admin Privilege).
         if ($document->status !== 'DRAFT' && $activeRole !== 'MASTER' && $activeRole !== 'ADMIN') {
+            $statusLabel = FSMWorkflowEngineService::getStatusLabel($document->status);
             return redirect()->route('simkerma.index', ['menu' => 4, 'doc' => $document->doc_id])
                 ->with('flash', [
                     'type' => 'danger',
-                    'msg' => "Penghapusan Ditolak! Dokumen {$document->doc_id} berstatus {$document->status}. Sesuai prinsip integritas FSM dan audit institusi, naskah yang sudah melewati tahap DRAFT hanya dapat dihapus oleh Role MASTER / Administrator."
+                    'msg' => "Penghapusan ditolak: Dokumen {$document->doc_id} saat ini berstatus {$statusLabel}. Sesuai tata kelola dokumen, naskah yang sudah melewati tahap Draf Usulan hanya dapat dihapus oleh Administrator."
                 ]);
         }
 
@@ -1027,7 +1032,7 @@ class SimkermaController extends Controller
 
         $successMsg = ($statusBeforeDelete === 'DRAFT')
             ? "Draf dokumen {$deletedDocId} bersama mitra {$partnerName} berhasil dihapus permanen dari sistem."
-            : "Dokumen {$deletedDocId} (Status: {$statusBeforeDelete}) bersama mitra {$partnerName} berhasil dihapus permanen oleh Hak Akses MASTER.";
+            : "Dokumen {$deletedDocId} (" . FSMWorkflowEngineService::getStatusLabel($statusBeforeDelete) . ") bersama mitra {$partnerName} berhasil dihapus oleh Administrator.";
 
         return redirect()->route('simkerma.index', ['menu' => 4])
             ->with('flash', [
@@ -1046,7 +1051,7 @@ class SimkermaController extends Controller
             return redirect()->route('simkerma.index', ['menu' => 4])
                 ->with('flash', [
                     'type' => 'danger',
-                    'msg' => 'Akses Ditolak! Fitur reset semua dokumen hanya dapat diakses oleh Role MASTER / Administrator.'
+                    'msg' => 'Akses dibatasi: Fitur pembersihan semua dokumen hanya dapat dilakukan oleh Administrator.'
                 ]);
         }
 
@@ -1426,7 +1431,7 @@ class SimkermaController extends Controller
             return redirect()->route('simkerma.index', ['menu' => 2])
                 ->with('flash', [
                     'type' => 'danger',
-                    'msg' => 'Akses Ditolak! Hanya Role MASTER atau Administrator yang diizinkan menghapus data mitra.'
+                    'msg' => 'Akses dibatasi: Hanya Administrator yang diizinkan menghapus data mitra.'
                 ]);
         }
 
@@ -1572,7 +1577,7 @@ class SimkermaController extends Controller
             'event' => 'UPDATE_INFO',
             'from_status' => $document->status,
             'to_status' => $document->status,
-            'notes' => 'Pembaruan informasi dokumen kerja sama.' . $changeSummary . ($isFrozen ? ' (Field substansi legal dibekukan)' : ''),
+            'notes' => 'Pembaruan informasi dokumen kerja sama.' . $changeSummary . ($isFrozen ? ' (Data pokok perjanjian dikunci setelah disetujui)' : ''),
             'timestamp_wita' => now()->format('Y-m-d H:i:s') . ' WITA',
         ]);
 
@@ -1947,7 +1952,7 @@ class SimkermaController extends Controller
         return redirect()->route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $doc->doc_id])
             ->with('flash', [
                 'type' => 'success',
-                'msg' => 'Kerja sama lampau ' . $doc->doc_id . ' (' . $doc->doc_number . ') berhasil dicatat dengan status ' . $doc->status . '.'
+                'msg' => 'Kerja sama lama ' . $doc->doc_id . ' (' . $doc->doc_number . ') berhasil dicatat dengan status ' . FSMWorkflowEngineService::getStatusLabel($doc->status) . '.'
             ]);
     }
 
@@ -1984,7 +1989,7 @@ class SimkermaController extends Controller
             return redirect()->route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $document->doc_id])
                 ->with('flash', [
                     'type' => 'success',
-                    'msg' => 'Dokumen ' . $document->doc_id . ' berhasil diperpanjang / direaktivasi kembali ke status DRAFT. Anda dapat memperbarui draf dan ketentuan naskah.'
+                    'msg' => 'Dokumen ' . $document->doc_id . ' berhasil diperpanjang / diaktifkan kembali ke tahap Draf Usulan. Anda dapat memperbarui draf dan ketentuan naskah.'
                 ]);
         } catch (\Exception $e) {
             return redirect()->route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $document->doc_id])

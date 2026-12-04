@@ -1727,7 +1727,7 @@
                 </div>
 
                 <!-- Reset Data Pengajuan (Mode Pengembangan) -->
-                <form method="POST" action="{{ route('simkerma.reset-all-documents') }}" class="d-none d-sm-inline me-2" onsubmit="return confirm('PERINGATAN PENGEMBANGAN:\n\nApakah Anda yakin ingin menghapus SEMUA data pengajuan dan persetujuan kerja sama?\n\nSemua dokumen, jejak audit (audit trails), dan log siklus FSM akan dihapus permanen.')">
+                <form method="POST" action="{{ route('simkerma.reset-all-documents') }}" class="d-none d-sm-inline me-2" onsubmit="return confirm('PERINGATAN PENGEMBANGAN:\n\nApakah Anda yakin ingin menghapus SEMUA data pengajuan dan persetujuan kerja sama?\n\nSemua dokumen dan riwayat perubahan akan dihapus permanen.')">
                     @csrf
                     <button type="submit" class="btn btn-sm btn-outline-danger shadow-sm d-flex align-items-center gap-1 py-1 px-2" style="font-size: 0.75rem;" title="Hapus Semua Pengajuan dan Persetujuan (Mode Pengembangan)">
                         <i class="bx bx-trash align-middle"></i>
@@ -1843,7 +1843,7 @@
                     <li class="{{ $activeMenu === 7 ? 'mm-active' : '' }}">
                         <a href="{{ route('simkerma.index', ['menu' => 7]) }}" class="{{ $activeMenu === 7 ? 'active' : '' }}">
                             <i class="bx bx-bar-chart-alt-2"></i>
-                            <span data-key="t-laporan">Laporan, Analitik & FSM</span>
+                            <span data-key="t-laporan">Laporan &amp; Analitik</span>
                         </a>
                     </li>
                 </ul>
@@ -1997,8 +1997,8 @@
                             <div class="text-dark small" id="qrModalPartner" style="font-size: 0.8rem;">-</div>
                         </div>
                         <div class="mb-2">
-                            <span class="text-muted fw-bold d-block" style="font-size: 0.72rem;">STATUS SIKLUS FSM:</span>
-                            <span id="qrModalStatusBadge" class="badge bg-secondary text-white">DRAFT</span>
+                            <span class="text-muted fw-bold d-block" style="font-size: 0.72rem;">STATUS DOKUMEN:</span>
+                            <span id="qrModalStatusBadge" class="badge bg-secondary text-white">Draf Usulan</span>
                         </div>
                         <div>
                             <span id="qrModalDateLabel" class="text-muted fw-bold d-block" style="font-size: 0.72rem;">TANGGAL PERSETUJUAN / PENGESAHAN:</span>
@@ -2011,7 +2011,7 @@
                 <div id="qrModalAlertBox" class="alert alert-primary py-2 px-3 small border-0 bg-soft-primary text-dark d-flex align-items-start gap-2 mb-0">
                     <i id="qrModalAlertIcon" class="bx bx-lock-alt text-primary mt-1 font-size-16"></i>
                     <div id="qrModalAlertText" style="font-size: 0.78rem;">
-                        <strong>Mekanisme Fisik &amp; Digital:</strong> Draf naskah berstatus <em>VERIFIED</em> telah lolos telaah mutu legal dan terkunci (<em>Freeze Text</em>). QR Code ini disematkan otomatis pada naskah PDF resmi yang dicetak untuk ditandatangani basah dan ditempeli meterai fisik Rp10.000 di hadapan pimpinan kedua belah pihak.
+                        <strong>Mekanisme Fisik &amp; Digital:</strong> Draf naskah pada tahap <em>Siap Tanda Tangan</em> telah lolos telaah Tim Legal dan data pokoknya dikunci. QR Code ini disematkan otomatis pada naskah PDF resmi yang dicetak untuk ditandatangani basah dan ditempeli meterai fisik Rp10.000 di hadapan pimpinan kedua belah pihak.
                     </div>
                 </div>
 
@@ -2073,11 +2073,11 @@ function showQrModal(regId, docNum, title, partner, status, date, partnerDocNum)
         partnerEl.innerText = (partnerDocNum && partnerDocNum.trim() !== '') ? partnerDocNum : '-';
     }
 
-    // Pemetaan Lengkap 6 Status Formal Finite State Machine UNIPAR
+    // Pemetaan Status Dokumen UNIPAR dalam Bahasa Pengguna
     const fsmStatusConfig = {
         'DRAFT': {
             badgeClass: 'badge bg-secondary text-white ms-1',
-            badgeText: 'DRAFT (Penyusunan Awal)',
+            badgeText: 'Draf Usulan',
             alertBoxClass: 'alert alert-secondary py-2 px-3 small border-0 bg-soft-secondary text-dark d-flex align-items-start gap-2 mb-0',
             alertIconClass: 'bx bx-edit text-secondary mt-1 font-size-16',
             alertText: '<strong>Tahap Penyusunan Draf:</strong> Naskah usulan kerja sama sedang dirancang oleh unit pengusul di UNIPAR dan belum diajukan untuk pemeriksaan.',
@@ -2085,31 +2085,31 @@ function showQrModal(regId, docNum, title, partner, status, date, partnerDocNum)
         },
         'REVIEW': {
             badgeClass: 'badge bg-info text-white ms-1',
-            badgeText: 'REVIEW (Pemeriksaan & Telaah)',
+            badgeText: 'Pemeriksaan Legal',
             alertBoxClass: 'alert alert-info py-2 px-3 small border-0 bg-soft-info text-dark d-flex align-items-start gap-2 mb-0',
             alertIconClass: 'bx bx-time text-info mt-1 font-size-16',
-            alertText: '<strong>Tahap Pemeriksaan Naskah:</strong> Draf naskah kerja sama sedang ditelaah oleh Tim Legal UNIPAR. Jika lolos verifikasi substansi, status beralih ke VERIFIED, atau dikembalikan ke DRAFT jika perlu perbaikan.',
+            alertText: '<strong>Tahap Pemeriksaan Naskah:</strong> Draf naskah kerja sama sedang ditelaah oleh Tim Legal UNIPAR. Jika disetujui berlanjut ke Siap Tanda Tangan, atau dikembalikan ke Draf Usulan bila perlu perbaikan.',
             dateLabel: 'TANGGAL PENGAJUAN TELAAH:'
         },
         'VERIFIED': {
             badgeClass: 'badge bg-primary text-white ms-1',
-            badgeText: 'VERIFIED (Lolos Verifikasi Legal)',
+            badgeText: 'Siap Tanda Tangan',
             alertBoxClass: 'alert alert-primary py-2 px-3 small border-0 bg-soft-primary text-dark d-flex align-items-start gap-2 mb-0',
             alertIconClass: 'bx bx-badge-check text-primary mt-1 font-size-16',
-            alertText: '<strong>Naskah Terverifikasi Legal:</strong> Draf telah lolos telaah mutu dan hukum oleh Tim Legal. Teks naskah dibekukan (Freeze Text) dan siap dicetak untuk penandatanganan fisik (tanda tangan basah & bea meterai Rp10.000).',
+            alertText: '<strong>Naskah Terverifikasi Legal:</strong> Draf telah lolos telaah mutu dan hukum oleh Tim Legal. Data pokok naskah dikunci dan siap dicetak untuk penandatanganan fisik (tanda tangan basah & bea meterai Rp10.000).',
             dateLabel: 'TANGGAL VERIFIKASI LEGAL:'
         },
         'APPROVED': {
             badgeClass: 'badge bg-primary text-white ms-1',
-            badgeText: 'VERIFIED (Lolos Verifikasi Legal)',
+            badgeText: 'Siap Tanda Tangan',
             alertBoxClass: 'alert alert-primary py-2 px-3 small border-0 bg-soft-primary text-dark d-flex align-items-start gap-2 mb-0',
             alertIconClass: 'bx bx-badge-check text-primary mt-1 font-size-16',
-            alertText: '<strong>Naskah Terverifikasi Legal:</strong> Draf telah lolos telaah mutu dan hukum oleh Tim Legal. Teks naskah dibekukan (Freeze Text) dan siap dicetak untuk penandatanganan fisik.',
+            alertText: '<strong>Naskah Terverifikasi Legal:</strong> Draf telah lolos telaah mutu dan hukum oleh Tim Legal. Data pokok naskah dikunci dan siap dicetak untuk penandatanganan fisik.',
             dateLabel: 'TANGGAL VERIFIKASI LEGAL:'
         },
         'ACTIVE': {
             badgeClass: 'badge bg-success text-white ms-1',
-            badgeText: 'ACTIVE (Sah & Bermeterai)',
+            badgeText: 'Aktif Berlaku',
             alertBoxClass: 'alert alert-success py-2 px-3 small border-0 bg-soft-success text-dark d-flex align-items-start gap-2 mb-0',
             alertIconClass: 'bx bx-check-circle text-success mt-1 font-size-16',
             alertText: '<strong>Dokumen Sah Berlaku:</strong> Eksemplar fisik asli bertanda tangan basah dan bermeterai sah telah diverifikasi keabsahannya serta tersimpan resmi di SIMKERMA UNIPAR.',
@@ -2117,7 +2117,7 @@ function showQrModal(regId, docNum, title, partner, status, date, partnerDocNum)
         },
         'WARNING': {
             badgeClass: 'badge bg-warning text-dark ms-1',
-            badgeText: 'WARNING (Peringatan H-90)',
+            badgeText: 'Akan Berakhir (H-90)',
             alertBoxClass: 'alert alert-warning py-2 px-3 small border-0 bg-soft-warning text-dark d-flex align-items-start gap-2 mb-0',
             alertIconClass: 'bx bx-error text-warning mt-1 font-size-16',
             alertText: '<strong>Peringatan Ambang Batas Kedaluwarsa:</strong> Kerja sama masih aktif berlaku, namun sisa masa berlaku telah memasuki ambang batas peringatan dini (H-90/H-60). Diimbau segera menindaklanjuti perpanjangan.',
@@ -2125,7 +2125,7 @@ function showQrModal(regId, docNum, title, partner, status, date, partnerDocNum)
         },
         'EXPIRED': {
             badgeClass: 'badge bg-danger text-white ms-1',
-            badgeText: 'EXPIRED (Kedaluwarsa)',
+            badgeText: 'Kedaluwarsa',
             alertBoxClass: 'alert alert-danger py-2 px-3 small border-0 bg-soft-danger text-dark d-flex align-items-start gap-2 mb-0',
             alertIconClass: 'bx bx-x-circle text-danger mt-1 font-size-16',
             alertText: '<strong>Masa Berlaku Telah Berakhir:</strong> Masa perjanjian kerja sama ini telah habis secara formal. Hubungan kemitraan dapat dipulihkan melalui perpanjangan/reaktivasi naskah.',
@@ -2133,7 +2133,7 @@ function showQrModal(regId, docNum, title, partner, status, date, partnerDocNum)
         },
         'CANCELLED': {
             badgeClass: 'badge bg-dark text-white ms-1',
-            badgeText: 'CANCELLED (Dibatalkan)',
+            badgeText: 'Dibatalkan',
             alertBoxClass: 'alert alert-dark py-2 px-3 small border-0 bg-soft-secondary text-dark d-flex align-items-start gap-2 mb-0',
             alertIconClass: 'bx bx-block text-dark mt-1 font-size-16',
             alertText: '<strong>Usulan Kemitraan Dibatalkan:</strong> Pengusulan dokumen kerja sama ini telah dihentikan secara permanen oleh pengusul.',
@@ -2143,10 +2143,10 @@ function showQrModal(regId, docNum, title, partner, status, date, partnerDocNum)
 
     const cfg = fsmStatusConfig[status] || {
         badgeClass: 'badge bg-secondary text-white ms-1',
-        badgeText: (status || 'UNKNOWN') + ' (Status FSM)',
+        badgeText: status || 'Belum Diketahui',
         alertBoxClass: 'alert alert-secondary py-2 px-3 small border-0 bg-soft-secondary text-dark d-flex align-items-start gap-2 mb-0',
         alertIconClass: 'bx bx-info-circle text-secondary mt-1 font-size-16',
-        alertText: 'Status dokumen saat ini tercatat sebagai <strong>' + (status || '-') + '</strong> pada mesin FSM SIMKERMA.',
+        alertText: 'Status dokumen saat ini tercatat sebagai <strong>' + (status || '-') + '</strong> di sistem SIMKERMA.',
         dateLabel: 'TANGGAL DOKUMEN:'
     };
 

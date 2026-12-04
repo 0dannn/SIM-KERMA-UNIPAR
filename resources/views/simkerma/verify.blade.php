@@ -45,22 +45,22 @@
         'VERIFIED' => [
             'badge_text' => 'TERVERIFIKASI LEGAL (SIAP PENANDATANGANAN FISIK)',
             'badge_class' => 'bg-primary text-white',
-            'header_title' => 'DRAF RESMI TELAH DIVERIFIKASI (FREEZE TEXT)',
+            'header_title' => 'DRAF RESMI TELAH DIVERIFIKASI (SIAP TANDA TANGAN)',
             'icon' => 'bi-file-earmark-check-fill',
             'color' => '#2563eb',
             'alert_class' => 'alert-primary',
-            'alert_heading' => 'Naskah Draf Lolos Verifikasi & Teks Dikunci',
-            'alert_desc' => 'Pemeriksaan hukum & telaah kelayakan telah disetujui oleh Tim Legal. Teks naskah telah dibekukan (Freeze Text). Naskah fisik cetak ber-QR code ini siap ditandatangani basah dan dibubuhi meterai Rp10.000 oleh Rektor dan Pimpinan Mitra.'
+            'alert_heading' => 'Naskah Draf Lolos Verifikasi & Data Pokok Dikunci',
+            'alert_desc' => 'Pemeriksaan hukum & telaah kelayakan telah disetujui oleh Tim Legal. Isi pokok naskah telah dikunci agar tetap konsisten saat dicetak. Naskah fisik cetak ber-QR code ini siap ditandatangani basah dan dibubuhi meterai Rp10.000 oleh Rektor dan Pimpinan Mitra.'
         ],
         'APPROVED' => [
             'badge_text' => 'TERVERIFIKASI LEGAL (SIAP PENANDATANGANAN FISIK)',
             'badge_class' => 'bg-primary text-white',
-            'header_title' => 'DRAF RESMI TELAH DISETUJUI (FREEZE TEXT)',
+            'header_title' => 'DRAF RESMI TELAH DISETUJUI (SIAP TANDA TANGAN)',
             'icon' => 'bi-file-earmark-check-fill',
             'color' => '#2563eb',
             'alert_class' => 'alert-primary',
-            'alert_heading' => 'Naskah Draf Disetujui & Teks Dikunci',
-            'alert_desc' => 'Pemeriksaan hukum telah selesai dan disetujui. Teks naskah telah dibekukan (Freeze Text). Naskah fisik cetak ber-QR code ini siap ditandatangani basah dan ditempeli meterai di hadapan pimpinan kedua belah pihak.'
+            'alert_heading' => 'Naskah Draf Disetujui & Data Pokok Dikunci',
+            'alert_desc' => 'Pemeriksaan hukum telah selesai dan disetujui. Isi pokok naskah telah dikunci. Naskah fisik cetak ber-QR code ini siap ditandatangani basah dan ditempeli meterai di hadapan pimpinan kedua belah pihak.'
         ],
         'ACTIVE' => [
             'badge_text' => 'AKTIF / SAH (BERLAKU RESMI & BERMETERAI)',

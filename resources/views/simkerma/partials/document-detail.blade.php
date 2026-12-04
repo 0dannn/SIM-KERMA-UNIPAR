@@ -1790,8 +1790,8 @@
                         <div class="detail-card mb-3">
                             <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
                                 <div>
-                                    <div class="detail-card-title"><i class="bi bi-shield-lock text-primary"></i> Jejak Audit Relasional FSM (Immutable Audit Trail)</div>
-                                    <div class="text-muted mt-1" style="font-size: 0.78rem;">Catatan mutlak setiap transisi status dan aksi pejabat berwenang di Universitas Parna Raya (UNIPAR)</div>
+                                    <div class="detail-card-title"><i class="bi bi-shield-lock text-primary"></i> Riwayat &amp; Jejak Perubahan Dokumen</div>
+                                    <div class="text-muted mt-1" style="font-size: 0.78rem;">Catatan resmi setiap perubahan tahap dan keputusan pejabat berwenang di Universitas Parna Raya (UNIPAR)</div>
                                 </div>
                                 <span class="badge bg-light text-dark border font-monospace py-1 px-2.5" style="font-size: 0.78rem;">
                                     Total: {{ $currentDoc->auditTrails->count() }} Rekaman
@@ -1806,7 +1806,7 @@
                                                     <th class="text-center" style="width: 48px;">#</th>
                                                     <th style="width: 165px;">Waktu (WITA)</th>
                                                     <th style="width: 195px;">Aktor &amp; Peran</th>
-                                                    <th style="width: 225px;">Event &amp; Transisi Status</th>
+                                                    <th style="width: 225px;">Tindakan &amp; Perubahan Status</th>
                                                     <th>Catatan Verifikasi / Disposisi</th>
                                                 </tr>
                                             </thead>
@@ -1817,16 +1817,16 @@
                                                         <td class="font-monospace text-nowrap" style="font-size: 0.78rem;">{{ $trail->timestamp_wita }}</td>
                                                         <td>
                                                             <div class="fw-bold text-dark">{{ $trail->actor }}</div>
-                                                            <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle py-0 px-1.5 mt-1" style="font-size: 0.72rem;">{{ $trail->role }}</span>
+                                                            <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle py-0 px-1.5 mt-1" style="font-size: 0.72rem;">{{ \App\Services\FSMWorkflowEngineService::getRoleLabel($trail->role) }}</span>
                                                         </td>
                                                         <td>
                                                             <div class="mb-1">
-                                                                <span class="badge bg-primary text-white font-monospace py-1 px-2" style="font-size: 0.72rem;">{{ $trail->event }}</span>
+                                                                <span class="badge bg-primary text-white py-1 px-2" style="font-size: 0.72rem;" title="Kode aksi: {{ $trail->event }}">{{ \App\Services\FSMWorkflowEngineService::getEventLabel($trail->event) }}</span>
                                                             </div>
                                                             <div class="d-flex align-items-center gap-1 flex-wrap" style="font-size: 0.72rem;">
-                                                                <span class="badge bg-light text-dark border">{{ $trail->from_status }}</span>
+                                                                <span class="badge bg-light text-dark border">{{ $mapStatusIndo($trail->from_status) }}</span>
                                                                 <i class="bi bi-arrow-right text-muted"></i>
-                                                                <span class="badge bg-success-subtle text-success border border-success-subtle">{{ $trail->to_status }}</span>
+                                                                <span class="badge bg-success-subtle text-success border border-success-subtle">{{ $mapStatusIndo($trail->to_status) }}</span>
                                                             </div>
                                                         </td>
                                                         <td class="text-secondary">{{ $trail->notes ?: '-' }}</td>
@@ -1907,8 +1907,8 @@
                                     <div class="alert alert-warning py-2 px-3 small mb-3 d-flex align-items-start gap-2 border-warning-subtle">
                                         <i class="bi bi-lock-fill text-warning-emphasis fs-5 mt-0.5"></i>
                                         <div>
-                                            <strong>Proteksi Freeze Text Aktif ({{ $currentDoc->status }}):</strong>
-                                            Identitas legal (Jenis Dokumen, Nomor Naskah, dan Nama Mitra) dikunci oleh sistem untuk peran <code>{{ $activeRole }}</code>. Hubungi <strong>ADMIN / MASTER</strong> jika perlu mengubah substansi legal.
+                                            <strong>Data Inti Naskah Dikunci ({{ $mapStatusIndo($currentDoc->status) }}):</strong>
+                                            Identitas utama naskah (Jenis Dokumen, Nomor Naskah, dan Nama Mitra) dikunci secara otomatis untuk peran <strong>{{ \App\Services\FSMWorkflowEngineService::getRoleLabel($activeRole) }}</strong> setelah lolos pemeriksaan. Hubungi <strong>Administrator</strong> apabila diperlukan pembaruan data pokok.
                                         </div>
                                     </div>
                                 @endif
@@ -1995,7 +1995,7 @@
                                             <label class="form-label text-muted fw-semibold mb-0.5" style="font-size: 0.76rem;">
                                                 Nomor Naskah UNIPAR : <span class="badge bg-white text-secondary border fw-normal">Opsional</span>
                                                 @if ($isFrozenUi)
-                                                    <i class="bi bi-lock-fill text-warning ms-1" title="Dibekukan (Freeze Text)"></i>
+                                                    <i class="bi bi-lock-fill text-warning ms-1" title="Dikunci setelah lolos pemeriksaan"></i>
                                                 @endif
                                             </label>
                                             <input type="text" name="doc_number" class="form-control form-control-sm font-monospace {{ $isFrozenUi ? 'bg-light' : '' }}" value="{{ (!empty($currentDoc->doc_number) && $currentDoc->doc_number !== '-') ? $currentDoc->doc_number : '' }}" placeholder="-" {{ $isFrozenUi ? 'readonly' : '' }}>
@@ -2029,7 +2029,7 @@
                                             <label class="form-label text-muted fw-semibold mb-0.5" style="font-size: 0.76rem;">
                                                 Nama Lembaga Mitra : <span class="text-danger">*</span>
                                                 @if ($isFrozenUi)
-                                                    <i class="bi bi-lock-fill text-warning ms-1" title="Dibekukan (Freeze Text)"></i>
+                                                    <i class="bi bi-lock-fill text-warning ms-1" title="Dikunci setelah lolos pemeriksaan"></i>
                                                 @endif
                                             </label>
                                             <div class="{{ $isFrozenUi ? '' : 'hybrid-partner-combobox' }} position-relative">
@@ -2103,7 +2103,7 @@
                                             <label class="form-label text-muted fw-semibold mb-0.5" style="font-size: 0.76rem;">
                                                 Nomor Naskah Mitra : <span class="badge bg-white text-secondary border fw-normal">Opsional</span>
                                                 @if ($isFrozenUi)
-                                                    <i class="bi bi-lock-fill text-warning ms-1" title="Dibekukan (Freeze Text)"></i>
+                                                    <i class="bi bi-lock-fill text-warning ms-1" title="Dikunci setelah lolos pemeriksaan"></i>
                                                 @endif
                                             </label>
                                             <input type="text" name="partner_doc_number" class="form-control form-control-sm font-monospace {{ $isFrozenUi ? 'bg-light' : '' }}" value="{{ (!empty($currentDoc->partner_doc_number) && $currentDoc->partner_doc_number !== '-') ? $currentDoc->partner_doc_number : '' }}" placeholder="-" {{ $isFrozenUi ? 'readonly' : '' }}>

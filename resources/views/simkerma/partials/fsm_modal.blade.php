@@ -298,7 +298,7 @@
                                     </label>
                                 </div>
                                 <small class="text-muted d-block" style="font-size: 0.7rem;">
-                                    <i class="bi bi-info-circle text-primary me-1"></i> Persetujuan draf akan membekukan teks (Freeze Text). Penandatanganan fisik dilakukan pada status <strong>VERIFIED</strong>.
+                                    <i class="bi bi-info-circle text-primary me-1"></i> Persetujuan draf akan mengunci data pokok perjanjian. Penandatanganan fisik dilakukan pada tahap <strong>Siap Tanda Tangan</strong>.
                                 </small>
                             </div>
                         </div>
@@ -306,7 +306,7 @@
                         <div class="alert alert-info py-2 px-3 small mb-3 d-flex align-items-center gap-2">
                             <i class="bi bi-shield-lock text-primary fs-5"></i>
                             <div>
-                                <strong>Menunggu Penelaahan &amp; Persetujuan:</strong> Peran aktif Anda (<code>{{ $activeRole }}</code>) hanya dapat melihat status. Persetujuan/pengembalian pada tahap <strong>REVIEW</strong> dilakukan oleh peran <strong>LEADER</strong> atau <strong>LEGAL</strong>.
+                                <strong>Menunggu Penelaahan &amp; Persetujuan:</strong> Peran aktif Anda (<strong>{{ \App\Services\FSMWorkflowEngineService::getRoleLabel($activeRole) }}</strong>) hanya dapat memantau status. Persetujuan atau pengembalian pada tahap <strong>Pemeriksaan Legal</strong> dilakukan oleh <strong>Pimpinan Rektorat</strong> atau <strong>Tim Legal</strong>.
                             </div>
                         </div>
                         @endif
@@ -332,7 +332,7 @@
                                     <i class="bi bi-pen-fill fs-6"></i>
                                     <span>Pengesahan Naskah Fisik &amp; Aktivasi (Pimpinan Rektorat)</span>
                                 </div>
-                                <span class="badge" style="background-color: #5156be; font-size: 0.65rem;">Pengesahan Sah (ACTIVATE)</span>
+                                <span class="badge" style="background-color: #5156be; font-size: 0.65rem;">Pengesahan Naskah Sah</span>
                             </div>
                             <div class="card-body">
                                 <div class="text-muted mb-2" style="font-size: 0.74rem;">
@@ -430,7 +430,7 @@
                         <div class="alert alert-info py-2 px-3 small mb-3 d-flex align-items-center gap-2">
                             <i class="bi bi-shield-lock text-primary fs-5"></i>
                             <div>
-                                <strong>Menunggu Pengesahan Fisik:</strong> Peran aktif Anda (<code>{{ $activeRole }}</code>) hanya dapat melihat status. Aktivasi naskah pada tahap <strong>VERIFIED</strong> dilakukan oleh peran <strong>LEADER</strong>.
+                                <strong>Menunggu Pengesahan Fisik:</strong> Peran aktif Anda (<strong>{{ \App\Services\FSMWorkflowEngineService::getRoleLabel($activeRole) }}</strong>) hanya dapat memantau status. Pengesahan naskah pada tahap <strong>Siap Tanda Tangan</strong> dilakukan oleh <strong>Pimpinan Rektorat</strong>.
                             </div>
                         </div>
                         @endif
@@ -444,11 +444,11 @@
                                     <i class="bi bi-arrow-repeat fs-6"></i>
                                     <span>Inisiasi Naskah Perpanjangan / Adendum</span>
                                 </div>
-                                <span class="badge bg-warning text-dark border">Kembali ke DRAF</span>
+                                <span class="badge bg-warning text-dark border">Kembali ke Draf Usulan</span>
                             </div>
                             <div class="card-body">
                                 <p class="text-muted small mb-2" style="font-size: 0.74rem;">
-                                    Perpanjangan masa aktif (adendum) akan mengembalikan naskah ke status <strong>DRAFT</strong> untuk penyesuaian klausul baru sebelum ditelaah ulang oleh Tim Legal.
+                                    Perpanjangan masa aktif (adendum) akan mengembalikan naskah ke tahap <strong>Draf Usulan</strong> untuk penyesuaian klausul baru sebelum ditelaah ulang oleh Tim Legal.
                                 </p>
                                 <div class="row g-2 mb-2">
                                     <div class="col-sm-6">
@@ -484,7 +484,7 @@
                     <div class="mb-3">
                         <button class="btn btn-sm btn-link p-0 text-decoration-none fw-semibold d-flex align-items-center gap-1 text-muted" type="button" data-bs-toggle="collapse" data-bs-target="#auditCollapse_{{ $doc->id }}" aria-expanded="false" style="font-size: 0.78rem;">
                             <i class="bi bi-clock-history"></i>
-                            <span>Riwayat Jejak Audit Resmi ({{ $doc->auditTrails->count() }} Log)</span>
+                            <span>Riwayat Perubahan Dokumen ({{ $doc->auditTrails->count() }} Catatan)</span>
                             <i class="bi bi-chevron-down" style="font-size: 0.65rem;"></i>
                         </button>
                         <div class="collapse mt-2" id="auditCollapse_{{ $doc->id }}">
@@ -492,17 +492,17 @@
                                 @forelse ($doc->auditTrails->sortByDesc('id') as $audit)
                                     <div class="border-bottom pb-1 mb-1">
                                         <div class="d-flex justify-content-between text-muted" style="font-size: 0.68rem;">
-                                            <span class="fw-bold text-dark">{{ $audit->actor }} [{{ $audit->role }}]</span>
+                                            <span class="fw-bold text-dark">{{ $audit->actor }} ({{ \App\Services\FSMWorkflowEngineService::getRoleLabel($audit->role) }})</span>
                                             <span>{{ $audit->timestamp_wita }}</span>
                                         </div>
                                         <div class="text-dark">
-                                            <span class="badge bg-secondary" style="font-size: 0.6rem;">{{ $audit->event }}</span>
-                                            <span class="text-muted">{{ $audit->from_status }} &rarr; {{ $audit->to_status }}:</span>
+                                            <span class="badge bg-secondary" style="font-size: 0.6rem;">{{ \App\Services\FSMWorkflowEngineService::getEventLabel($audit->event) }}</span>
+                                            <span class="text-muted">{{ \App\Services\FSMWorkflowEngineService::getStatusLabel($audit->from_status) }} &rarr; {{ \App\Services\FSMWorkflowEngineService::getStatusLabel($audit->to_status) }}:</span>
                                             {{ $audit->notes }}
                                         </div>
                                     </div>
                                 @empty
-                                    <div class="text-muted text-center py-1">Belum ada riwayat jejak audit.</div>
+                                    <div class="text-muted text-center py-1">Belum ada riwayat perubahan dokumen.</div>
                                 @endforelse
                             </div>
                         </div>
@@ -511,9 +511,9 @@
                     <!-- 7. Footer Action Bar (Sesuai FSM-UI.html & Terproteksi RBAC) -->
                     <div class="pt-2 border-top d-flex flex-wrap align-items-center justify-content-between gap-2">
                         <div class="small text-muted">
-                            <i class="bi bi-person-badge text-primary me-1"></i>Peran Aktif: <strong class="text-dark">{{ $activeRole }}</strong>
+                            <i class="bi bi-person-badge text-primary me-1"></i>Peran Aktif: <strong class="text-dark">{{ \App\Services\FSMWorkflowEngineService::getRoleLabel($activeRole) }}</strong>
                             @if (!$hasAnyTransitionAuth && $doc->status !== 'CANCELLED')
-                                <span class="ms-1 text-warning-emphasis">(Hanya Lihat)</span>
+                                <span class="ms-1 text-warning-emphasis">(Hanya Pantau)</span>
                             @endif
                         </div>
 

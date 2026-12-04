@@ -349,7 +349,7 @@
                             <option value="">Semua Status</option>
                             <optgroup label="Status Naskah Kemitraan">
                                 <option value="Aktif Sah">Aktif / Sah (Naskah Berlaku)</option>
-                                <option value="Tahap FSM">Tahap FSM (Dalam Proses)</option>
+                                <option value="Dalam Proses">Dalam Proses Persetujuan</option>
                                 <option value="Peringatan Masa">Peringatan Masa</option>
                                 <option value="Mitra Terdaftar">Terdaftar (Belum Ada Naskah)</option>
                             </optgroup>
@@ -436,7 +436,7 @@
                                     ? $docScopes->join(', ')
                                     : ($partner->profile_desc ?: 'Belum ada rincian lingkup kerja sama');
 
-                                $stLabel = $hasActive ? 'Aktif Sah' : ($hasWarning ? 'Peringatan Masa' : ($pDocs->isNotEmpty() ? 'Tahap FSM' : 'Mitra Terdaftar'));
+                                $stLabel = $hasActive ? 'Aktif Sah' : ($hasWarning ? 'Peringatan Masa' : ($pDocs->isNotEmpty() ? 'Dalam Proses' : 'Mitra Terdaftar'));
                                 $catGroup = \App\Models\Partner::normalizeCategoryGroup($partner->category);
                                 $catMeta = $partner->category_badge_meta;
                                 $comp = $partner->completeness_info;
@@ -622,7 +622,7 @@
                                     @elseif ($hasWarning)
                                         <span class="badge badge-soft-warning border border-warning-subtle py-1 px-1.5 d-inline-block text-nowrap fw-semibold" style="font-size: 0.72rem;"><i class="bi bi-exclamation-triangle-fill me-1"></i>Peringatan</span>
                                     @elseif ($pDocs->isNotEmpty())
-                                        <span class="badge badge-soft-primary border border-primary-subtle py-1 px-1.5 d-inline-block text-nowrap fw-semibold" style="font-size: 0.72rem;"><i class="bi bi-hourglass-split me-1"></i>Tahap FSM</span>
+                                        <span class="badge badge-soft-primary border border-primary-subtle py-1 px-1.5 d-inline-block text-nowrap fw-semibold" style="font-size: 0.72rem;"><i class="bi bi-hourglass-split me-1"></i>Dalam Proses</span>
                                     @else
                                         <span class="badge badge-soft-secondary border border-secondary-subtle py-1 px-1.5 d-inline-block text-nowrap fw-semibold" style="font-size: 0.72rem;"><i class="bi bi-journal-check me-1"></i>Terdaftar</span>
                                     @endif
@@ -1091,7 +1091,7 @@
                     : (p.has_warning
                         ? '<span class="badge bg-warning text-dark"><i class="bi bi-exclamation-triangle-fill me-1"></i>Masa Berlaku Mendekati Ambang Batas</span>'
                         : (p.docs && p.docs.length > 0
-                            ? '<span class="badge bg-info text-white"><i class="bi bi-hourglass-split me-1"></i>Dalam Proses Alur FSM</span>'
+                            ? '<span class="badge bg-info text-white"><i class="bi bi-hourglass-split me-1"></i>Dalam Proses Persetujuan</span>'
                             : '<span class="badge bg-secondary"><i class="bi bi-journal-check me-1"></i>Mitra Terdaftar di Sistem</span>'));
 
                 const missingNote = (comp.missing && comp.missing.length > 0)
@@ -1127,7 +1127,7 @@
                                 </td>
                                 <td class="text-center"><span class="badge ${bCls} py-1 px-2 fw-bold" style="font-size: 0.7rem;">${escapePartnerHtml(d.status)}</span></td>
                                 <td class="text-end">
-                                    <a href="${escapePartnerHtml(d.url)}" class="btn btn-outline-dark btn-sm py-0 px-2" style="font-size: 0.68rem;" title="Kelola Alur FSM"><i class="bi bi-sliders me-1"></i>FSM</a>
+                                    <a href="${escapePartnerHtml(d.url)}" class="btn btn-outline-dark btn-sm py-0 px-2" style="font-size: 0.68rem;" title="Lihat Detail Dokumen"><i class="bi bi-eye me-1"></i>Detail</a>
                                 </td>
                             </tr>
                         `;
@@ -1213,7 +1213,7 @@
                                         <th>Jenis</th>
                                         <th>Ruang Lingkup Kegiatan</th>
                                         <th>Masa Berlaku</th>
-                                        <th class="text-center">Status FSM</th>
+                                        <th class="text-center">Status Dokumen</th>
                                         <th class="text-end">Aksi</th>
                                     </tr>
                                 </thead>
@@ -2047,7 +2047,7 @@
                                         <span class="badge {{ $docTypeBadgeClass }} badge-repo-compact d-inline-flex align-items-center gap-1" title="{{ $docTypeTooltip }}">
                                             <i class="bi {{ $docTypeIcon }}" style="font-size: 0.72rem;"></i>{{ $doc->doc_type }}
                                         </span>
-                                        <span class="badge {{ $statusBadgeClass }} badge-repo-compact" title="Status FSM: {{ $doc->status }}">{{ $statusLabel }}</span>
+                                        <span class="badge {{ $statusBadgeClass }} badge-repo-compact" title="Status Dokumen: {{ $statusLabel }}">{{ $statusLabel }}</span>
                                         @if ($isLegacyDoc)
                                             <span class="badge repo-legacy-badge badge-repo-compact" title="Dokumen Arsip Lampau (Pra-Sistem)"><i class="bi bi-archive me-1"></i>Lampau</span>
                                         @endif
@@ -4516,7 +4516,7 @@
 
                                         <!-- 5. Status -->
                                         <td class="text-center">
-                                            <span class="badge {{ $stBadge }} py-1 px-2 d-inline-block fw-bold" style="font-size: 0.74rem;" title="Status Sistem: {{ $doc->status }}">
+                                            <span class="badge {{ $stBadge }} py-1 px-2 d-inline-block fw-bold" style="font-size: 0.74rem;" title="Status Dokumen: {{ $stLabelId }}">
                                                 {{ $stLabelId }}
                                             </span>
                                         </td>
@@ -4549,7 +4549,7 @@
                                                 @endif
 
                                                 @if ($doc->status === 'DRAFT' || $activeRole === 'MASTER' || $activeRole === 'ADMIN')
-                                                    <form method="POST" action="{{ route('simkerma.delete-draft') }}" class="d-inline m-0 p-0" onsubmit="return confirm('KONFIRMASI PENGHAPUSAN DOKUMEN (AKSES MASTER):\n\nApakah Anda yakin ingin menghapus dokumen {{ $doc->doc_id }} [Status: {{ $doc->status }}] ({{ addslashes($doc->partner_name) }}) secara permanen?\n\nPERHATIAN: Dokumen yang dihapus tidak dapat dipulihkan kembali.')">
+                                                    <form method="POST" action="{{ route('simkerma.delete-draft') }}" class="d-inline m-0 p-0" onsubmit="return confirm('KONFIRMASI PENGHAPUSAN DOKUMEN:\n\nApakah Anda yakin ingin menghapus dokumen {{ $doc->doc_id }} [{{ $stLabelId }}] ({{ addslashes($doc->partner_name) }}) secara permanen?\n\nPERHATIAN: Dokumen yang dihapus tidak dapat dipulihkan kembali.')">
                                                         @csrf
                                                         <input type="hidden" name="doc_id" value="{{ $doc->doc_id }}">
                                                         <button type="submit" 
@@ -4557,7 +4557,7 @@
                                                                 style="width: 31px; height: 31px; border-radius: 4px;" 
                                                                 data-bs-toggle="tooltip" 
                                                                 data-bs-placement="top" 
-                                                                title="{{ $doc->status === 'DRAFT' ? 'Hapus Draf Dokumen' : 'Hapus Dokumen (Akses MASTER)' }}">
+                                                                title="{{ $doc->status === 'DRAFT' ? 'Hapus Draf Dokumen' : 'Hapus Dokumen (Administrator)' }}">
                                                             <i class="bi bi-trash-fill fs-6"></i>
                                                         </button>
                                                     </form>
@@ -4565,7 +4565,7 @@
                                                     <button type="button" 
                                                             class="btn btn-sm btn-light border p-0 d-inline-flex align-items-center justify-content-center text-muted disabled opacity-50" 
                                                             style="width: 31px; height: 31px; border-radius: 4px; cursor: not-allowed;" 
-                                                            title="Hanya dapat dihapus pada status DRAFT atau oleh Role MASTER" 
+                                                            title="Hanya dapat dihapus saat berstatus Draf Usulan atau oleh Administrator" 
                                                             disabled>
                                                         <i class="bi bi-trash fs-6"></i>
                                                     </button>
@@ -4890,7 +4890,7 @@
                             <th style="min-width: 105px;">Luaran IKU 6</th>
                             <th style="min-width: 95px;">Kontribusi / Anggaran</th>
                             <th style="min-width: 90px;">Bukti Berkas</th>
-                            <th style="min-width: 90px;" class="text-center">Status &amp; QR FSM</th>
+                            <th style="min-width: 90px;" class="text-center">Status &amp; QR Code</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -4932,7 +4932,7 @@
                                         <div class="d-flex align-items-center justify-content-between mb-1">
                                             <span class="text-muted fw-bold">DOKUMEN RUJUKAN:</span>
                                             <span class="badge {{ $statusBadgeClass }}" style="font-size: 0.62rem;">
-                                                FSM: {{ $doc->status ?? '-' }}
+                                                {{ \App\Services\FSMWorkflowEngineService::getStatusLabel($doc->status ?? null) }}
                                             </span>
                                         </div>
                                         <div class="text-dark">
@@ -5075,7 +5075,7 @@
                                         <option value="">-- Pilih Dokumen Rujukan Resmi --</option>
                                         @foreach ($documents as $d)
                                             <option value="{{ $d->id }}">
-                                                [{{ $d->doc_id }}] {{ $d->partner_name }} &bull; {{ $d->doc_type }} (Status FSM: {{ $d->status }}) - No: {{ $d->doc_number ?: 'Dalam Proses' }}
+                                                [{{ $d->doc_id }}] {{ $d->partner_name }} &bull; {{ $d->doc_type }} ({{ \App\Services\FSMWorkflowEngineService::getStatusLabel($d->status) }}) - No: {{ $d->doc_number ?: 'Dalam Proses' }}
                                             </option>
                                         @endforeach
                                     </select>
@@ -5573,7 +5573,7 @@
                             <th>Jenis Naskah</th>
                             <th>Rencana Kegiatan</th>
                             <th>Realisasi Kegiatan</th>
-                            <th>Status FSM</th>
+                            <th>Status Dokumen</th>
                             <th>Luaran Dihasilkan</th>
                         </tr>
                     </thead>

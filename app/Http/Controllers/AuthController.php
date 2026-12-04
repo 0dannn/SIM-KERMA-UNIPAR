@@ -38,10 +38,12 @@ class AuthController extends Controller
             // Set role aktif sesuai peran akun yang login
             session(['active_role' => $user->role]);
 
+            $roleLabel = \App\Services\FSMWorkflowEngineService::getRoleLabel($user->role);
+
             return redirect()->intended(route('simkerma.index', ['menu' => 1]))
                 ->with('flash', [
                     'type' => 'success',
-                    'msg' => "Autentikasi Berhasil! Selamat datang, {$user->name} (Role: {$user->role})."
+                    'msg' => "Berhasil masuk. Selamat datang, {$user->name} ({$roleLabel})."
                 ]);
         }
 

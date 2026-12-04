@@ -1,7 +1,7 @@
 # KONSOLIDASI KONTEKS HASIL & PEMBAHASAN SKRIPSI (BAB IV & V)
 ## Rancang Bangun Sistem Informasi Dokumen Kerja Sama Berbasis Finite State Machine di Universitas Parna Raya (SIM-KERMA UNIPAR)
 
-> **Tujuan Dokumen:** Menghimpun seluruh konteks teknis, matematis, skema basis data, arsitektur antarmuka pengguna (UI/UX), keamanan (*guard conditions* & RBAC), riwayat perbaikan (*changelog*), serta hasil pengujian aktual dari repositori `SIM-KERMA-UNIPAR` pada kondisi kode terkini (**pasca-commit `f2b8880`**, 3 Desember 2026) sebagai sumber rujukan utama penulisan **Bab IV (Hasil dan Pembahasan)** dan **Bab V (Kesimpulan dan Saran)**.
+> **Tujuan Dokumen:** Menghimpun seluruh konteks teknis, matematis, skema basis data, arsitektur antarmuka pengguna (UI/UX), penjagaan aturan alur & wewenang pengguna, riwayat perbaikan (*changelog*), serta hasil pengujian aktual dari repositori `SIM-KERMA-UNIPAR` pada kondisi kode terkini (**4 Desember 2026**) sebagai sumber rujukan utama penulisan **Bab IV (Hasil dan Pembahasan)** dan **Bab V (Kesimpulan dan Saran)**.
 
 ---
 
@@ -119,16 +119,32 @@ stateDiagram-v2
     EXPIRED --> DRAFT : RENEW [UNIT/LEGAL/LEADER]
 ```
 
-### 3.3 Guard Conditions ($G$), Anti-Bypass, dan Audit Trail
-1. **Validasi Transisi Legal (*Anti-Bypass Guard*):** Jika kombinasi `matrix[$currentStatus][$event]` tidak terdefinisi, sistem melempar `IllegalTransitionException` (mencegah lompatan status seperti `DRAFT -> ACTIVE`).
-2. **Validasi RBAC (*Separation of Duties*):** Peran aktif diperiksa terhadap daftar `roles` transisi terkait (`ADMIN` dan `MASTER` memiliki hak supervisi sistem). Pelanggaran memicu `IllegalTransitionException`.
-3. **Syarat Wajib Pengesahan (`VERIFIED -> ACTIVE`):**
-   - `partner_doc_number` (*Nomor Naskah Mitra / Pihak II*) wajib terisi.
-   - `start_date` (*Tanggal Mulai Berlaku*) wajib ditetapkan.
-   - `validity` (*Masa Berlaku*) wajib ditetapkan (`end_date` dihitung otomatis dari `start_date + validity` jika belum diisi).
-   - Referensi `date_approved`, `date_signed`, dan `signed_file` dipastikan tercatat pada transaksi.
-4. **Atomicity & Immutable Audit Log:** Seluruh pembaruan status dijalankan dalam `DB::transaction()` bersama penyisipan baris baru ke tabel `audit_trails` berisi `document_id`, `actor`, `role`, `event`, `from_status`, `to_status`, `notes`, dan `timestamp_wita`.
-5. **Proteksi Penghapusan Draf (`deleteDraft`):** Dokumen hanya dapat dihapus secara normal ketika berstatus `DRAFT` (kecuali peran `MASTER` untuk keperluan pembersihan administratif).
+### 3.3 Penjagaan Alur Status (*Anti-Bypass*), Wewenang Peran, dan Riwayat Perubahan
+
+Dalam implementasi operasional di kampus, aturan penjagaan *Finite State Machine* diterjemahkan menjadi **aturan urutan SOP dan kelengkapan syarat berkas** agar mudah dipahami pengguna:
+
+1. **Penjagaan Urutan Tahap (*Anti-Bypass Alur Status*):** Jika terdapat permintaan tindakan yang melompati urutan tabel transisi `matrix[$currentStatus][$event]` (misalnya dokumen berstatus *Draf Usulan* langsung dipaksa *Aktif Berlaku*), sistem menolak dengan pesan ramah *"Tahap tidak sesuai urutan..."* melalui `IllegalTransitionException`.
+2. **Pembatasan Wewenang Peran (*RBAC*) yang Fleksibel bagi Tim Kecil:** Akun peran `UNIT`, `LEGAL`, dan `LEADER` dibatasi hanya pada wewenangnya masing-masing, sedangkan peran `ADMIN` (`Administrator`) diberi keleluasaan mengawal seluruh alur sah untuk menyesuaikan kondisi tim pengelola internal UNIPAR yang ramping (< 5 orang termasuk Rektor) — namun **tetap wajib mengikuti urutan status dan syarat kelengkapan berkas**.
+3. **Syarat Kelengkapan Pengesahan (*Aktif Berlaku* / `VERIFIED -> ACTIVE`):** Dokumen belum dapat diaktifkan apabila **Nomor Naskah Mitra (Pihak II)**, **Tanggal Mulai**, atau **Masa Berlaku** masih kosong (`end_date` otomatis dihitung dari `start_date + validity` jika belum diisi), sekaligus mencatat `date_approved`, `date_signed`, dan `signed_file`.
+4. **Penguncian Data Pokok Naskah (`VERIFIED` & `ACTIVE`):** Setelah naskah lolos pemeriksaan, identitas utama (jenis dokumen, nomor surat, dan nama mitra) otomatis dikunci bagi pengguna non-Administrator agar isi naskah cetak tidak berubah sepihak.
+5. **Pencatatan Riwayat Permanen (`audit_trails`) & Perlindungan Hapus (`deleteDraft`):** Setiap perpindahan tahap berjalan di dalam transaksi basis data (`DB::transaction()`) bersama pencatatan ke `audit_trails` berstempel waktu WITA, dan dokumen yang sudah melewati tahap *Draf Usulan* hanya dapat dihapus oleh `Administrator`.
+
+### 3.4 Padanan Istilah Teknis FSM dengan Bahasa Operasional di Layar Website
+
+Untuk menjaga kenyamanan pengguna (*humanized UI*) serta memudahkan penyajian tangkapan layar pada Bab IV, istilah teknis FSM di kode sumber ditampilkan dalam Bahasa Indonesia operasional sebagai berikut:
+
+| Istilah Kode / Teori FSM | Tampilan Bahasa Indonesia di Website | Keterangan untuk Pembahasan Bab IV |
+|---|---|---|
+| `DRAFT` | **Draf Usulan** | Status awal ($q_0$) saat naskah baru disusun unit pengusul. |
+| `REVIEW` | **Pemeriksaan Legal** | Naskah masuk antrean penelaahan Tim Legal / Pimpinan dan mendapat QR verifikasi. |
+| `VERIFIED` | **Siap Tanda Tangan** | Naskah lolos telaah dan **data pokoknya dikunci** untuk pencetakan & TTD basah. |
+| `ACTIVE` | **Aktif Berlaku** | Naskah resmi berlaku setelah syarat nomor mitra, tanggal mulai, & masa berlaku terpenuhi. |
+| `WARNING` | **Akan Berakhir** | Status peringatan dini ambang H-90 sebelum masa berlaku habis. |
+| `EXPIRED` | **Kedaluwarsa** | Masa berlaku naskah berakhir; masih dapat diperpanjang kembali ke *Draf Usulan*. |
+| `CANCELLED` | **Dibatalkan** | Status akhir ($F$) pembatalan usulan secara permanen. |
+| *Freeze Text* | **Data Inti Naskah Dikunci** | Penguncian field legal saat status `VERIFIED` / `ACTIVE`. |
+| *Pelanggaran RBAC / Event Illegal* | **Akses dibatasi / Tahap tidak sesuai urutan** | Pesan error humanis ketika user mencoba aksi di luar tahap atau wewenang. |
+| *Immutable Audit Trail* | **Riwayat & Jejak Perubahan Dokumen** | Tabel catatan historis keputusan di Detail Menu 3 dan Modal Proses Menu 4. |
 
 ---
 
@@ -188,7 +204,7 @@ Selain 3 tabel bawaan Laravel (`users`, `cache`, `jobs`), sistem mengoperasikan 
    - **Menu 4 (`?menu=4`):** *Pengajuan & Persetujuan* — Difokuskan sebagai antrean kerja transaksi FSM. Klik **judul dokumen** di tabel membuka Detail Dokumen tunggal di Menu 3, sedangkan tombol aksi **Proses / Status** membuka **pop-up `#fsmModal_`** (`partials/fsm_modal.blade.php`) untuk memproses transisi status tanpa berpindah halaman. Permintaan lama ke `?menu=4&view=detail&doc=...` otomatis dialihkan (*redirect*) ke Menu 3, dan tautan *Proses di Menu Pengajuan* dari Detail Menu 3 otomatis membuka `#fsmModal_` terkait melalui parameter `?open_modal=`.
    - **Menu 5 (`?menu=5`):** *Pemantauan Kegiatan* — Pencatatan aktivitas lapangan beserta 5 ringkasan metrik status kegiatan.
    - **Menu 6 (`?menu=6`):** *Masa Berlaku & Evaluasi* — Pemantauan ambang kedaluwarsa, adendum, dan modul evaluasi kerja sama berbasis Skala Likert 5 Poin.
-   - **Menu 7 (`?menu=7`):** *Laporan, Analitik & FSM* — Matriks transisi FSM, analitik kemitraan, laporan ekspor, dan penelusuran Audit Trail global.
+   - **Menu 7 (`?menu=7`):** *Laporan & Analitik* — Rekapitulasi persentase status kerja sama aktif/tidak aktif, rencana vs realisasi kegiatan IKU 6, filter laporan dinamis (tahun, unit, jenis), cetak resmi, dan ekspor CSV.
 
 ---
 
@@ -229,3 +245,4 @@ Selain 3 tabel bawaan Laravel (`users`, `cache`, `jobs`), sistem mengoperasikan 
 - `7dea654` & `f946567`: Rekonstruksi homepage publik bergaya portal universitas resmi, modernisasi halaman login dengan foto kampus UNIPAR, serta safeguard pendaftaran mitra.
 - `eace298` & `feb2c66`: Pemisahan partial `document-detail.blade.php` & `fsm_modal.blade.php`, perbaikan kontras baca WCAG, dan perapihan tampilan rujukan MoA/IA.
 - `f2b8880`: Konsolidasi penuh halaman **Detail Dokumen Kerja Sama tunggal di Menu 3**, fokus Menu 4 pada antrean & pop-up `#fsmModal_`, default landing `Menu 1 Dashboard`, serta auto-dismiss flash 3,5 detik.
+- *Humanization Bahasa Sistem (4 Desember 2026):* Penyelerasan seluruh pesan validasi, notifikasi flash, catatan audit, modal proses, dan label status di antarmuka web dari istilah teknis kaku (*Freeze Text*, *Pelanggaran RBAC*, *Event Illegal*, *Status FSM*) menjadi Bahasa Indonesia operasional kampus yang mudah dipahami untuk demonstrasi sidang dan tangkapan layar Bab IV, tanpa mengubah struktur 7 status dan 11 aturan FSM pada `FSMWorkflowEngineService.php`.

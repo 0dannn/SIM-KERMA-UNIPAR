@@ -18,8 +18,8 @@ use Illuminate\Support\Facades\DB;
 class FSMWorkflowEngineService
 {
     /**
-     * Matriks Transisi Status Formal FSM: 7 Status Diskret & 9 Aturan Transisi
-     * Menyimpan target status, wewenang peran (RBAC), label tombol, ikon, dan styling.
+     * Matriks Transisi Status Formal FSM: 7 Status Diskret & 11 Aturan Transisi
+     * Menyimpan target status, wewenang peran, label tombol, ikon, dan styling.
      */
     protected array $matrix = [
         'DRAFT' => [
@@ -131,6 +131,56 @@ class FSMWorkflowEngineService
     }
 
     /**
+     * Pemetaan nama status menjadi istilah Indonesia yang mudah dipahami pengguna.
+     */
+    public static function getStatusLabel(?string $status): string
+    {
+        return match ($status) {
+            'DRAFT' => 'Draf Usulan',
+            'REVIEW', 'LEGAL_REVIEW' => 'Pemeriksaan Legal',
+            'VERIFIED', 'APPROVED' => 'Siap Tanda Tangan',
+            'ACTIVE' => 'Aktif Berlaku',
+            'WARNING', 'WARNING_EXPIRY' => 'Akan Berakhir',
+            'EXPIRED' => 'Kedaluwarsa',
+            'CANCELLED' => 'Dibatalkan',
+            default => (string)($status ?: '-'),
+        };
+    }
+
+    /**
+     * Pemetaan nama peran sistem menjadi nama unit/jabatan yang ramah pengguna.
+     */
+    public static function getRoleLabel(?string $role): string
+    {
+        return match ($role) {
+            'UNIT' => 'Unit Pengusul',
+            'LEGAL' => 'Tim Legal',
+            'LEADER' => 'Pimpinan Rektorat',
+            'SYSTEM' => 'Penjadwal Otomatis Sistem',
+            'ADMIN', 'MASTER' => 'Administrator',
+            default => (string)($role ?: 'Pengguna'),
+        };
+    }
+
+    /**
+     * Pemetaan kode aksi transisi ke deskripsi singkat Bahasa Indonesia.
+     */
+    public static function getEventLabel(?string $event): string
+    {
+        return match ($event) {
+            'SUBMIT' => 'Ajukan ke Pemeriksaan Legal',
+            'CANCEL' => 'Batalkan Pengajuan',
+            'VERIFY' => 'Setujui & Siapkan Tanda Tangan',
+            'RETURN_TO_DRAFT' => 'Kembalikan ke Draf Usulan',
+            'ACTIVATE' => 'Sahkan & Aktifkan Naskah',
+            'TRIGGER_WARNING' => 'Tandai Peringatan Masa Berlaku',
+            'RENEW' => 'Inisiasi Perpanjangan / Adendum',
+            'EXPIRE' => 'Tandai Kedaluwarsa',
+            default => (string)($event ?: '-'),
+        };
+    }
+
+    /**
      * Eksekusi Transisi Status FSM Formal
      *
      * @throws IllegalTransitionException
@@ -138,11 +188,13 @@ class FSMWorkflowEngineService
     public function transition(Document $document, string $event, string $actorRole, string $actorName, ?string $notes = null, array $additionalData = []): Document
     {
         $currentStatus = $document->status;
+        $curLabel = self::getStatusLabel($currentStatus);
+        $evLabel = self::getEventLabel($event);
 
-        // 1. Validasi Keabsahan Transisi Status (Anti-Bypass Guard)
+        // 1. Validasi Keabsahan Urutan Tahap (Anti-Bypass Alur Status)
         if (!isset($this->matrix[$currentStatus][$event])) {
             throw new IllegalTransitionException(
-                "Pelanggaran Alur FSM: Event [{$event}] tidak sah dieksekusi pada status [{$currentStatus}]!"
+                "Tahap tidak sesuai urutan: Dokumen yang berstatus {$curLabel} belum dapat diproses untuk tindakan \"{$evLabel}\". Ikuti tahapan pengajuan secara berurutan."
             );
         }
 
@@ -150,11 +202,13 @@ class FSMWorkflowEngineService
         $newStatus = $conf['to'];
         $allowedRoles = $conf['roles'];
 
-        // 2. Validasi Hak Akses Peran (RBAC Guard)
+        // 2. Validasi Hak Akses Peran
         if ($actorRole !== 'MASTER' && $actorRole !== 'ADMIN' && !in_array($actorRole, $allowedRoles, true)) {
-            $allowedStr = implode(', ', $allowedRoles);
+            $allowedNames = array_values(array_unique(array_map([self::class, 'getRoleLabel'], $allowedRoles)));
+            $allowedStr = implode(', ', $allowedNames);
+            $actorLabel = self::getRoleLabel($actorRole);
             throw new IllegalTransitionException(
-                "Pelanggaran RBAC: Peran [{$actorRole}] tidak berwenang mengeksekusi event [{$event}]. Wewenang aksi ini: [{$allowedStr}]."
+                "Akses dibatasi: Akun dengan peran {$actorLabel} tidak memiliki izin untuk tindakan \"{$evLabel}\". Tindakan ini hanya dapat dilakukan oleh {$allowedStr}."
             );
         }
 
@@ -198,21 +252,21 @@ class FSMWorkflowEngineService
                 $finalPartnerDocNum = !empty($additionalData['partner_doc_number']) ? $additionalData['partner_doc_number'] : $document->partner_doc_number;
                 if (empty($finalPartnerDocNum)) {
                     throw new IllegalTransitionException(
-                        "Pengesahan naskah (ACTIVE) gagal: 'Nomor Naskah Mitra' (Pihak II) wajib diisi sebelum dokumen disahkan dan diaktifkan."
+                        "Dokumen belum dapat diaktifkan: Nomor Naskah Mitra (Pihak II) wajib diisi terlebih dahulu sebelum pengesahan."
                     );
                 }
 
                 $finalStartDate = !empty($additionalData['start_date']) ? $additionalData['start_date'] : $document->start_date;
                 if (empty($finalStartDate)) {
                     throw new IllegalTransitionException(
-                        "Pengesahan naskah (ACTIVE) gagal: 'Tanggal Mulai' berlaku dokumen wajib ditetapkan sebelum pengesahan."
+                        "Dokumen belum dapat diaktifkan: Tanggal Mulai berlaku dokumen wajib ditetapkan sebelum pengesahan."
                     );
                 }
 
                 $finalValidity = !empty($additionalData['validity']) ? $additionalData['validity'] : $document->validity;
                 if (empty($finalValidity)) {
                     throw new IllegalTransitionException(
-                        "Pengesahan naskah (ACTIVE) gagal: 'Masa Berlaku' dokumen wajib ditetapkan sebelum pengesahan."
+                        "Dokumen belum dapat diaktifkan: Masa Berlaku dokumen wajib ditetapkan sebelum pengesahan."
                     );
                 }
 
@@ -248,17 +302,17 @@ class FSMWorkflowEngineService
                 if ($newStatus === 'ACTIVE') {
                     $auditNote = 'Naskah sah bertanda tangan basah & bermeterai aktif. Nomor Pihak I (UNIPAR): ' . ($document->doc_number ?: $document->doc_id) . (!empty($document->partner_doc_number) ? ', Nomor Pihak II (Mitra): ' . $document->partner_doc_number : '');
                 } elseif ($newStatus === 'VERIFIED') {
-                    $auditNote = 'Naskah disetujui pimpinan & lolos telaah mutu Tim Legal. Teks naskah dibekukan (Freeze Text) dan siap dicetak untuk proses penandatanganan fisik.';
+                    $auditNote = 'Naskah disetujui pimpinan & lolos telaah Tim Legal. Data pokok perjanjian dikunci dan siap dicetak untuk proses penandatanganan fisik.';
                 } elseif ($newStatus === 'REVIEW') {
-                    $auditNote = 'Naskah diajukan ke meja pemeriksaan legal / pimpinan';
+                    $auditNote = 'Naskah diajukan ke meja pemeriksaan Tim Legal & Pimpinan.';
                 } elseif ($newStatus === 'DRAFT' && $event === 'RETURN_TO_DRAFT') {
-                    $auditNote = 'Naskah dikembalikan ke status DRAFT untuk perbaikan klausul/substansi';
+                    $auditNote = 'Naskah dikembalikan ke tahap Draf Usulan untuk perbaikan redaksi atau klausul.';
                 } elseif ($newStatus === 'DRAFT' && $event === 'RENEW') {
                     $auditNote = ($currentStatus === 'WARNING')
-                        ? 'Inisiasi draf adendum perpanjangan masa aktif (Dokumen kembali ke status DRAFT untuk penyusunan dan penelaahan klausul baru)'
+                        ? 'Inisiasi draf adendum perpanjangan masa aktif (dokumen kembali ke tahap Draf Usulan untuk penyusunan dan penelaahan klausul baru).'
                         : (($currentStatus === 'ACTIVE')
-                            ? 'Inisiasi draf adendum perpanjangan dini (Dokumen kembali ke status DRAFT untuk penyusunan klausul perpanjangan)'
-                            : 'Inisiasi draf reaktivasi pemulihan naskah kedaluwarsa (Dokumen kembali ke status DRAFT untuk penelaahan ulang)');
+                            ? 'Inisiasi draf adendum perpanjangan dini (dokumen kembali ke tahap Draf Usulan untuk penyusunan klausul perpanjangan).'
+                            : 'Inisiasi draf reaktivasi pemulihan naskah kedaluwarsa (dokumen kembali ke tahap Draf Usulan untuk penelaahan ulang).');
                 } elseif ($newStatus === 'CANCELLED') {
                     $auditNote = 'Pengusulan naskah dibatalkan secara permanen oleh pengusul';
                 } elseif ($newStatus === 'WARNING') {
