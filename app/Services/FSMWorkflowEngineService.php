@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Exceptions\IllegalTransitionException;
 use App\Models\Document;
+use App\Models\DocumentAttachment;
 use App\Models\AuditTrail;
 use App\Models\AppNotification;
 use Carbon\Carbon;
@@ -177,6 +178,7 @@ class FSMWorkflowEngineService
             'ACTIVATE' => 'Sahkan & Aktifkan Naskah',
             'TRIGGER_WARNING' => 'Tandai Peringatan Masa Berlaku',
             'RENEW' => 'Inisiasi Perpanjangan / Adendum',
+            'CANCEL_ADDENDUM' => 'Batalkan Adendum & Pulihkan Status',
             'EXPIRE' => 'Tandai Kedaluwarsa',
             default => (string)($event ?: '-'),
         };
@@ -204,6 +206,13 @@ class FSMWorkflowEngineService
         $newStatus = $conf['to'];
         $allowedRoles = $conf['roles'];
 
+        // 1b. Lindungi dokumen dalam siklus Adendum dari pembatalan permanen (CANCELLED)
+        if ($event === 'CANCEL' && $document->isInAddendumCycle()) {
+            throw new IllegalTransitionException(
+                "Tindakan ditolak: Dokumen {$document->doc_id} sedang dalam siklus Adendum dari kontrak aktif. Gunakan aksi \"Batalkan Adendum (Pulihkan ke Aktif)\" agar perjanjian induk tetap berlaku."
+            );
+        }
+
         // 2. Validasi Hak Akses Peran
         if ($actorRole !== 'MASTER' && $actorRole !== 'ADMIN' && !in_array($actorRole, $allowedRoles, true)) {
             $allowedNames = array_values(array_unique(array_map([self::class, 'getRoleLabel'], $allowedRoles)));
@@ -216,6 +225,33 @@ class FSMWorkflowEngineService
 
         // 3. Eksekusi Perubahan Status & Pencatatan Audit Trail Relasional (Database Transaction)
         return DB::transaction(function () use ($document, $event, $currentStatus, $newStatus, $actorRole, $actorName, $notes, $additionalData) {
+            if ($event === 'RENEW') {
+                $document->active_snapshot = [
+                    'previous_status' => $currentStatus,
+                    'addendum_type' => $additionalData['addendum_type'] ?? ($currentStatus === 'EXPIRED' ? 'Reaktivasi & Perpanjangan' : 'Perpanjangan / Adendum Naskah'),
+                    'addendum_reason' => trim((string) $notes) !== '' ? trim((string) $notes) : null,
+                    'proposed_validity' => $additionalData['validity'] ?? $document->validity,
+                    'proposed_duration_years' => isset($additionalData['duration_years']) ? (int) $additionalData['duration_years'] : null,
+                    'proposed_end_date' => $additionalData['proposed_end_date'] ?? null,
+                    'old_doc_number' => $document->doc_number,
+                    'old_partner_doc_number' => $document->partner_doc_number,
+                    'old_validity' => $document->validity,
+                    'old_start_date' => $document->start_date ? Carbon::parse($document->start_date)->format('Y-m-d') : null,
+                    'old_end_date' => $document->end_date ? Carbon::parse($document->end_date)->format('Y-m-d') : null,
+                    'old_date_approved' => $document->date_approved ? Carbon::parse($document->date_approved)->format('Y-m-d') : null,
+                    'old_date_signed' => $document->date_signed ? Carbon::parse($document->date_signed)->format('Y-m-d') : null,
+                    'old_signed_file' => $document->signed_file,
+                    'old_draft_file' => $additionalData['old_draft_file'] ?? $document->draft_file,
+                    'old_docx_path' => $additionalData['old_docx_path'] ?? $document->docx_path,
+                    'initiated_by' => $actorName,
+                    'initiated_at' => now()->format('Y-m-d H:i:s') . ' WITA',
+                ];
+
+                if (!empty($additionalData['proposed_end_date'])) {
+                    $document->end_date = $additionalData['proposed_end_date'];
+                }
+            }
+
             $document->status = $newStatus;
 
             // Simpan nomor pihak pertama (UNIPAR) jika diperbarui / perpanjangan
@@ -251,6 +287,8 @@ class FSMWorkflowEngineService
 
             // Jika masuk status ACTIVE: validasi kelengkapan data pengesahan (Nomor Naskah Mitra, Tanggal Mulai, Masa Berlaku)
             if ($newStatus === 'ACTIVE') {
+                $existingSnapshot = is_array($document->active_snapshot) ? $document->active_snapshot : null;
+
                 $finalPartnerDocNum = !empty($additionalData['partner_doc_number']) ? $additionalData['partner_doc_number'] : $document->partner_doc_number;
                 if (empty($finalPartnerDocNum)) {
                     throw new IllegalTransitionException(
@@ -277,12 +315,17 @@ class FSMWorkflowEngineService
                 $document->validity = $finalValidity;
                 if (!empty($additionalData['end_date'])) {
                     $document->end_date = $additionalData['end_date'];
+                } elseif (!empty($existingSnapshot['proposed_end_date'])) {
+                    $document->end_date = $existingSnapshot['proposed_end_date'];
                 } elseif (empty($document->end_date)) {
-                    try {
-                        preg_match('/(\d+)/', (string)$finalValidity, $vm);
-                        $vYears = isset($vm[1]) ? (int)$vm[1] : 1;
-                        $document->end_date = \Carbon\Carbon::parse($finalStartDate)->addYears($vYears)->format('Y-m-d');
-                    } catch (\Throwable $e) {}
+                    $computedEnd = self::calculateEndDateFromValidity(
+                        (string) $finalStartDate,
+                        (string) $finalValidity,
+                        isset($existingSnapshot['proposed_duration_years']) ? (int) $existingSnapshot['proposed_duration_years'] : null
+                    );
+                    if ($computedEnd) {
+                        $document->end_date = $computedEnd;
+                    }
                 }
 
                 if (empty($document->date_approved)) {
@@ -293,6 +336,34 @@ class FSMWorkflowEngineService
                 }
                 if (empty($document->signed_file)) {
                     $document->signed_file = 'uploads/documents/signed_scan_' . strtolower(str_replace([' ', '/', '-'], '_', $document->doc_id)) . '.pdf';
+                }
+
+                // Jika baru selesai siklus Adendum: arsipkan scan sah periode lama ke lampiran & tambah penghitung Adendum
+                if ($existingSnapshot !== null) {
+                    $oldSignedFile = $existingSnapshot['old_signed_file'] ?? null;
+                    if (!empty($oldSignedFile) && $oldSignedFile !== $document->signed_file) {
+                        $alreadyArchived = DocumentAttachment::where('document_id', $document->id)
+                            ->where('file_path', $oldSignedFile)
+                            ->exists();
+                        if (!$alreadyArchived) {
+                            $fullOldPath = str_starts_with($oldSignedFile, 'uploads/')
+                                ? public_path($oldSignedFile)
+                                : public_path('uploads/documents/' . $oldSignedFile);
+                            $oldSize = (file_exists($fullOldPath) && is_file($fullOldPath)) ? filesize($fullOldPath) : null;
+                            DocumentAttachment::create([
+                                'document_id' => $document->id,
+                                'category' => 'DOKUMEN_PENDUKUNG',
+                                'title' => 'Arsip Naskah Sah Periode Sebelumnya (Pra-Adendum ' . now()->format('d/m/Y') . ')',
+                                'file_path' => str_starts_with($oldSignedFile, 'uploads/') ? $oldSignedFile : 'uploads/documents/' . $oldSignedFile,
+                                'original_name' => basename($oldSignedFile),
+                                'mime_type' => 'application/pdf',
+                                'file_size' => $oldSize,
+                                'uploaded_by' => $actorName,
+                            ]);
+                        }
+                    }
+                    $document->addendum_count = (int) ($document->addendum_count ?? 0) + 1;
+                    $document->active_snapshot = null;
                 }
             }
 
@@ -340,6 +411,91 @@ class FSMWorkflowEngineService
 
             return $document;
         });
+    }
+
+    /**
+     * Safe Exit: Batalkan proses Adendum/Reaktivasi dan pulihkan naskah ke status semula dari snapshot.
+     *
+     * @throws IllegalTransitionException
+     */
+    public function cancelAddendum(Document $document, string $actorRole, string $actorName, ?string $reason = null): Document
+    {
+        if (!$document->hasActiveSnapshot()) {
+            throw new IllegalTransitionException(
+                "Dokumen {$document->doc_id} tidak memiliki snapshot siklus Adendum yang dapat dipulihkan."
+            );
+        }
+
+        $allowedRoles = ['UNIT', 'LEGAL', 'LEADER', 'ADMIN', 'MASTER'];
+        if (!in_array($actorRole, $allowedRoles, true)) {
+            $actorLabel = self::getRoleLabel($actorRole);
+            throw new IllegalTransitionException(
+                "Akses dibatasi: Akun dengan peran {$actorLabel} tidak memiliki izin untuk membatalkan siklus Adendum."
+            );
+        }
+
+        return DB::transaction(function () use ($document, $actorRole, $actorName, $reason) {
+            $snap = $document->active_snapshot;
+            $fromStatus = $document->status;
+            $restoredStatus = $snap['previous_status'];
+
+            $document->status = $restoredStatus;
+            $document->doc_number = $snap['old_doc_number'] ?? $document->doc_number;
+            $document->partner_doc_number = $snap['old_partner_doc_number'] ?? $document->partner_doc_number;
+            $document->validity = $snap['old_validity'] ?? $document->validity;
+            $document->start_date = $snap['old_start_date'] ?? null;
+            $document->end_date = $snap['old_end_date'] ?? null;
+            $document->date_approved = $snap['old_date_approved'] ?? null;
+            $document->date_signed = $snap['old_date_signed'] ?? null;
+            $document->signed_file = $snap['old_signed_file'] ?? null;
+            $document->draft_file = $snap['old_draft_file'] ?? $document->draft_file;
+            $document->docx_path = $snap['old_docx_path'] ?? $document->docx_path;
+            $document->active_snapshot = null;
+            $document->save();
+
+            $auditNote = trim((string) $reason) !== ''
+                ? trim((string) $reason)
+                : 'Siklus Adendum dibatalkan; dokumen dipulihkan ke status ' . self::getStatusLabel($restoredStatus) . ' sesuai kontrak sebelumnya.';
+
+            AuditTrail::create([
+                'document_id' => $document->id,
+                'actor' => $actorName,
+                'role' => $actorRole,
+                'event' => 'CANCEL_ADDENDUM',
+                'from_status' => $fromStatus,
+                'to_status' => $restoredStatus,
+                'notes' => $auditNote,
+                'timestamp_wita' => now()->format('Y-m-d H:i:s') . ' WITA',
+            ]);
+
+            return $document;
+        });
+    }
+
+    /**
+     * Hitung tanggal berakhir dengan aman tanpa keliru mem-parse angka tahun kalender (mis. 2029).
+     */
+    public static function calculateEndDateFromValidity(string $startDate, ?string $validityText, ?int $explicitYears = null): ?string
+    {
+        try {
+            $start = Carbon::parse($startDate);
+            if ($explicitYears !== null && $explicitYears > 0 && $explicitYears < 100) {
+                return $start->copy()->addYears($explicitYears)->format('Y-m-d');
+            }
+            $txt = (string) $validityText;
+            if (preg_match('/(\d+)\s*tahun/i', $txt, $ym) && (int) $ym[1] > 0 && (int) $ym[1] < 100) {
+                return $start->copy()->addYears((int) $ym[1])->format('Y-m-d');
+            }
+            if (preg_match('/(\d+)\s*bulan/i', $txt, $bm) && (int) $bm[1] > 0 && (int) $bm[1] < 1200) {
+                return $start->copy()->addMonths((int) $bm[1])->format('Y-m-d');
+            }
+            if (preg_match('/^\s*(\d{1,2})\s*$/', $txt, $dm) && (int) $dm[1] > 0) {
+                return $start->copy()->addYears((int) $dm[1])->format('Y-m-d');
+            }
+            return $start->copy()->addYears(1)->format('Y-m-d');
+        } catch (\Throwable $e) {
+            return null;
+        }
     }
 
     /**

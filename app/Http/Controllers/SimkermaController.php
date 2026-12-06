@@ -106,16 +106,21 @@ class SimkermaController extends Controller
         }
 
         // Autocomplete list untuk Dokumen Induk (MoU / MoA / Naskah Payung Sah)
-        // Hanya menyertakan dokumen yang berstatus sah (ACTIVE / VERIFIED)
+        // Menyertakan dokumen berstatus sah (ACTIVE / VERIFIED) atau sedang dalam siklus Adendum aktif
         $registeredMous = Document::where(function ($q) {
                 $q->where('doc_type', 'like', '%MoU%')
                   ->orWhere('doc_type', 'like', '%MoA%')
                   ->orWhere('doc_number', 'like', '%MoU%')
                   ->orWhere('doc_number', 'like', '%MoA%');
             })
-            ->whereIn('status', ['ACTIVE', 'VERIFIED'])
+            ->where(function ($q) {
+                $q->whereIn('status', ['ACTIVE', 'VERIFIED'])
+                  ->orWhereNotNull('active_snapshot');
+            })
             ->orderBy('id', 'desc')
-            ->get();
+            ->get()
+            ->filter(fn($d) => in_array($d->status, ['ACTIVE', 'VERIFIED'], true) || $d->hasActiveParentCoverage())
+            ->values();
 
         // Relasi Parent & Child untuk Dokumen yang Sedang Diperiksa
         $parentDoc = null;
@@ -728,6 +733,20 @@ class SimkermaController extends Controller
 
         $document = Document::where('doc_id', $docId)->orWhere('id', $docId)->firstOrFail();
 
+        if ($event === 'RENEW' && $request->has('enforce_addendum_reason')) {
+            $request->validate([
+                'notes' => 'required|string|min:5|max:500',
+                'addendum_type' => 'nullable|string|max:120',
+                'addendum_duration' => 'nullable|in:keep,1,2,3,5,custom_date',
+                'proposed_end_date' => 'nullable|date',
+            ], [
+                'notes.required' => 'Alasan dan ringkasan poin perubahan adendum wajib diisi.',
+                'notes.min' => 'Alasan dan ringkasan poin perubahan adendum minimal 5 karakter.',
+                'proposed_end_date.date' => 'Format tanggal berakhir usulan tidak valid.',
+            ]);
+            $notes = trim((string) $request->input('notes'));
+        }
+
         $actorTitle = match ($activeRole) {
             'LEGAL' => 'Tim Telaah Legal',
             'LEADER' => 'Pimpinan Rektorat',
@@ -740,6 +759,14 @@ class SimkermaController extends Controller
         try {
             $oldStatus = $document->status;
             $additionalData = [];
+
+            if ($event === 'RENEW') {
+                $additionalData['old_draft_file'] = $document->draft_file;
+                $additionalData['old_docx_path'] = $document->docx_path;
+                if ($request->filled('addendum_type')) {
+                    $additionalData['addendum_type'] = trim((string) $request->input('addendum_type'));
+                }
+            }
             
             // Catat nomor Pihak I jika diperbarui
             if ($request->filled('doc_number')) {
@@ -751,8 +778,25 @@ class SimkermaController extends Controller
                 $additionalData['partner_doc_number'] = $request->input('partner_doc_number');
             }
 
-            // Catat masa berlaku baru jika perpanjangan atau aktivasi
-            if ($request->filled('new_validity')) {
+            // Catat masa berlaku terstruktur saat RENEW atau aktivasi
+            if ($event === 'RENEW' && $request->filled('addendum_duration')) {
+                $durOpt = $request->input('addendum_duration');
+                if ($durOpt === 'keep') {
+                    if ($document->end_date) {
+                        $additionalData['proposed_end_date'] = $document->end_date->format('Y-m-d');
+                    }
+                } elseif (in_array($durOpt, ['1', '2', '3', '5'], true)) {
+                    $yrs = (int) $durOpt;
+                    $baseEnd = ($document->end_date && $document->end_date->isFuture()) ? $document->end_date : now();
+                    $additionalData['duration_years'] = $yrs;
+                    $additionalData['validity'] = "{$yrs} Tahun (Perpanjangan Adendum)";
+                    $additionalData['proposed_end_date'] = $baseEnd->copy()->addYears($yrs)->format('Y-m-d');
+                } elseif ($durOpt === 'custom_date' && $request->filled('proposed_end_date')) {
+                    $pEnd = \Carbon\Carbon::parse($request->input('proposed_end_date'));
+                    $additionalData['proposed_end_date'] = $pEnd->format('Y-m-d');
+                    $additionalData['validity'] = 'Berlaku s.d. ' . $pEnd->translatedFormat('d M Y');
+                }
+            } elseif ($request->filled('new_validity')) {
                 $additionalData['validity'] = $request->input('new_validity');
             } elseif ($request->filled('validity')) {
                 $additionalData['validity'] = $request->input('validity');
@@ -763,12 +807,11 @@ class SimkermaController extends Controller
             if ($request->filled('end_date')) {
                 $additionalData['end_date'] = $request->input('end_date');
             } elseif ($request->filled('start_date') && ($request->filled('validity') || $request->filled('new_validity'))) {
-                try {
-                    $vVal = $request->input('validity') ?: $request->input('new_validity');
-                    preg_match('/(\d+)/', (string)$vVal, $vm);
-                    $vYears = isset($vm[1]) ? (int)$vm[1] : 1;
-                    $additionalData['end_date'] = \Carbon\Carbon::parse($request->input('start_date'))->addYears($vYears)->format('Y-m-d');
-                } catch (\Throwable $e) {}
+                $vVal = $request->input('validity') ?: $request->input('new_validity');
+                $calcEnd = FSMWorkflowEngineService::calculateEndDateFromValidity($request->input('start_date'), (string) $vVal);
+                if ($calcEnd) {
+                    $additionalData['end_date'] = $calcEnd;
+                }
             }
             if ($request->filled('date_signed')) {
                 $additionalData['date_signed'] = $request->input('date_signed');
@@ -989,8 +1032,16 @@ class SimkermaController extends Controller
         $document = Document::where('doc_id', $docId)->orWhere('id', $docId)->firstOrFail();
         $activeRole = session('active_role', auth()->check() ? auth()->user()->role : 'ADMIN');
 
-        // Aturan Integritas FSM: DRAFT boleh dihapus oleh siapapun yang berwenang.
-        // Khusus Role MASTER / ADMIN diberikan hak khusus untuk menghapus pada SEMUA status (Master Bypass / Super Admin Privilege).
+        // Aturan Integritas FSM: DRAFT murni boleh dihapus oleh pengusul/pemilik,
+        // namun dokumen dalam siklus Adendum atau yang sudah melewati DRAFT hanya bisa dihapus ADMIN/MASTER.
+        if ($document->isInAddendumCycle() && $activeRole !== 'MASTER' && $activeRole !== 'ADMIN') {
+            return redirect()->route('simkerma.index', ['menu' => 4, 'doc' => $document->doc_id])
+                ->with('flash', [
+                    'type' => 'danger',
+                    'msg' => "Penghapusan ditolak: Dokumen {$document->doc_id} sedang dalam siklus Adendum dari kontrak aktif. Gunakan tombol \"Batalkan Adendum (Pulihkan ke Aktif)\" di jendela proses jika ingin membatalkan adendum."
+                ]);
+        }
+
         if ($document->status !== 'DRAFT' && $activeRole !== 'MASTER' && $activeRole !== 'ADMIN') {
             $statusLabel = FSMWorkflowEngineService::getStatusLabel($document->status);
             return redirect()->route('simkerma.index', ['menu' => 4, 'doc' => $document->doc_id])
@@ -2003,6 +2054,58 @@ class SimkermaController extends Controller
                 ->with('flash', [
                     'type' => 'danger',
                     'msg' => 'Gagal memperbarui status: ' . $e->getMessage()
+                ]);
+        }
+    }
+
+    /**
+     * Safe Exit: Batalkan siklus Adendum dan pulihkan naskah ke status aktif semula
+     */
+    public function cancelAddendum(Request $request)
+    {
+        $docId = $request->input('doc_id');
+        $document = Document::where('doc_id', $docId)->orWhere('id', $docId)->firstOrFail();
+        $activeRole = session('active_role', auth()->check() ? auth()->user()->role : 'ADMIN');
+        $actorTitle = match ($activeRole) {
+            'LEGAL' => 'Tim Telaah Legal',
+            'LEADER' => 'Pimpinan Rektorat',
+            'SYSTEM' => 'Scheduler Otomasi',
+            'MASTER' => 'Role Master (Super Admin)',
+            'ADMIN' => 'Administrator SIMKERMA',
+            default => 'Unit Pengusul (' . $document->unit . ')',
+        };
+
+        $reason = $request->input('notes');
+
+        try {
+            $oldStatus = $document->status;
+            $this->fsmService->cancelAddendum($document, $activeRole, $actorTitle, $reason);
+
+            $restoredLabel = FSMWorkflowEngineService::getStatusLabel($document->status);
+            $this->createNotification(
+                $document,
+                'Siklus Adendum Dibatalkan',
+                "Proses adendum untuk {$document->doc_id} dibatalkan oleh {$actorTitle}. Status dokumen dipulihkan ke {$restoredLabel}.",
+                'info',
+                'bi-arrow-counterclockwise'
+            );
+
+            $redirectMenu = $request->input('redirect_view') === 'detail' ? 3 : 4;
+            $routeParams = ['menu' => $redirectMenu, 'doc' => $document->doc_id];
+            if ($redirectMenu === 3) {
+                $routeParams['view'] = 'detail';
+            }
+
+            return redirect()->route('simkerma.index', $routeParams)
+                ->with('flash', [
+                    'type' => 'success',
+                    'msg' => "Proses adendum untuk {$document->doc_id} berhasil dibatalkan. Naskah dipulihkan utuh ke status {$restoredLabel}."
+                ]);
+        } catch (IllegalTransitionException $e) {
+            return redirect()->route('simkerma.index', ['menu' => 4, 'doc' => $document->doc_id])
+                ->with('flash', [
+                    'type' => 'danger',
+                    'msg' => $e->getMessage()
                 ]);
         }
     }

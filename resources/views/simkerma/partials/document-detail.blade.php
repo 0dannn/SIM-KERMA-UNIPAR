@@ -49,9 +49,16 @@
                     </div>
 
                     <div class="d-flex align-items-center flex-wrap gap-2">
-                        @if ($detailOriginMenu === 3 && in_array($currentDoc->status, ['DRAFT', 'REVIEW', 'VERIFIED', 'WARNING', 'EXPIRED']))
-                            <a href="{{ route('simkerma.index', ['menu' => 4, 'open_modal' => $currentDoc->doc_id, 'doc' => $currentDoc->doc_id]) }}" class="btn btn-outline-primary btn-sm fw-semibold px-3 py-1.5 shadow-2xs d-flex align-items-center gap-1.5" style="font-size: 0.8rem;" title="Buka konsol proses status di Menu Pengajuan & Persetujuan">
-                                <i class="bi bi-diagram-3"></i> Proses di Pengajuan
+                        @if ($detailOriginMenu === 3 && in_array($currentDoc->status, ['DRAFT', 'REVIEW', 'VERIFIED', 'ACTIVE', 'WARNING', 'EXPIRED']))
+                            @php
+                                $headerModalQuery = ['menu' => 4, 'open_modal' => $currentDoc->doc_id, 'doc' => $currentDoc->doc_id];
+                                if (in_array($currentDoc->status, ['ACTIVE', 'WARNING', 'EXPIRED'], true)) {
+                                    $headerModalQuery['intent'] = 'renew';
+                                }
+                            @endphp
+                            <a href="{{ route('simkerma.index', $headerModalQuery) }}" class="btn btn-outline-primary btn-sm fw-semibold px-3 py-1.5 shadow-2xs d-flex align-items-center gap-1.5" style="font-size: 0.8rem;" title="{{ $currentDoc->status === 'ACTIVE' ? 'Ajukan Adendum / Perpanjangan atau kelola status di Menu Pengajuan' : 'Buka konsol proses status di Menu Pengajuan & Persetujuan' }}">
+                                <i class="bi {{ $currentDoc->status === 'ACTIVE' ? 'bi-arrow-repeat' : 'bi-diagram-3' }}"></i>
+                                {{ $currentDoc->status === 'ACTIVE' ? 'Ajukan Adendum / Status' : 'Proses di Pengajuan' }}
                             </a>
                         @endif
 
@@ -224,6 +231,11 @@
                                     @else
                                         <span class="badge rounded-pill bg-secondary-subtle text-secondary border border-secondary-subtle px-3 py-1.5 fw-bold" style="font-size: 0.82rem;">
                                             {{ $currentDoc->status }}
+                                        </span>
+                                    @endif
+                                    @if ($currentDoc->addendum_badge_label)
+                                        <span class="badge rounded-pill px-2.5 py-1.5 fw-bold ms-1" style="font-size: 0.76rem; background-color: #e0e7ff; color: #3730a3; border: 1px solid #c7d2fe;" title="Siklus Adendum / Pembaruan Kontrak">
+                                            <i class="bi bi-arrow-repeat me-1"></i> {{ $currentDoc->addendum_badge_label }}
                                         </span>
                                     @endif
                                 </div>
@@ -469,7 +481,7 @@
                                             'border' => '#bbf7d0',
                                             'color' => '#166534',
                                             'icon' => 'bi-check-circle-fill text-success',
-                                            'text' => 'Tahap 4 (Aktif Berlaku): Dokumen telah disahkan dan berlaku' . ($currentDoc->end_date ? ' hingga ' . \Carbon\Carbon::parse($currentDoc->end_date)->translatedFormat('d F Y') : '') . '.',
+                                            'text' => 'Tahap 4 (Aktif Berlaku): Dokumen telah disahkan dan berlaku' . ($currentDoc->end_date ? ' hingga ' . \Carbon\Carbon::parse($currentDoc->end_date)->translatedFormat('d F Y') : '') . '. Untuk perpanjangan atau penyesuaian klausul sebelum berakhir, klik "Ajukan Adendum / Status".',
                                         ],
                                         'WARNING' => [
                                             'bg' => '#fffbeb',
@@ -673,252 +685,52 @@
                                                 <span class="detail-kv-measure">{{ $alertConfig['text'] }}</span>
                                             </div>
                                             @if ($detailOriginMenu === 3 && $docStatus !== 'CANCELLED')
+                                                @php
+                                                    $alertModalQuery = ['menu' => 4, 'open_modal' => $currentDoc->doc_id, 'doc' => $currentDoc->doc_id];
+                                                    if (in_array($docStatus, ['ACTIVE', 'WARNING', 'EXPIRED'], true)) {
+                                                        $alertModalQuery['intent'] = 'renew';
+                                                    }
+                                                @endphp
                                                 <div class="flex-shrink-0">
-                                                    <a href="{{ route('simkerma.index', ['menu' => 4, 'open_modal' => $currentDoc->doc_id, 'doc' => $currentDoc->doc_id]) }}" class="btn btn-outline-primary btn-sm fw-semibold px-3 py-1.5 shadow-2xs text-nowrap">
-                                                        Proses di Menu Pengajuan <i class="bi bi-arrow-right ms-1"></i>
+                                                    <a href="{{ route('simkerma.index', $alertModalQuery) }}" class="btn btn-outline-primary btn-sm fw-semibold px-3 py-1.5 shadow-2xs text-nowrap">
+                                                        {{ $docStatus === 'ACTIVE' ? 'Ajukan Adendum di Pengajuan' : 'Proses di Menu Pengajuan' }} <i class="bi bi-arrow-right ms-1"></i>
                                                     </a>
-                                                </div>
-                                            @elseif ($detailOriginMenu !== 3 && $docStatus !== 'CANCELLED' && !$guidedCta['canAct'])
-                                                <div class="flex-shrink-0">
-                                                    <span class="badge bg-white text-secondary border px-2.5 py-1.5 fw-semibold text-nowrap" title="Peran aktif ({{ $activeRole }}) hanya dapat memantau tahap ini">
-                                                        <i class="bi bi-hourglass-split me-1"></i> Menunggu: {{ $guidedCta['waitRole'] }}
-                                                    </span>
                                                 </div>
                                             @endif
                                         </div>
 
-                                        {{-- PANEL AKSI TRANSISI LANGSUNG (INLINE) KHUSUS MENU 4 --}}
-                                        @if ($detailOriginMenu !== 3 && $docStatus !== 'CANCELLED' && $guidedCta['canAct'])
-                                            <div class="border rounded-2 p-3 mt-3 bg-light" style="border-color: #e2e8f0 !important;">
-                                                <form method="POST" action="{{ route('simkerma.transition') }}" enctype="multipart/form-data">
-                                                    @csrf
-                                                    <input type="hidden" name="doc_id" value="{{ $currentDoc->doc_id }}">
-                                                    <input type="hidden" name="actor_role" value="{{ $activeRole }}">
-                                                    <input type="hidden" name="actor_name" value="{{ auth()->check() ? auth()->user()->name : 'Pejabat UNIPAR' }}">
-                                                    <input type="hidden" name="redirect_view" value="detail">
-
-                                                    @if ($docStatus === 'DRAFT')
-                                                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
-                                                            <div class="fw-bold text-dark" style="font-size: 0.85rem;">
-                                                                <i class="bi bi-send-check text-primary me-1"></i> Ajukan Draf ke Pemeriksaan Legal
-                                                            </div>
-                                                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 0.68rem;">Stempel QR Otomatis</span>
+                                        @if ($currentDoc->isInAddendumCycle())
+                                            @php
+                                                $snapDetail = $currentDoc->active_snapshot ?? [];
+                                                $snapOldStart = !empty($snapDetail['old_start_date']) ? \Carbon\Carbon::parse($snapDetail['old_start_date'])->translatedFormat('d M Y') : '-';
+                                                $snapOldEnd = !empty($snapDetail['old_end_date']) ? \Carbon\Carbon::parse($snapDetail['old_end_date'])->translatedFormat('d M Y') : '-';
+                                                $snapNewEnd = !empty($snapDetail['proposed_end_date']) ? \Carbon\Carbon::parse($snapDetail['proposed_end_date'])->translatedFormat('d M Y') : null;
+                                            @endphp
+                                            <div class="border rounded-2 p-3 mt-3" style="background-color: #eef2ff; border-color: #c7d2fe !important;">
+                                                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                                                    <div class="fw-bold" style="color: #312e81; font-size: 0.84rem;">
+                                                        <i class="bi bi-layers-half me-1"></i> Ringkasan Siklus {{ $currentDoc->addendum_badge_label }} (Kontrak Induk Tetap Sah)
+                                                    </div>
+                                                    <span class="badge bg-white border text-primary fw-semibold" style="font-size: 0.72rem;">
+                                                        {{ $snapDetail['addendum_type'] ?? 'Perpanjangan / Adendum' }}
+                                                    </span>
+                                                </div>
+                                                <div class="row g-2 small">
+                                                    <div class="col-md-6">
+                                                        <div class="bg-white rounded p-2 border h-100">
+                                                            <div class="text-muted fw-bold mb-1" style="font-size: 0.7rem; text-transform: uppercase;">Ketentuan Aktif Sebelumnya ({{ $snapDetail['previous_status'] ?? 'ACTIVE' }})</div>
+                                                            <div class="text-dark"><strong>No. UNIPAR:</strong> <span class="font-monospace">{{ $snapDetail['old_doc_number'] ?: '-' }}</span></div>
+                                                            <div class="text-dark"><strong>Periode Sah:</strong> {{ $snapOldStart }} s.d. {{ $snapOldEnd }} ({{ $snapDetail['old_validity'] ?: '-' }})</div>
                                                         </div>
-                                                        <p class="text-muted mb-2.5" style="font-size: 0.76rem;">
-                                                            Saat diajukan, sistem otomatis membubuhkan stempel QR verifikasi UNIPAR di pojok kanan bawah halaman terakhir draf PDF.
-                                                        </p>
-                                                        <div class="row g-2 mb-2">
-                                                            <div class="col-sm-4">
-                                                                <label class="form-label fw-semibold text-dark mb-1" style="font-size: 0.76rem;">Ukuran Kertas PDF:</label>
-                                                                <select name="paper_size" class="form-select form-select-sm bg-white">
-                                                                    <option value="A4" {{ ($currentDoc->paper_size ?: 'A4') === 'A4' ? 'selected' : '' }}>A4 (210 &times; 297 mm)</option>
-                                                                    <option value="F4" {{ $currentDoc->paper_size === 'F4' ? 'selected' : '' }}>F4 / Folio (215 &times; 330 mm)</option>
-                                                                </select>
-                                                            </div>
-                                                            <div class="col-sm-8">
-                                                                <label class="form-label fw-semibold text-dark mb-1" style="font-size: 0.76rem;">Perbarui / Unggah File Draf (PDF, Opsional):</label>
-                                                                <input type="file" name="draft_file" class="form-control form-control-sm bg-white" accept=".pdf">
-                                                            </div>
+                                                    </div>
+                                                    <div class="col-md-6">
+                                                        <div class="bg-white rounded p-2 border h-100">
+                                                            <div class="text-primary fw-bold mb-1" style="font-size: 0.7rem; text-transform: uppercase;">Usulan Adendum Baru</div>
+                                                            <div class="text-dark"><strong>Masa Berlaku:</strong> {{ $snapDetail['proposed_validity'] ?: ($currentDoc->validity ?: '-') }}@if ($snapNewEnd) <span class="text-muted">(s.d. {{ $snapNewEnd }})</span>@endif</div>
+                                                            <div class="text-secondary mt-0.5"><strong>Alasan:</strong> {{ $snapDetail['addendum_reason'] ?: '-' }}</div>
                                                         </div>
-                                                        <div class="mb-2.5">
-                                                            <input type="text" name="notes" class="form-control form-control-sm bg-white" maxlength="500" placeholder="Catatan pengajuan ke Tim Legal / Pimpinan (opsional)...">
-                                                        </div>
-                                                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-1">
-                                                            <div>
-                                                                @if ($canDetailEvent('CANCEL'))
-                                                                    <button type="submit" name="event" value="CANCEL" class="btn btn-outline-danger btn-sm fw-semibold" onclick="return confirm('Batalkan pengajuan dokumen {{ $currentDoc->doc_id }} secara permanen?\n\nStatus akan menjadi Dibatalkan dan tidak dapat diajukan kembali.')">
-                                                                        <i class="bi bi-slash-circle me-1"></i> Batalkan Pengajuan
-                                                                    </button>
-                                                                @endif
-                                                            </div>
-                                                            @if ($canDetailEvent('SUBMIT'))
-                                                                <button type="submit" name="event" value="SUBMIT" class="btn btn-primary btn-sm fw-semibold px-3 shadow-2xs">
-                                                                    <i class="bi bi-send-fill me-1"></i> Ajukan ke Pemeriksaan
-                                                                </button>
-                                                            @endif
-                                                        </div>
-
-                                                    @elseif ($docStatus === 'REVIEW')
-                                                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
-                                                            <div class="fw-bold text-dark" style="font-size: 0.85rem;">
-                                                                <i class="bi bi-clipboard2-check text-primary me-1"></i> Tindakan Pemeriksaan Mutu &amp; Hukum
-                                                            </div>
-                                                            <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle" style="font-size: 0.68rem;">Persetujuan Draf</span>
-                                                        </div>
-                                                        <div class="mb-2">
-                                                            <label class="form-label fw-semibold text-dark mb-1" style="font-size: 0.76rem;">Nomor Naskah Resmi UNIPAR (Pihak I):</label>
-                                                            <input type="text" name="doc_number" class="form-control form-control-sm bg-white font-monospace" value="{{ (!empty($currentDoc->doc_number) && $currentDoc->doc_number !== '-') ? $currentDoc->doc_number : '' }}" placeholder="Contoh: 045/UNIPAR/MoA/XII/2026 (kosongkan jika tetap menggunakan nomor draf)">
-                                                        </div>
-                                                        <div class="d-flex flex-wrap gap-3 mb-2 small" style="font-size: 0.76rem;">
-                                                            <label class="form-check-label d-inline-flex align-items-center gap-1.5">
-                                                                <input class="form-check-input mt-0" type="checkbox" name="substance_tridharma" value="1" checked> Sesuai Tridharma/MBKM
-                                                            </label>
-                                                            <label class="form-check-label d-inline-flex align-items-center gap-1.5">
-                                                                <input class="form-check-input mt-0" type="checkbox" name="legal_fairness" value="1" checked> Klausul Hukum Berimbang
-                                                            </label>
-                                                            <label class="form-check-label d-inline-flex align-items-center gap-1.5">
-                                                                <input class="form-check-input mt-0" type="checkbox" name="iku6_benefit" value="1" checked> Mendukung IKU 6
-                                                            </label>
-                                                        </div>
-                                                        <div class="mb-2.5">
-                                                            <textarea name="notes" rows="2" maxlength="500" class="form-control form-control-sm bg-white" placeholder="Tuliskan catatan persetujuan atau alasan perbaikan jika dikembalikan ke pengusul..."></textarea>
-                                                        </div>
-                                                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-1">
-                                                            <div>
-                                                                @if ($canDetailEvent('RETURN_TO_DRAFT'))
-                                                                    <button type="submit" name="event" value="RETURN_TO_DRAFT" class="btn btn-outline-warning text-dark btn-sm fw-semibold" onclick="return confirm('Kembalikan dokumen {{ $currentDoc->doc_id }} ke Draf Usulan untuk perbaikan?')">
-                                                                        <i class="bi bi-arrow-counterclockwise me-1"></i> Kembalikan ke Draf
-                                                                    </button>
-                                                                @endif
-                                                            </div>
-                                                            @if ($canDetailEvent('VERIFY'))
-                                                                <button type="submit" name="event" value="VERIFY" class="btn btn-primary btn-sm fw-semibold px-3 shadow-2xs">
-                                                                    <i class="bi bi-patch-check-fill me-1"></i> Setujui &amp; Siapkan Tanda Tangan
-                                                                </button>
-                                                            @endif
-                                                        </div>
-
-                                                    @elseif ($docStatus === 'VERIFIED')
-                                                        @php
-                                                            $inlineCalcEnd = !empty($currentDoc->end_date)
-                                                                ? \Carbon\Carbon::parse($currentDoc->end_date)->format('Y-m-d')
-                                                                : \Carbon\Carbon::parse($currentDoc->start_date ?: now())->addYears(
-                                                                    preg_match('/(\d+)/', (string)($currentDoc->validity ?: '3'), $ivm) ? (int)$ivm[1] : 3
-                                                                )->format('Y-m-d');
-                                                        @endphp
-                                                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
-                                                            <div class="fw-bold text-dark" style="font-size: 0.85rem;">
-                                                                <i class="bi bi-pen-fill text-success me-1"></i> Pengesahan Naskah Fisik &amp; Aktivasi
-                                                            </div>
-                                                            <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 0.68rem;">Finalisasi Sah</span>
-                                                        </div>
-                                                        <div class="d-flex flex-wrap gap-3 mb-2 small" style="font-size: 0.76rem;">
-                                                            <label class="form-check-label d-inline-flex align-items-center gap-1.5">
-                                                                <input class="form-check-input mt-0" type="checkbox" name="physical_signed" value="1" checked required> Sudah TTD Basah Para Pihak
-                                                            </label>
-                                                            <label class="form-check-label d-inline-flex align-items-center gap-1.5">
-                                                                <input class="form-check-input mt-0" type="checkbox" name="physical_stamp_meterai" value="1" checked required> Meterai Rp10.000 &amp; Stempel Sah
-                                                            </label>
-                                                        </div>
-                                                        <div class="row g-2 mb-2">
-                                                            <div class="col-sm-6">
-                                                                <label class="form-label fw-semibold text-dark mb-1" style="font-size: 0.75rem;">Nomor Pihak I (UNIPAR):</label>
-                                                                <input type="text" name="doc_number" class="form-control form-control-sm bg-white font-monospace" value="{{ $currentDoc->doc_number }}">
-                                                            </div>
-                                                            <div class="col-sm-6">
-                                                                <label class="form-label fw-semibold text-dark mb-1" style="font-size: 0.75rem;">Nomor Pihak II (Mitra): <span class="text-danger">*</span></label>
-                                                                <input type="text" name="partner_doc_number" class="form-control form-control-sm bg-white font-monospace" value="{{ $currentDoc->partner_doc_number }}" placeholder="Nomor resmi mitra atau '-'" required>
-                                                            </div>
-                                                        </div>
-                                                        <div class="row g-2 mb-2">
-                                                            <div class="col-sm-4">
-                                                                <label class="form-label fw-semibold text-dark mb-1" style="font-size: 0.75rem;">Tanggal Mulai: <span class="text-danger">*</span></label>
-                                                                <input type="date" name="start_date" id="inline_start_date_{{ $currentDoc->id }}" class="form-control form-control-sm bg-white" value="{{ $currentDoc->start_date ? \Carbon\Carbon::parse($currentDoc->start_date)->format('Y-m-d') : date('Y-m-d') }}" onchange="calcInlineEndDate_{{ $currentDoc->id }}()" required>
-                                                            </div>
-                                                            <div class="col-sm-4">
-                                                                <label class="form-label fw-semibold text-dark mb-1" style="font-size: 0.75rem;">Masa Berlaku: <span class="text-danger">*</span></label>
-                                                                <input type="text" name="validity" id="inline_validity_{{ $currentDoc->id }}" class="form-control form-control-sm bg-white" value="{{ $currentDoc->validity ?: '3 Tahun' }}" placeholder="Contoh: 3 Tahun" oninput="calcInlineEndDate_{{ $currentDoc->id }}()" required>
-                                                            </div>
-                                                            <div class="col-sm-4">
-                                                                <label class="form-label fw-semibold text-dark mb-1" style="font-size: 0.75rem;">Tanggal Berakhir:</label>
-                                                                <input type="date" name="end_date" id="inline_end_date_{{ $currentDoc->id }}" class="form-control form-control-sm bg-white" value="{{ $inlineCalcEnd }}">
-                                                            </div>
-                                                        </div>
-                                                        <div class="row g-2 mb-2">
-                                                            <div class="col-sm-5">
-                                                                <label class="form-label fw-semibold text-dark mb-1" style="font-size: 0.75rem;">Tanggal Tanda Tangan:</label>
-                                                                <input type="date" name="date_signed" class="form-control form-control-sm bg-white" value="{{ $currentDoc->date_signed ? $currentDoc->date_signed->format('Y-m-d') : date('Y-m-d') }}">
-                                                            </div>
-                                                            <div class="col-sm-7">
-                                                                <label class="form-label fw-semibold text-dark mb-1" style="font-size: 0.75rem;">Unggah Scan TTD &amp; Meterai (PDF):</label>
-                                                                <input type="file" name="signed_scan_file" class="form-control form-control-sm bg-white" accept=".pdf">
-                                                            </div>
-                                                        </div>
-                                                        <div class="mb-2.5">
-                                                            <input type="text" name="notes" class="form-control form-control-sm bg-white" maxlength="500" placeholder="Catatan pengesahan dokumen (opsional)...">
-                                                        </div>
-                                                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-1">
-                                                            <div>
-                                                                @if ($canDetailEvent('RETURN_TO_DRAFT'))
-                                                                    <button type="submit" name="event" value="RETURN_TO_DRAFT" formnovalidate class="btn btn-outline-warning text-dark btn-sm fw-semibold" onclick="return confirm('Kembalikan dokumen {{ $currentDoc->doc_id }} ke Draf Usulan?')">
-                                                                        <i class="bi bi-arrow-counterclockwise me-1"></i> Kembalikan ke Draf
-                                                                    </button>
-                                                                @endif
-                                                            </div>
-                                                            @if ($canDetailEvent('ACTIVATE'))
-                                                                <button type="submit" name="event" value="ACTIVATE" class="btn btn-success btn-sm fw-semibold px-3 shadow-2xs">
-                                                                    <i class="bi bi-check-circle-fill me-1"></i> Sahkan &amp; Aktifkan
-                                                                </button>
-                                                            @endif
-                                                        </div>
-
-                                                    @elseif ($docStatus === 'ACTIVE')
-                                                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-                                                            <div class="small text-secondary fw-medium">
-                                                                <i class="bi bi-sliders text-primary me-1"></i> Kelola Masa Berlaku &amp; Adendum:
-                                                            </div>
-                                                            <div class="d-flex flex-wrap align-items-center gap-2">
-                                                                @if ($canDetailEvent('RENEW'))
-                                                                    <button type="button" class="btn btn-warning text-dark btn-sm fw-semibold px-3" data-bs-toggle="collapse" data-bs-target="#inlineRenewBox_{{ $currentDoc->id }}">
-                                                                        <i class="bi bi-arrow-repeat me-1"></i> Perpanjang / Adendum ke Draf
-                                                                    </button>
-                                                                @endif
-                                                                @if ($canDetailEvent('TRIGGER_WARNING'))
-                                                                    <button type="submit" name="event" value="TRIGGER_WARNING" class="btn btn-outline-warning text-dark btn-sm fw-semibold" onclick="return confirm('Tandai dokumen {{ $currentDoc->doc_id }} memasuki masa Peringatan H-90?')">
-                                                                        <i class="bi bi-bell me-1"></i> Tandai Peringatan H-90
-                                                                    </button>
-                                                                @endif
-                                                            </div>
-                                                        </div>
-                                                        @if ($canDetailEvent('RENEW'))
-                                                            <div class="collapse mt-3 pt-2.5 border-top" id="inlineRenewBox_{{ $currentDoc->id }}">
-                                                                <p class="text-muted mb-2" style="font-size: 0.75rem;">
-                                                                    Menginisiasi perpanjangan / adendum akan mengembalikan dokumen ke tahap <strong>Draf Usulan</strong> untuk penyusunan klausul baru.
-                                                                </p>
-                                                                <div class="row g-2 mb-2">
-                                                                    <div class="col-sm-6">
-                                                                        <label class="form-label fw-semibold text-dark mb-1" style="font-size: 0.75rem;">Usulan Masa Berlaku Baru:</label>
-                                                                        <input type="text" name="new_validity" class="form-control form-control-sm bg-white" value="{{ $currentDoc->validity ? $currentDoc->validity . ' (Perpanjangan)' : '3 Tahun Perpanjangan' }}">
-                                                                    </div>
-                                                                    <div class="col-sm-6">
-                                                                        <label class="form-label fw-semibold text-dark mb-1" style="font-size: 0.75rem;">Unggah Draf Baru (PDF/DOCX, Opsional):</label>
-                                                                        <input type="file" name="draft_file" class="form-control form-control-sm bg-white" accept=".pdf,.docx">
-                                                                    </div>
-                                                                </div>
-                                                                <div class="d-flex flex-wrap gap-2 align-items-center">
-                                                                    <input type="text" name="notes" class="form-control form-control-sm bg-white flex-grow-1" style="min-width: 200px;" maxlength="500" placeholder="Alasan perpanjangan / adendum...">
-                                                                    <button type="submit" name="event" value="RENEW" class="btn btn-warning text-dark btn-sm fw-bold px-3 text-nowrap">
-                                                                        <i class="bi bi-check-lg me-1"></i> Mulai Proses Perpanjangan
-                                                                    </button>
-                                                                </div>
-                                                            </div>
-                                                        @endif
-
-                                                    @elseif ($docStatus === 'WARNING' || $docStatus === 'EXPIRED')
-                                                        <div class="fw-bold text-dark mb-1.5" style="font-size: 0.85rem;">
-                                                            <i class="bi bi-arrow-repeat text-warning-emphasis me-1"></i> Perpanjang / Reaktivasi Naskah ke Draf
-                                                        </div>
-                                                        <p class="text-muted mb-2" style="font-size: 0.75rem;">
-                                                            Dokumen akan dikembalikan ke tahap <strong>Draf Usulan</strong> untuk penelaahan ulang dan pengesahan periode baru.
-                                                        </p>
-                                                        <div class="row g-2 mb-2">
-                                                            <div class="col-sm-6">
-                                                                <label class="form-label fw-semibold text-dark mb-1" style="font-size: 0.75rem;">Usulan Masa Berlaku Baru:</label>
-                                                                <input type="text" name="new_validity" class="form-control form-control-sm bg-white" value="{{ $currentDoc->validity ? $currentDoc->validity . ' (Diperpanjang)' : '3 Tahun Perpanjangan' }}">
-                                                            </div>
-                                                            <div class="col-sm-6">
-                                                                <label class="form-label fw-semibold text-dark mb-1" style="font-size: 0.75rem;">Unggah Draf Baru (PDF/DOCX, Opsional):</label>
-                                                                <input type="file" name="draft_file" class="form-control form-control-sm bg-white" accept=".pdf,.docx">
-                                                            </div>
-                                                        </div>
-                                                        <div class="d-flex flex-wrap gap-2 align-items-center">
-                                                            <input type="text" name="notes" class="form-control form-control-sm bg-white flex-grow-1" style="min-width: 200px;" maxlength="500" placeholder="Catatan perpanjangan / reaktivasi (opsional)...">
-                                                            <button type="submit" name="event" value="RENEW" class="btn btn-warning text-dark btn-sm fw-bold px-3 text-nowrap shadow-2xs">
-                                                                <i class="bi bi-arrow-repeat me-1"></i> Inisiasi Perpanjangan ke Draf
-                                                            </button>
-                                                        </div>
-                                                    @endif
-                                                </form>
+                                                    </div>
+                                                </div>
                                             </div>
                                         @endif
                                     </div>

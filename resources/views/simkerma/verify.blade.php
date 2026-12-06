@@ -124,7 +124,9 @@
         ]
     ];
 
-    $st = $document ? $document->status : 'LEGAL_REVIEW';
+    $isAddendumCyclePublic = ($document && method_exists($document, 'isInAddendumCycle') && $document->isInAddendumCycle());
+    $addendumSnapPublic = $isAddendumCyclePublic ? ($document->active_snapshot ?? []) : [];
+    $st = $isAddendumCyclePublic ? 'ADDENDUM' : ($document ? $document->status : 'LEGAL_REVIEW');
     $info = $statusMap[$st] ?? $statusMap['LEGAL_REVIEW'];
 @endphp
 <!DOCTYPE html>
@@ -189,6 +191,20 @@
                     <div class="fw-bold mb-1"><i class="bi bi-info-circle-fill me-1"></i> {{ $info['alert_heading'] }}:</div>
                     <div>{{ $info['alert_desc'] }}</div>
                 </div>
+
+                @if ($isAddendumCyclePublic)
+                    @php
+                        $oldEndTxtPublic = !empty($addendumSnapPublic['old_end_date'])
+                            ? \Carbon\Carbon::parse($addendumSnapPublic['old_end_date'])->translatedFormat('d F Y')
+                            : 'masa berlakunya berakhir';
+                    @endphp
+                    <div class="alert alert-success py-2.5 px-3 small border mb-4 d-flex align-items-start gap-2">
+                        <i class="bi bi-shield-check fs-5 text-success flex-shrink-0"></i>
+                        <div>
+                            <strong>Kontrak Induk Tetap Berlaku Sah:</strong> Naskah sebelumnya (No. {{ $addendumSnapPublic['old_doc_number'] ?: $document->doc_id }}) tetap memiliki kekuatan hukum aktif hingga <strong>{{ $oldEndTxtPublic }}</strong> selama proses penelaahan <strong>{{ $addendumSnapPublic['addendum_type'] ?? 'Adendum Pembaruan' }}</strong> berlangsung.
+                        </div>
+                    </div>
+                @endif
 
                 @if ($document)
                 <!-- Data Rincian Dokumen Resmi Termasuk Dokumen Induk Rujukan -->

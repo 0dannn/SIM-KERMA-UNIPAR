@@ -41,7 +41,7 @@
     @if ($activeMenu === 1)
         @php
             $totalDocs = $documents->count();
-            $activeDocs = $documents->where('status', 'ACTIVE')->count();
+            $activeDocs = $documents->filter(fn($d) => $d->status === 'ACTIVE' || ($d->isInAddendumCycle() && ($d->active_snapshot['previous_status'] ?? '') === 'ACTIVE'))->count();
             $processDocs = $documents->whereIn('status', ['DRAFT', 'REVIEW', 'VERIFIED'])->count();
             $expiredDocs = $documents->where('status', 'EXPIRED')->count();
             $warningDocs = $documents->where('status', 'WARNING')->count();
@@ -2029,6 +2029,9 @@
                                             <i class="bi {{ $docTypeIcon }}" style="font-size: 0.72rem;"></i>{{ $doc->doc_type }}
                                         </span>
                                         <span class="badge {{ $statusBadgeClass }} badge-repo-compact" title="Status Dokumen: {{ $statusLabel }}">{{ $statusLabel }}</span>
+                                        @if ($doc->addendum_badge_label)
+                                            <span class="badge badge-repo-compact" style="background-color: #e0e7ff; color: #3730a3; border: 1px solid #c7d2fe;" title="Siklus Adendum / Pembaruan Kontrak">{{ $doc->addendum_badge_label }}</span>
+                                        @endif
                                     </div>
                                 </td>
                                 <td>
@@ -4501,6 +4504,13 @@
                                             <span class="badge {{ $stBadge }} py-1 px-2 d-inline-block fw-bold" style="font-size: 0.74rem;" title="Status Dokumen: {{ $stLabelId }}">
                                                 {{ $stLabelId }}
                                             </span>
+                                            @if ($doc->addendum_badge_label)
+                                                <div class="mt-1">
+                                                    <span class="badge py-0.5 px-2" style="font-size: 0.68rem; background-color: #e0e7ff; color: #3730a3; border: 1px solid #c7d2fe;" title="Siklus Adendum / Pembaruan Kontrak">
+                                                        <i class="bi bi-arrow-repeat me-1"></i>{{ $doc->addendum_badge_label }}
+                                                    </span>
+                                                </div>
+                                            @endif
                                         </td>
 
                                         <!-- 6. Action -->
@@ -4530,7 +4540,7 @@
                                                     </button>
                                                 @endif
 
-                                                @if ($doc->status === 'DRAFT' || $activeRole === 'MASTER' || $activeRole === 'ADMIN')
+                                                @if (($doc->status === 'DRAFT' && !$doc->isInAddendumCycle()) || $activeRole === 'MASTER' || $activeRole === 'ADMIN')
                                                     <form method="POST" action="{{ route('simkerma.delete-draft') }}" class="d-inline m-0 p-0" onsubmit="return confirm('KONFIRMASI PENGHAPUSAN DOKUMEN:\n\nApakah Anda yakin ingin menghapus dokumen {{ $doc->doc_id }} [{{ $stLabelId }}] ({{ addslashes($doc->partner_name) }}) secara permanen?\n\nPERHATIAN: Dokumen yang dihapus tidak dapat dipulihkan kembali.')">
                                                         @csrf
                                                         <input type="hidden" name="doc_id" value="{{ $doc->doc_id }}">
@@ -4717,6 +4727,7 @@
         document.addEventListener('DOMContentLoaded', function () {
             const params = new URLSearchParams(window.location.search);
             const openModalDocId = params.get('open_modal');
+            const intent = params.get('intent');
             if (!openModalDocId) return;
 
             const targetRow = Array.from(document.querySelectorAll('#documentsTable tr.doc-row'))
@@ -4724,6 +4735,18 @@
             const modalTrigger = targetRow ? targetRow.querySelector('button[data-bs-target^="#fsmModal_"]') : null;
             if (modalTrigger) {
                 modalTrigger.click();
+                if (intent === 'renew') {
+                    const targetSel = modalTrigger.getAttribute('data-bs-target') || '';
+                    const numericId = targetSel.replace('#fsmModal_', '');
+                    const renewCol = document.getElementById('renewCollapse_' + numericId);
+                    if (renewCol) {
+                        if (window.bootstrap && bootstrap.Collapse) {
+                            bootstrap.Collapse.getOrCreateInstance(renewCol).show();
+                        } else {
+                            renewCol.classList.add('show');
+                        }
+                    }
+                }
             }
         });
         </script>
@@ -5253,7 +5276,7 @@
                                         @endif
                                     </div>
                                     <div class="mt-3 d-flex flex-wrap gap-2">
-                                        <a href="{{ route('simkerma.index', ['menu' => 4, 'doc' => $wDoc->doc_id]) }}" class="btn btn-dark btn-sm py-1 px-3 fw-bold">
+                                        <a href="{{ route('simkerma.index', ['menu' => 4, 'open_modal' => $wDoc->doc_id, 'intent' => 'renew', 'doc' => $wDoc->doc_id]) }}" class="btn btn-dark btn-sm py-1 px-3 fw-bold">
                                             <i class="bi bi-arrow-repeat me-1"></i> Inisiasi Adendum di Menu 04
                                         </a>
                                         <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2" onclick="alert('Notifikasi surat pengingat resmi berhasil digenerate dan dikirimkan ke kontak mitra {{ addslashes($wDoc->partner_name) }}.')">

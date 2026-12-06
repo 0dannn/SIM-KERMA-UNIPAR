@@ -56,7 +56,10 @@
         }
     }
 
-    $canDelete = ($doc->status === 'DRAFT' || $activeRole === 'MASTER' || $activeRole === 'ADMIN');
+    $canDelete = (($doc->status === 'DRAFT' && !($doc->isInAddendumCycle())) || $activeRole === 'MASTER' || $activeRole === 'ADMIN');
+    $isInAddendumCycle = method_exists($doc, 'isInAddendumCycle') && $doc->isInAddendumCycle();
+    $addendumSnap = $isInAddendumCycle ? ($doc->active_snapshot ?? []) : [];
+    $prevStatusAddendumLabel = \App\Services\FSMWorkflowEngineService::getStatusLabel($addendumSnap['previous_status'] ?? 'ACTIVE');
 @endphp
 
 <!-- MODAL FSM WORKFLOW ENGINE (UI/FSM-UI.html) UNTUK DOKUMEN: {{ $doc->doc_id }} -->
@@ -76,6 +79,11 @@
                         </h5>
                         <p class="text-white-50 mb-0 d-flex align-items-center flex-wrap gap-2 mt-0.5" style="font-size: 0.8rem;">
                             <span class="badge bg-white text-dark fw-bold px-1.5 py-0.5" style="font-size: 0.7rem;">{{ $doc->doc_type }}</span>
+                            @if ($doc->addendum_badge_label)
+                                <span class="badge fw-bold px-2 py-0.5" style="font-size: 0.7rem; background-color: #fde68a; color: #78350f;">
+                                    <i class="bi bi-arrow-repeat me-1"></i>{{ $doc->addendum_badge_label }}
+                                </span>
+                            @endif
                             <span class="font-monospace">{{ $doc->doc_number ?: 'No. Reg: ' . $doc->reg_id }}</span>
                             <span>&bull;</span>
                             <span class="text-white">{{ $doc->partner_name }}</span>
@@ -191,8 +199,44 @@
                     <input type="hidden" name="doc_id" value="{{ $doc->doc_id }}">
                     <input type="hidden" name="actor_role" value="{{ $activeRole }}">
                     <input type="hidden" name="actor_name" value="{{ auth()->check() ? auth()->user()->name : 'Pejabat UNIPAR' }}">
+                    <input type="hidden" name="enforce_addendum_reason" value="1">
                     @if (request()->query('view') === 'detail')
                         <input type="hidden" name="redirect_view" value="detail">
+                    @endif
+
+                    @if ($isInAddendumCycle)
+                        @php
+                            $oldStartStr = !empty($addendumSnap['old_start_date']) ? \Carbon\Carbon::parse($addendumSnap['old_start_date'])->translatedFormat('d M Y') : '-';
+                            $oldEndStr = !empty($addendumSnap['old_end_date']) ? \Carbon\Carbon::parse($addendumSnap['old_end_date'])->translatedFormat('d M Y') : '-';
+                            $propEndStr = !empty($addendumSnap['proposed_end_date']) ? \Carbon\Carbon::parse($addendumSnap['proposed_end_date'])->translatedFormat('d M Y') : null;
+                        @endphp
+                        <div class="border rounded-3 p-2.5 mb-3" style="background-color: #eef2ff; border-color: #c7d2fe !important;">
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-1.5">
+                                <span class="fw-bold" style="color: #312e81; font-size: 0.82rem;">
+                                    <i class="bi bi-layers-half me-1"></i> {{ $doc->addendum_badge_label }} &mdash; Perbandingan Kontrak Induk vs. Usulan
+                                </span>
+                                <span class="badge bg-white text-primary border" style="font-size: 0.68rem;">
+                                    {{ $addendumSnap['addendum_type'] ?? 'Adendum Naskah' }}
+                                </span>
+                            </div>
+                            <div class="row g-2" style="font-size: 0.74rem;">
+                                <div class="col-sm-6">
+                                    <div class="bg-white rounded p-2 border h-100">
+                                        <div class="text-muted fw-bold mb-0.5" style="font-size: 0.68rem; text-transform: uppercase;">Ketentuan Aktif Sebelumnya</div>
+                                        <div><strong>No. UNIPAR:</strong> <span class="font-monospace">{{ $addendumSnap['old_doc_number'] ?: '-' }}</span></div>
+                                        <div><strong>Berlaku:</strong> {{ $oldStartStr }} s.d. {{ $oldEndStr }} ({{ $addendumSnap['old_validity'] ?: '-' }})</div>
+                                        <div class="text-success mt-0.5" style="font-size: 0.68rem;"><i class="bi bi-shield-check me-1"></i>Tetap sah berlaku hingga {{ $oldEndStr }}</div>
+                                    </div>
+                                </div>
+                                <div class="col-sm-6">
+                                    <div class="bg-white rounded p-2 border h-100">
+                                        <div class="text-primary fw-bold mb-0.5" style="font-size: 0.68rem; text-transform: uppercase;">Usulan Adendum Baru</div>
+                                        <div><strong>Durasi Usulan:</strong> {{ $addendumSnap['proposed_validity'] ?: ($doc->validity ?: '-') }}@if ($propEndStr) <span class="text-muted">(s.d. {{ $propEndStr }})</span>@endif</div>
+                                        <div class="text-secondary"><strong>Alasan:</strong> {{ $addendumSnap['addendum_reason'] ?: '-' }}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     @endif
 
                     @if ($isWarningStatus)
@@ -317,13 +361,13 @@
                         @if ($canFsmEvent('ACTIVATE'))
                         @php
                             $calcEndDate = null;
-                            if (!empty($doc->end_date)) {
+                            if (!empty($addendumSnap['proposed_end_date'])) {
+                                $calcEndDate = \Carbon\Carbon::parse($addendumSnap['proposed_end_date'])->format('Y-m-d');
+                            } elseif (!empty($doc->end_date)) {
                                 $calcEndDate = \Carbon\Carbon::parse($doc->end_date)->format('Y-m-d');
                             } else {
-                                $stDate = $doc->start_date ? \Carbon\Carbon::parse($doc->start_date) : now();
-                                preg_match('/(\d+)/', (string)($doc->validity ?: '3'), $vm);
-                                $yrs = isset($vm[1]) ? (int)$vm[1] : 3;
-                                $calcEndDate = $stDate->copy()->addYears($yrs)->format('Y-m-d');
+                                $stDate = $doc->start_date ? \Carbon\Carbon::parse($doc->start_date)->format('Y-m-d') : now()->format('Y-m-d');
+                                $calcEndDate = \App\Services\FSMWorkflowEngineService::calculateEndDateFromValidity($stDate, (string)($doc->validity ?: '3 Tahun'));
                             }
                         @endphp
                         <div class="fsm-card-elevated mb-3">
@@ -415,11 +459,12 @@
                                 var s = document.getElementById('modal_start_date_{{ $doc->id }}').value;
                                 var v = document.getElementById('modal_validity_{{ $doc->id }}').value;
                                 if (!s) return;
-                                var match = v.match(/\d+/);
-                                var years = match ? parseInt(match[0]) : 1;
+                                var matchYr = v.match(/(\d+)\s*tahun/i) || v.match(/\b(\d{1,2})\b/);
+                                var years = matchYr ? parseInt(matchYr[1], 10) : 1;
+                                if (years < 1 || years >= 100) years = 1;
                                 var parts = s.split('-');
                                 if (parts.length === 3) {
-                                    var y = parseInt(parts[0]) + years;
+                                    var y = parseInt(parts[0], 10) + years;
                                     var endVal = y + '-' + parts[1] + '-' + parts[2];
                                     var endEl = document.getElementById('modal_end_date_{{ $doc->id }}');
                                     if (endEl) endEl.value = endVal;
@@ -436,32 +481,97 @@
                         @endif
                     @endif
 
-                    <!-- FORM KHUSUS STATUS WARNING / EXPIRED (Perpanjangan / Adendum) -->
-                    @if (($doc->status === 'WARNING' || $doc->status === 'EXPIRED') && $canFsmEvent('RENEW'))
+                    <!-- FORM KHUSUS STATUS ACTIVE / WARNING / EXPIRED (Perpanjangan / Adendum Terstruktur) -->
+                    @if (in_array($doc->status, ['ACTIVE', 'WARNING', 'EXPIRED'], true) && $canFsmEvent('RENEW'))
+                        @php
+                            $isRenewExpandedByDefault = in_array($doc->status, ['WARNING', 'EXPIRED'], true);
+                            $baseEndRef = ($doc->end_date && $doc->end_date->isFuture()) ? $doc->end_date : now();
+                        @endphp
                         <div class="fsm-card-elevated mb-3">
-                            <div class="card-header d-flex justify-content-between align-items-center">
+                            <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
                                 <div class="d-flex align-items-center gap-2">
                                     <i class="bi bi-arrow-repeat fs-6"></i>
                                     <span>Inisiasi Naskah Perpanjangan / Adendum</span>
                                 </div>
-                                <span class="badge bg-warning text-dark border">Kembali ke Draf Usulan</span>
+                                @if ($doc->status === 'ACTIVE')
+                                    <button type="button" class="btn btn-sm btn-outline-primary py-0.5 px-2.5 fw-semibold" style="font-size: 0.74rem;" data-bs-toggle="collapse" data-bs-target="#renewCollapse_{{ $doc->id }}" aria-expanded="false">
+                                        <i class="bi bi-sliders me-1"></i> Isi Form Adendum
+                                    </button>
+                                @else
+                                    <span class="badge bg-warning text-dark border">Kembali ke Draf Usulan</span>
+                                @endif
                             </div>
-                            <div class="card-body">
-                                <p class="text-muted small mb-2" style="font-size: 0.74rem;">
-                                    Perpanjangan masa aktif (adendum) akan mengembalikan naskah ke tahap <strong>Draf Usulan</strong> untuk penyesuaian klausul baru sebelum ditelaah ulang oleh Tim Legal.
-                                </p>
-                                <div class="row g-2 mb-2">
-                                    <div class="col-sm-6">
-                                        <label class="form-label fw-bold text-dark mb-1" style="font-size: 0.75rem;">Usulan Masa Berlaku Baru:</label>
-                                        <input type="text" name="new_validity" class="form-control form-control-sm bg-white" value="{{ $doc->validity ? $doc->validity . ' (Diperpanjang)' : '1 Tahun Perpanjangan' }}">
+                            <div class="collapse {{ $isRenewExpandedByDefault ? 'show' : '' }}" id="renewCollapse_{{ $doc->id }}" data-base-end="{{ $baseEndRef->format('Y-m-d') }}">
+                                <div class="card-body">
+                                    <div class="alert alert-light border py-1.5 px-2.5 small mb-2.5" style="font-size: 0.74rem;">
+                                        <i class="bi bi-shield-check text-success me-1"></i>
+                                        Kontrak induk yang masih berlaku <strong>tetap terlindungi secara hukum</strong> selama proses Adendum berlangsung, dan dapat dibatalkan kapan saja untuk kembali ke status aktif semula.
                                     </div>
-                                    <div class="col-sm-6">
-                                        <label class="form-label fw-bold text-dark mb-1" style="font-size: 0.75rem;">Unggah Draf Baru (PDF / DOCX):</label>
-                                        <input type="file" name="draft_file" class="form-control form-control-sm" accept=".pdf,.docx">
+                                    <div class="row g-2 mb-2">
+                                        <div class="col-sm-6">
+                                            <label class="form-label fw-bold text-dark mb-1" style="font-size: 0.75rem;">Jenis Adendum: <span class="text-danger">*</span></label>
+                                            <select name="addendum_type" class="form-select form-select-sm bg-white">
+                                                <option value="Perpanjangan Masa Berlaku">Perpanjangan Masa Berlaku</option>
+                                                <option value="Perubahan Klausul / Ruang Lingkup">Perubahan Klausul / Ruang Lingkup</option>
+                                                <option value="Perpanjangan & Perubahan Klausul">Perpanjangan &amp; Perubahan Klausul</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-sm-6">
+                                            <label class="form-label fw-bold text-dark mb-1" style="font-size: 0.75rem;">Usulan Masa Berlaku Baru:</label>
+                                            <select name="addendum_duration" id="addendumDurationSelect_{{ $doc->id }}" class="form-select form-select-sm bg-white" onchange="updateAddendumDurationPreview_{{ $doc->id }}(this)">
+                                                @if ($doc->status === 'ACTIVE')
+                                                    <option value="keep">Tetap (Sesuai Naskah Aktif Saat Ini)</option>
+                                                @endif
+                                                <option value="1">1 Tahun Tambahan</option>
+                                                <option value="2">2 Tahun Tambahan</option>
+                                                <option value="3" {{ $doc->status !== 'ACTIVE' ? 'selected' : '' }}>3 Tahun Tambahan</option>
+                                                <option value="5">5 Tahun Tambahan</option>
+                                                <option value="custom_date">Pilih Tanggal Berakhir Khusus...</option>
+                                            </select>
+                                            <div id="addendumEndPreview_{{ $doc->id }}" class="text-primary mt-1" style="font-size: 0.7rem;"></div>
+                                        </div>
+                                    </div>
+                                    <div class="row g-2 mb-1">
+                                        <div class="col-sm-6 d-none" id="customEndDateCol_{{ $doc->id }}">
+                                            <label class="form-label fw-bold text-dark mb-1" style="font-size: 0.75rem;">Tanggal Berakhir Usulan Baru:</label>
+                                            <input type="date" name="proposed_end_date" id="customEndDateInput_{{ $doc->id }}" class="form-control form-control-sm bg-white" min="{{ date('Y-m-d') }}">
+                                        </div>
+                                        <div class="col-sm-6 flex-grow-1">
+                                            <label class="form-label fw-bold text-dark mb-1" style="font-size: 0.75rem;">Unggah Draf Adendum (PDF / DOCX, Opsional):</label>
+                                            <input type="file" name="draft_file" class="form-control form-control-sm" accept=".pdf,.docx">
+                                        </div>
                                     </div>
                                 </div>
                             </div>
                         </div>
+                        <script>
+                            function updateAddendumDurationPreview_{{ $doc->id }}(sel) {
+                                var col = document.getElementById('customEndDateCol_{{ $doc->id }}');
+                                var customInput = document.getElementById('customEndDateInput_{{ $doc->id }}');
+                                var prev = document.getElementById('addendumEndPreview_{{ $doc->id }}');
+                                var wrap = document.getElementById('renewCollapse_{{ $doc->id }}');
+                                var baseEnd = wrap ? wrap.getAttribute('data-base-end') : '';
+                                if (sel.value === 'custom_date') {
+                                    if (col) col.classList.remove('d-none');
+                                    if (prev) prev.textContent = 'Tentukan tanggal berakhir spesifik di bawah.';
+                                } else {
+                                    if (col) col.classList.add('d-none');
+                                    if (customInput) customInput.value = '';
+                                    if (sel.value === 'keep') {
+                                        if (prev) prev.textContent = baseEnd ? 'Tetap berlaku hingga ' + baseEnd : 'Masa berlaku tidak diubah.';
+                                    } else if (baseEnd && prev) {
+                                        var p = baseEnd.split('-');
+                                        if (p.length === 3) {
+                                            prev.textContent = 'Proyeksi berakhir baru: ' + (parseInt(p[0], 10) + parseInt(sel.value, 10)) + '-' + p[1] + '-' + p[2];
+                                        }
+                                    }
+                                }
+                            }
+                            (function () {
+                                var sEl = document.getElementById('addendumDurationSelect_{{ $doc->id }}');
+                                if (sEl) updateAddendumDurationPreview_{{ $doc->id }}(sEl);
+                            })();
+                        </script>
                     @endif
 
                     <!-- 5. Disposition / Notes Input Card Sesuai FSM-UI.html -->
@@ -469,11 +579,13 @@
                     <div class="fsm-card-elevated mb-3">
                         <div class="card-header">
                             <i class="bi bi-chat-left-text fs-6"></i>
-                            <label for="catatan-disposisi-{{ $doc->id }}" class="mb-0">Catatan / Disposisi</label>
+                            <label for="catatan-disposisi-{{ $doc->id }}" class="mb-0">
+                                Catatan / Disposisi {{ in_array($doc->status, ['ACTIVE', 'WARNING', 'EXPIRED'], true) ? '(Wajib untuk Adendum)' : '' }}
+                            </label>
                         </div>
                         <div class="card-body p-3">
                             <div class="position-relative">
-                                <textarea id="catatan-disposisi-{{ $doc->id }}" name="notes" rows="3" maxlength="500" placeholder="Tuliskan catatan, arahan, atau alasan..." class="form-control" style="border-color: #E2E4EC; font-size: 0.85rem; resize: none;" oninput="var c = document.getElementById('char-counter-{{ $doc->id }}'); if (c) c.textContent = this.value.length + ' / 500';"></textarea>
+                                <textarea id="catatan-disposisi-{{ $doc->id }}" name="notes" rows="3" maxlength="500" placeholder="{{ in_array($doc->status, ['ACTIVE', 'WARNING', 'EXPIRED'], true) ? 'Tuliskan alasan perpanjangan atau poin klausul yang diubah pada Adendum (min. 5 karakter)...' : 'Tuliskan catatan, arahan, atau alasan...' }}" class="form-control" style="border-color: #E2E4EC; font-size: 0.85rem; resize: none;" oninput="var c = document.getElementById('char-counter-{{ $doc->id }}'); if (c) c.textContent = this.value.length + ' / 500'; this.classList.remove('is-invalid');"></textarea>
                                 <span id="char-counter-{{ $doc->id }}" class="position-absolute text-muted" style="bottom: 8px; right: 12px; font-size: 0.7rem; font-family: monospace;">0 / 500</span>
                             </div>
                         </div>
@@ -526,8 +638,13 @@
                                 </button>
                             @endif
 
-                            <!-- Tombol Batalkan Pengajuan (Arsip Status Dibatalkan) -->
-                            @if ($doc->status === 'DRAFT' && $canFsmEvent('CANCEL'))
+                            <!-- Tombol Safe Exit Siklus Adendum / Batalkan Pengajuan -->
+                            @if ($isInAddendumCycle && $hasAnyTransitionAuth)
+                                <button type="button" class="btn btn-outline-warning text-dark fw-semibold d-inline-flex align-items-center gap-1" style="border-radius: 8px; padding: 10px 14px;" onclick="if (confirm('BATALKAN SIKLUS ADENDUM:\n\nProses adendum untuk {{ $doc->doc_id }} akan dibatalkan dan dokumen dipulihkan utuh ke status {{ $prevStatusAddendumLabel }}. Lanjutkan?')) { var f = document.getElementById('cancelAddendumForm_{{ $doc->id }}'); var n = document.getElementById('catatan-disposisi-{{ $doc->id }}'); if (f && n) f.querySelector('[name=notes]').value = n.value; f.submit(); }">
+                                    <i class="bi bi-arrow-counterclockwise fs-6"></i>
+                                    <span>Batalkan Adendum (Pulihkan ke {{ $prevStatusAddendumLabel }})</span>
+                                </button>
+                            @elseif ($doc->status === 'DRAFT' && $canFsmEvent('CANCEL'))
                                 <button type="submit" name="event" value="CANCEL" class="fsm-btn-secondary" onclick="return confirm('KONFIRMASI PEMBATALAN PENGAJUAN:\n\nDokumen {{ $doc->doc_id }} akan berstatus DIBATALKAN (CANCELLED) secara permanen di arsip dan tidak dapat diajukan kembali. Lanjutkan?')">
                                     <i class="bi bi-slash-circle fs-6"></i>
                                     <span>Batalkan Pengajuan</span>
@@ -570,27 +687,62 @@
                                         <span>Tandai Kedaluwarsa</span>
                                     </button>
                                 @endif
-                                <button type="submit" name="event" value="RENEW" class="fsm-btn-primary shadow-sm">
+                                <button type="submit" name="event" value="RENEW" class="fsm-btn-primary shadow-sm" onclick="return validateAddendumSubmit_{{ $doc->id }}(false);">
                                     <i class="bi bi-arrow-repeat fs-6"></i>
                                     <span>Inisiasi Perpanjangan</span>
                                 </button>
                             @elseif ($doc->status === 'ACTIVE')
-                                @if ($canFsmEvent('RENEW'))
-                                    <button type="submit" name="event" value="RENEW" class="fsm-btn-secondary" onclick="return confirm('Inisiasi adendum / perpanjangan dokumen {{ $doc->doc_id }}?\n\nStatus akan kembali ke Draf Usulan.')">
-                                        <i class="bi bi-arrow-repeat fs-6"></i>
-                                        <span>Inisiasi Adendum</span>
+                                @if (!empty($fullFsmMatrix['ACTIVE']['TRIGGER_WARNING']) && $canFsmEvent('TRIGGER_WARNING'))
+                                    <button type="submit" name="event" value="TRIGGER_WARNING" class="btn btn-outline-warning text-dark fw-semibold d-inline-flex align-items-center gap-1" style="border-radius: 8px; padding: 10px 14px;">
+                                        <i class="bi bi-bell"></i>
+                                        <span>Tandai Peringatan H-90</span>
                                     </button>
                                 @endif
-                                @if (!empty($fullFsmMatrix['ACTIVE']['TRIGGER_WARNING']) && $canFsmEvent('TRIGGER_WARNING'))
-                                    <button type="submit" name="event" value="TRIGGER_WARNING" class="btn btn-warning text-dark fw-bold d-inline-flex align-items-center gap-1 shadow-sm" style="border-radius: 8px; padding: 10px 16px;">
-                                        <i class="bi bi-bell-fill"></i>
-                                        <span>Tandai Peringatan H-90</span>
+                                @if ($canFsmEvent('RENEW'))
+                                    <button type="submit" name="event" value="RENEW" class="fsm-btn-primary shadow-sm" onclick="return validateAddendumSubmit_{{ $doc->id }}(true);">
+                                        <i class="bi bi-arrow-repeat fs-6"></i>
+                                        <span>Ajukan Adendum</span>
                                     </button>
                                 @endif
                             @endif
                         </div>
                     </div>
                 </form>
+
+                <script>
+                    function validateAddendumSubmit_{{ $doc->id }}(requireOpenCollapse) {
+                        var colEl = document.getElementById('renewCollapse_{{ $doc->id }}');
+                        if (requireOpenCollapse && colEl && !colEl.classList.contains('show')) {
+                            if (window.bootstrap && bootstrap.Collapse) {
+                                bootstrap.Collapse.getOrCreateInstance(colEl).show();
+                            } else {
+                                colEl.classList.add('show');
+                            }
+                            colEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            return false;
+                        }
+                        var noteEl = document.getElementById('catatan-disposisi-{{ $doc->id }}');
+                        if (noteEl && noteEl.value.trim().length < 5) {
+                            noteEl.classList.add('is-invalid');
+                            noteEl.focus();
+                            alert('Tuliskan alasan atau poin perubahan Adendum minimal 5 karakter pada kolom Catatan / Disposisi terlebih dahulu.');
+                            return false;
+                        }
+                        return true;
+                    }
+                </script>
+
+                <!-- Form Tersembunyi untuk Safe Exit Pembatalan Adendum -->
+                @if ($isInAddendumCycle && $hasAnyTransitionAuth)
+                    <form method="POST" action="{{ route('simkerma.cancel-addendum') }}" id="cancelAddendumForm_{{ $doc->id }}" class="d-none">
+                        @csrf
+                        <input type="hidden" name="doc_id" value="{{ $doc->doc_id }}">
+                        <input type="hidden" name="notes" value="">
+                        @if (request()->query('view') === 'detail')
+                            <input type="hidden" name="redirect_view" value="detail">
+                        @endif
+                    </form>
+                @endif
 
                 <!-- Form Tersembunyi untuk Hapus Draft / Dokumen (Tanpa Form Bersarang) -->
                 @if ($canDelete)

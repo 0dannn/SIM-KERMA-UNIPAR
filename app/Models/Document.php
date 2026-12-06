@@ -18,6 +18,8 @@ class Document extends Model
         'date_signed' => 'date',
         'start_date' => 'date',
         'end_date' => 'date',
+        'active_snapshot' => 'array',
+        'addendum_count' => 'integer',
     ];
 
     /**
@@ -63,6 +65,62 @@ class Document extends Model
                 $query->where('parent_mou', $this->doc_id)
                       ->where('id', '!=', $this->id);
             });
+    }
+
+    /**
+     * Apakah dokumen memiliki snapshot prapembaruan (sedang dalam siklus RENEW/Adendum).
+     */
+    public function hasActiveSnapshot(): bool
+    {
+        return in_array($this->status, ['DRAFT', 'REVIEW', 'VERIFIED'], true)
+            && is_array($this->active_snapshot)
+            && !empty($this->active_snapshot['previous_status']);
+    }
+
+    /**
+     * Apakah dokumen sedang berada dalam siklus Adendum dari status ACTIVE/WARNING.
+     */
+    public function isInAddendumCycle(): bool
+    {
+        return $this->hasActiveSnapshot()
+            && in_array($this->active_snapshot['previous_status'] ?? '', ['ACTIVE', 'WARNING'], true);
+    }
+
+    /**
+     * Apakah kontrak induk masih memiliki payung hukum aktif selama siklus adendum berlangsung.
+     */
+    public function hasActiveParentCoverage(): bool
+    {
+        if (in_array($this->status, ['ACTIVE', 'WARNING'], true)) {
+            return true;
+        }
+        if (!$this->isInAddendumCycle()) {
+            return false;
+        }
+        $oldEnd = $this->active_snapshot['old_end_date'] ?? null;
+        if (empty($oldEnd)) {
+            return true;
+        }
+        try {
+            return \Carbon\Carbon::parse($oldEnd)->endOfDay()->gte(now());
+        } catch (\Throwable $e) {
+            return true;
+        }
+    }
+
+    /**
+     * Label ringkas siklus Adendum untuk badge UI lintas halaman.
+     */
+    public function getAddendumBadgeLabelAttribute(): ?string
+    {
+        $count = (int) ($this->addendum_count ?? 0);
+        if ($this->isInAddendumCycle()) {
+            return 'Adendum ke-' . ($count + 1);
+        }
+        if ($count > 0) {
+            return 'Adendum ' . $count . 'x';
+        }
+        return null;
     }
 
     /**
