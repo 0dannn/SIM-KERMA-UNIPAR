@@ -3,792 +3,882 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Masuk - SIKERMA Universitas Parna Raya</title>
-
-    <!-- App favicon -->
+    <title>Masuk — Portal SIM-KERMA | Universitas Parna Raya</title>
     <link rel="icon" type="image/png" href="{{ asset('images/logo-unipar.png') }}">
     <link rel="apple-touch-icon" href="{{ asset('images/logo-unipar.png') }}">
-
-    <!-- Google Fonts: Merriweather Sans & Plus Jakarta Sans -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Merriweather+Sans:wght@400;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-
-    <!-- Bootstrap CSS (Minia BS 5.0.2) -->
-    <link href="{{ asset('partial/css/bootstrap.min.css') }}" rel="stylesheet">
-    <!-- Icons CSS -->
-    <link href="{{ asset('partial/css/icons.min.css') }}" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ asset('partial/css/bootstrap.min.css') }}">
     <style>
-        :root {
-            --base-700: #0a2140;
-            --base-600: #0c294f;
-            --base-500: #0f325e;
-            --accent-gold: #fbbf24;
-            --text-main: #1e293b;
-            --text-soft: #475569;
-            --border-hairline: #dbe3ee;
+        *, *::before, *::after {
+            box-sizing: border-box;
         }
 
-        html,
-        body {
-            min-height: 100vh;
-            overflow-x: hidden;
-        }
-
-        body {
-            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            background-color: #f3f6fa;
-            color: var(--text-main);
-            line-height: 1.55;
-            display: flex;
-            flex-direction: column;
-        }
-
-        h1, h2, h3, h4, .navbar-brand {
-            font-family: 'Merriweather Sans', 'Plus Jakarta Sans', sans-serif;
-        }
-
-        .text-muted,
-        .text-secondary {
-            color: var(--text-soft) !important;
-        }
-
-        /* Navbar */
-        .unipar-navbar {
-            background-color: var(--base-700);
-            border-bottom: 2px solid var(--accent-gold);
-            padding-top: 0.55rem;
-            padding-bottom: 0.55rem;
-        }
-
-        .unipar-navbar .navbar-brand {
-            color: #ffffff;
-            display: inline-flex;
-            align-items: center;
-            gap: 0.65rem;
-            text-decoration: none;
-        }
-
-        .brand-logo-wrap {
-            width: 38px;
-            height: 38px;
-            border-radius: 8px;
-            background-color: #ffffff;
-            padding: 3px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
-        }
-
-        .brand-logo-wrap img {
-            width: 100%;
-            height: 100%;
-            object-fit: contain;
-        }
-
-        .brand-title {
-            font-size: 0.98rem;
-            font-weight: 800;
-            letter-spacing: 0.015em;
-            line-height: 1.15;
-            color: #ffffff;
-        }
-
-        .brand-subtitle {
-            font-family: 'Plus Jakarta Sans', sans-serif;
-            font-size: 0.75rem;
-            font-weight: 500;
-            color: #fde68a;
-            display: block;
-        }
-
-        .unipar-navbar .nav-link {
-            color: rgba(255, 255, 255, 0.88);
-            font-weight: 600;
-            font-size: 0.88rem;
-            padding: 0.4rem 0.8rem;
-            border-radius: 6px;
-            transition: color 0.15s ease, background-color 0.15s ease;
-        }
-
-        .unipar-navbar .nav-link:hover,
-        .unipar-navbar .nav-link:focus-visible {
-            color: #fde68a;
-            background-color: rgba(255, 255, 255, 0.08);
-        }
-
-        .btn-nav-back {
-            color: #ffffff;
-            background-color: #163761;
-            border: 1px solid rgba(255, 255, 255, 0.24);
-            font-size: 0.84rem;
-            font-weight: 600;
-            padding: 0.38rem 0.85rem;
-            border-radius: 7px;
-            text-decoration: none;
-            display: inline-flex;
-            align-items: center;
-            gap: 0.35rem;
-            transition: background-color 0.15s ease, border-color 0.15s ease;
-        }
-
-        .btn-nav-back:hover {
-            background-color: #1f487c;
-            border-color: rgba(255, 255, 255, 0.45);
-            color: #ffffff;
-        }
-
-        /* Quiet Breadcrumb Strip */
-        .auth-breadcrumb-bar {
-            background-color: #ffffff;
-            border-bottom: 1px solid var(--border-hairline);
-            padding: 0.5rem 0;
-        }
-
-        .auth-breadcrumb-bar .breadcrumb-item a {
-            color: var(--base-500);
-            font-weight: 600;
-            text-decoration: none;
-        }
-
-        .auth-breadcrumb-bar .breadcrumb-item a:hover {
-            text-decoration: underline;
-        }
-
-        .auth-breadcrumb-bar .breadcrumb-item.active {
-            color: #475569;
-            font-weight: 500;
-        }
-
-        .unit-caption {
-            font-size: 0.8rem;
-            color: #475569;
-            font-weight: 500;
-        }
-
-        /* Centered Split Container */
-        .login-main {
-            flex: 1 0 auto;
-            display: flex;
-            align-items: center;
-            padding: 1.5rem 0;
-        }
-
-        .auth-split-shell {
-            max-width: 980px;
-            margin: 0 auto;
-            background-color: #ffffff;
-            border: 1px solid var(--border-hairline);
-            border-radius: 14px;
-            box-shadow: 0 12px 32px rgba(10, 33, 64, 0.08);
-            overflow: hidden;
-        }
-
-        /* Left Editorial Campus Photo Panel */
-        .campus-editorial-panel {
-            position: relative;
-            height: 100%;
-            min-height: 460px;
-            background-color: var(--base-700);
-            background-image:
-                linear-gradient(180deg, rgba(10, 33, 64, 0.18) 0%, rgba(10, 33, 64, 0.58) 42%, rgba(10, 33, 64, 0.96) 66%, #0a2140 100%),
-                url("{{ asset('images/gedung-unipar.png') }}");
-            background-size: cover;
-            background-position: center top;
-            color: #ffffff;
-            padding: 2rem;
-            display: flex;
-            flex-direction: column;
-            justify-content: flex-end;
-        }
-
-        .editorial-kicker {
-            font-size: 0.76rem;
-            font-weight: 700;
-            letter-spacing: 0.06em;
-            text-transform: uppercase;
-            color: #fde68a;
-            margin-bottom: 0.4rem;
-        }
-
-        .editorial-title {
-            font-size: 1.5rem;
-            font-weight: 800;
-            line-height: 1.25;
-            color: #ffffff;
-            margin-bottom: 0.55rem;
-        }
-
-        .editorial-desc {
-            font-size: 0.9rem;
-            color: #e2e8f0;
-            margin-bottom: 1.15rem;
-            line-height: 1.55;
-        }
-
-        .editorial-divider {
-            height: 1px;
-            background-color: rgba(255, 255, 255, 0.18);
-            margin-bottom: 0.85rem;
-        }
-
-        .editorial-meta {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 0.5rem 1rem;
-            font-size: 0.8rem;
-            color: #cbd5e1;
-            font-weight: 500;
-        }
-
-        .editorial-meta span {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.35rem;
-        }
-
-        .editorial-meta i {
-            color: var(--accent-gold);
-        }
-
-        /* Right Focused Form Panel */
-        .auth-form-panel {
-            padding: 2rem 2.25rem;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-        }
-
-        .form-header {
-            display: flex;
-            align-items: center;
-            gap: 0.85rem;
-            margin-bottom: 1.4rem;
-        }
-
-        .form-crest {
-            width: 44px;
-            height: 44px;
-            border-radius: 10px;
-            background-color: #f8fafc;
-            border: 1px solid var(--border-hairline);
-            padding: 4px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
-        }
-
-        .form-crest img {
-            width: 100%;
-            height: 100%;
-            object-fit: contain;
-        }
-
-        .form-header-title {
-            font-size: 1.22rem;
-            font-weight: 800;
-            color: var(--base-700);
-            margin-bottom: 0.1rem;
-        }
-
-        .form-header-sub {
-            font-size: 0.84rem;
-            color: var(--text-soft);
-            margin-bottom: 0;
-        }
-
-        .form-label-unipar {
-            font-size: 0.84rem;
-            font-weight: 600;
-            color: #1e293b;
-            margin-bottom: 0.35rem;
-        }
-
-        .input-group-unipar .input-group-text {
-            background-color: #f8fafc;
-            border-color: #cbd5e1;
-            color: var(--base-600);
-            padding: 0.55rem 0.8rem;
-        }
-
-        .input-group-unipar .form-control {
-            border-color: #cbd5e1;
-            color: #0f172a;
-            font-size: 0.92rem;
-            padding: 0.56rem 0.85rem;
-        }
-
-        .input-group-unipar .form-control::placeholder {
-            color: #64748b;
-        }
-
-        .input-group-unipar .form-control:focus {
-            border-color: var(--base-500);
-            box-shadow: 0 0 0 0.18rem rgba(15, 50, 94, 0.14);
-        }
-
-        .btn-eye-toggle {
-            background-color: #ffffff;
-            border-color: #cbd5e1;
-            color: #334155;
-            padding: 0.55rem 0.8rem;
-        }
-
-        .btn-eye-toggle:hover,
-        .btn-eye-toggle:focus-visible {
-            background-color: #f1f5f9;
-            color: var(--base-700);
-        }
-
-        .help-link-quiet {
-            font-size: 0.82rem;
-            font-weight: 600;
-            color: var(--base-500);
-            text-decoration: none;
-        }
-
-        .help-link-quiet:hover {
-            text-decoration: underline;
-            color: var(--base-700);
-        }
-
-        .btn-login-submit {
-            background-color: var(--base-700);
-            border: 1px solid var(--base-700);
-            color: #ffffff;
-            font-weight: 700;
-            font-size: 0.94rem;
-            padding: 0.68rem 1.2rem;
-            border-radius: 8px;
-            transition: background-color 0.16s ease, border-color 0.16s ease;
-        }
-
-        .btn-login-submit:hover,
-        .btn-login-submit:focus-visible {
-            background-color: var(--base-500);
-            border-color: var(--base-500);
-            color: #ffffff;
-        }
-
-        /* Collapsible Demo Drawer */
-        .demo-drawer-wrap {
-            margin-top: 1.25rem;
-            padding-top: 0.95rem;
-            border-top: 1px solid var(--border-hairline);
-        }
-
-        .demo-toggle-btn {
-            background: transparent;
-            border: 0;
+        html, body {
+            margin: 0;
             padding: 0;
+        }
+
+        body.portal-login {
+            margin: 0;
+            background: #f4f5f8;
+            color: #495057;
+            font: 14px/1.6 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .login-layout {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            min-height: 100vh;
+            min-height: 100dvh;
+        }
+
+        /* Left Story Panel (Indigo #5156be Admin Theme) */
+        .login-story {
+            position: relative;
+            isolation: isolate;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            padding: clamp(26px, 3.6vh, 44px) clamp(36px, 5vw, 84px) clamp(24px, 3.6vh, 40px);
+            overflow: hidden;
+            background: #232763;
+            color: #ffffff;
+        }
+
+        .login-story::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(ellipse at 80% 55%, rgba(81, 86, 190, 0.92) 0, transparent 66%);
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        .login-story::after {
+            content: "";
+            position: absolute;
+            width: 570px;
+            height: 570px;
+            top: -380px;
+            right: -320px;
+            border: 1px solid #ffffff18;
+            border-radius: 50%;
+            box-shadow: 0 0 0 70px #ffffff04, 0 0 0 140px #ffffff03;
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        .login-brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 14px;
+            color: #ffffff;
+            text-decoration: none;
+            width: fit-content;
+        }
+
+        .login-brand:hover {
+            color: #ffffff;
+        }
+
+        .login-brand-logo {
+            width: 64px;
+            height: 64px;
+            flex: 0 0 64px;
+            display: grid;
+            place-items: center;
+            padding: 10px;
+            border-radius: 16px;
+            background: #ffffff;
+            box-shadow: 0 10px 24px rgba(5, 19, 34, 0.22);
+        }
+
+        .login-brand-logo img {
             width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .login-brand-text {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .login-brand-text span {
+            color: #c7caf5;
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            line-height: 1.3;
+        }
+
+        .login-brand-text strong {
+            font-family: 'Plus Jakarta Sans', 'IBM Plex Sans', system-ui, sans-serif;
+            font-size: 16px;
+            font-weight: 600;
+            letter-spacing: -0.2px;
+            color: #ffffff;
+        }
+
+        .login-story-center {
+            width: 100%;
+            max-width: 472px;
+            margin: auto 0;
+            padding: 20px 0 8px;
+        }
+
+        .login-story-copy {
+            width: 100%;
+        }
+
+        .login-eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            margin: 0 0 14px;
+            color: #cbcef6;
+            font-size: 10.5px;
+            font-weight: 600;
+            letter-spacing: 1.7px;
+            text-transform: uppercase;
+        }
+
+        .login-eyebrow::before {
+            content: "";
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #6ee7b7;
+            box-shadow: 0 0 0 5px rgba(110, 231, 183, 0.14);
+            flex-shrink: 0;
+        }
+
+        .login-story h2 {
+            margin: 0 0 14px;
+            font-family: 'Plus Jakarta Sans', 'IBM Plex Sans', system-ui, sans-serif;
+            font-size: clamp(28px, 2.75vw, 40px);
+            font-weight: 600;
+            line-height: 1.24;
+            letter-spacing: -0.7px;
+            color: #ffffff;
+        }
+
+        .login-story h2 em {
+            font-style: normal;
+            color: #b4b8ff;
+        }
+
+        .login-story-sub {
+            margin: 0;
+            width: 100%;
+            color: #d6d9f4;
+            font-size: 13.5px;
+            line-height: 1.7;
+        }
+
+        /* Artwork Orbit + Document SVG + Floating Pill (Sejajar Rata Kiri dengan Teks) */
+        .login-art {
+            position: relative;
+            width: 100%;
+            margin: 22px 0 0;
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        .login-art-stage {
+            position: relative;
+            width: 100%;
+            height: 176px;
+        }
+
+        .login-orbit {
+            position: absolute;
+            left: 46%;
+            top: 50%;
+            border-radius: 50%;
+            border: 1px solid #ffffff16;
+            pointer-events: none;
+        }
+
+        .login-orbit-outer {
+            width: 370px;
+            height: 180px;
+            transform: translate(-50%, -50%) rotate(-15deg);
+        }
+
+        .login-orbit-inner {
+            width: 300px;
+            height: 144px;
+            border-color: #ffffff10;
+            transform: translate(-50%, -50%) rotate(-15deg);
+        }
+
+        .login-art svg.login-art-svg {
+            position: relative;
+            z-index: 1;
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .login-spark {
+            position: absolute;
+            z-index: 2;
+            color: #6ee7b7;
+            font-weight: 700;
+            font-size: 16px;
+            line-height: 1;
+            user-select: none;
+        }
+
+        .login-spark-a {
+            top: 14px;
+            right: 76px;
+        }
+
+        .login-spark-b {
+            bottom: 24px;
+            left: 16px;
+            font-size: 13px;
+            opacity: 0.78;
+        }
+
+        .login-art-note {
+            position: relative;
+            z-index: 3;
+            width: 100%;
+            margin-top: 6px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 11px 15px;
+            border-radius: 10px;
+            background: #2c3075;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            color: #e4e6fa;
+            font-size: 11.5px;
+            line-height: 1.5;
+            box-shadow: 0 12px 28px rgba(17, 19, 54, 0.3);
+        }
+
+        .login-art-note-badge {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: #2ab57d;
+            color: #ffffff;
+            display: grid;
+            place-items: center;
+            flex: 0 0 22px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        /* Right Form Panel (#f4f5f8 Admin Body Background) */
+        .login-main {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-width: 0;
+            padding: 44px 48px 24px;
+            background: #f4f5f8;
+        }
+
+        .login-form-wrap {
+            width: 100%;
+            max-width: 400px;
+            margin: auto 0;
+            padding: 16px 0 32px;
+        }
+
+        .login-portal-row {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            font-size: 0.82rem;
+            gap: 12px;
+            margin-bottom: 18px;
+            flex-wrap: wrap;
+        }
+
+        .login-portal-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 5px 11px;
+            border: 1px solid rgba(81, 86, 190, 0.28);
+            border-radius: 6px;
+            background: rgba(81, 86, 190, 0.12);
+            color: #3c409c;
+            font-size: 11px;
             font-weight: 600;
-            color: #334155;
+            letter-spacing: 0.2px;
+        }
+
+        .login-portal-label::before {
+            content: "";
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #5156be;
+        }
+
+        .login-home-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            color: #595e70;
+            font-size: 12px;
+            font-weight: 500;
+            text-decoration: none;
+            transition: color 0.15s ease;
+        }
+
+        .login-home-link:hover {
+            color: #5156be;
+        }
+
+        .login-main h1 {
+            margin: 0 0 8px;
+            font-family: 'Plus Jakarta Sans', 'IBM Plex Sans', system-ui, sans-serif;
+            font-size: clamp(28px, 2.5vw, 34px);
+            font-weight: 700;
+            line-height: 1.25;
+            letter-spacing: -1px;
+            color: #2b303a;
+        }
+
+        .login-intro {
+            margin: 0 0 28px;
+            color: #595e70;
+            font-size: 13px;
+            line-height: 1.7;
+        }
+
+        .login-alert {
+            margin-bottom: 20px;
+            border-radius: 8px;
+            font-size: 12.5px;
+            line-height: 1.5;
+            padding: 11px 36px 11px 14px;
+        }
+
+        .login-field {
+            margin-bottom: 18px;
+        }
+
+        .login-field > label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #495057;
+        }
+
+        .login-field input[type="email"],
+        .login-field input[type="password"],
+        .login-field input[type="text"] {
+            display: block;
+            width: 100%;
+            height: 50px;
+            padding: 12px 14px;
+            border: 1px solid #ced4da;
+            border-radius: 8px;
+            background: #ffffff;
+            color: #495057;
+            font-family: inherit;
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .login-field input::placeholder {
+            color: #8f95a5;
+            font-size: 13px;
+        }
+
+        .login-field input:focus {
+            border-color: #5156be;
+            box-shadow: 0 0 0 0.2rem rgba(81, 86, 190, 0.2);
+        }
+
+        .login-pw-wrap {
+            position: relative;
+        }
+
+        .login-pw-wrap input {
+            padding-right: 46px !important;
+        }
+
+        .login-pw-toggle {
+            position: absolute;
+            top: 50%;
+            right: 8px;
+            transform: translateY(-50%);
+            width: 34px;
+            height: 34px;
+            border: 0;
+            border-radius: 6px;
+            background: transparent;
+            color: #595e70;
+            display: grid;
+            place-items: center;
             cursor: pointer;
+            padding: 0;
+            transition: color 0.15s ease, background-color 0.15s ease;
         }
 
-        .demo-toggle-btn:hover {
-            color: var(--base-700);
+        .login-pw-toggle:hover {
+            color: #5156be;
+            background: #f3f3f9;
         }
 
-        .demo-roles-grid {
+        .login-options {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-top: 6px;
+        }
+
+        .login-remember {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            margin: 0;
+            font-size: 12.5px;
+            color: #495057;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .login-remember input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            accent-color: #5156be;
+            cursor: pointer;
+            margin: 0;
+        }
+
+        .login-submit {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            min-height: 50px;
+            margin-top: 24px;
+            padding: 12px 18px;
+            border: 1px solid #5156be;
+            border-radius: 8px;
+            background: #5156be;
+            color: #ffffff;
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(81, 86, 190, 0.28);
+            transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+        }
+
+        .login-submit:hover {
+            background: #4549a2;
+            border-color: #4549a2;
+        }
+
+        .login-submit:active {
+            transform: translateY(1px);
+        }
+
+        .login-account-note {
+            margin-top: 24px;
+            padding-top: 20px;
+            border-top: 1px solid #e9e9ef;
+            color: #595e70;
+            font-size: 11.5px;
+            line-height: 1.6;
+        }
+
+        .login-demo-details {
+            margin-top: 12px;
+        }
+
+        .login-demo-details summary {
+            list-style: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: #5156be;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .login-demo-details summary::-webkit-details-marker {
+            display: none;
+        }
+
+        .login-demo-details summary::after {
+            content: "▾";
+            font-size: 11px;
+            transition: transform 0.15s ease;
+        }
+
+        .login-demo-details[open] summary::after {
+            transform: rotate(180deg);
+        }
+
+        .login-demo-grid {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 0.5rem;
-            margin-top: 0.75rem;
+            gap: 8px;
+            margin-top: 12px;
         }
 
-        .role-fill-btn {
-            background-color: #f8fafc;
-            border: 1px solid #cbd5e1;
-            border-radius: 7px;
-            padding: 0.45rem 0.65rem;
+        .login-demo-btn {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 2px;
+            width: 100%;
+            padding: 9px 11px;
+            border: 1px solid #e2e4ec;
+            border-radius: 8px;
+            background: #ffffff;
+            color: #495057;
             text-align: left;
             cursor: pointer;
-            transition: background-color 0.15s ease, border-color 0.15s ease;
+            transition: border-color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .login-demo-btn:hover {
+            border-color: #5156be;
+            background: #f3f3f9;
+        }
+
+        .login-demo-btn strong {
+            font-size: 11.5px;
+            font-weight: 600;
+            color: #2b303a;
+        }
+
+        .login-demo-btn span {
+            font-size: 10.5px;
+            color: #595e70;
+            word-break: break-all;
+        }
+
+        .login-footer {
             width: 100%;
+            max-width: 400px;
+            margin-top: 16px;
+            color: #595e70;
+            font-size: 11px;
+            text-align: center;
         }
 
-        .role-fill-btn:hover,
-        .role-fill-btn.is-active {
-            background-color: #e6effa;
-            border-color: var(--base-500);
+        .login-submit:focus-visible,
+        .login-pw-toggle:focus-visible,
+        .login-demo-btn:focus-visible,
+        .login-home-link:focus-visible {
+            outline: 2px solid #5156be;
+            outline-offset: 2px;
         }
 
-        .role-fill-name {
-            display: block;
-            font-size: 0.78rem;
-            font-weight: 700;
-            color: var(--base-700);
-            line-height: 1.25;
-        }
-
-        .role-fill-email {
-            display: block;
-            font-size: 0.75rem;
-            color: #475569;
-            line-height: 1.25;
-        }
-
-        /* Alerts */
-        .alert-unipar-danger {
-            background-color: #fef2f2;
-            border: 1px solid #fecaca;
-            border-left: 4px solid #b91c1c;
-            color: #7f1d1d;
-            font-size: 0.84rem;
-            border-radius: 8px;
-            padding: 0.65rem 0.85rem;
-        }
-
-        .alert-unipar-info {
-            background-color: #eff6ff;
-            border: 1px solid #bfdbfe;
-            border-left: 4px solid #1d4ed8;
-            color: #1e3a8a;
-            font-size: 0.84rem;
-            border-radius: 8px;
-            padding: 0.65rem 0.85rem;
-        }
-
-        /* Compact Institutional Footer */
-        .unipar-footer {
-            background-color: var(--base-700);
-            color: #e2e8f0;
-            padding: 0.95rem 0;
-            border-top: 2px solid var(--accent-gold);
-            margin-top: auto;
-        }
-
-        .unipar-footer a {
-            color: #e2e8f0;
-            text-decoration: none;
-            font-size: 0.83rem;
-            font-weight: 500;
-        }
-
-        .unipar-footer a:hover {
-            color: #fde68a;
-        }
-
-        @media (max-width: 991.98px) {
-            .login-main {
-                padding: 1.25rem 0;
+        @media (max-width: 960px) {
+            .login-story {
+                padding: 36px 32px 28px;
             }
-            .auth-form-panel {
-                padding: 1.65rem 1.4rem;
+
+            .login-main {
+                padding: 36px 28px 24px;
+            }
+        }
+
+        @media (max-width: 767px) {
+            .login-layout {
+                grid-template-columns: 1fr;
+                min-height: auto;
+            }
+
+            .login-story {
+                padding: 28px 24px 28px;
+            }
+
+            .login-story-center {
+                max-width: 100%;
+                padding: 20px 0 0;
+            }
+
+            .login-art {
+                height: auto;
+                margin-top: 20px;
+            }
+
+            .login-main {
+                padding: 32px 20px 28px;
+            }
+
+            .login-form-wrap {
+                padding: 4px 0 20px;
+            }
+
+            .login-demo-grid {
+                grid-template-columns: 1fr;
             }
         }
     </style>
 </head>
-<body>
-
-    <!-- Top Navigation Bar -->
-    <nav class="navbar navbar-expand-lg navbar-dark unipar-navbar">
-        <div class="container px-3 px-lg-4">
-            <a class="navbar-brand" href="{{ route('home') }}">
-                <span class="brand-logo-wrap">
+<body class="portal-login">
+    <main class="login-layout">
+        <!-- Left Story Panel -->
+        <aside class="login-story" aria-label="Informasi Portal SIM-KERMA">
+            <a href="{{ route('home') }}" class="login-brand">
+                <div class="login-brand-logo">
                     <img src="{{ asset('images/logo-unipar.png') }}" alt="Logo Universitas Parna Raya">
-                </span>
-                <span>
-                    <span class="brand-title d-block">SIKERMA UNIPAR</span>
-                    <span class="brand-subtitle">Universitas Parna Raya</span>
-                </span>
+                </div>
+                <div class="login-brand-text">
+                    <span>Universitas Parna Raya</span>
+                    <strong>Portal SIM-KERMA</strong>
+                </div>
             </a>
 
-            <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#loginNavbar" aria-controls="loginNavbar" aria-expanded="false" aria-label="Toggle navigasi">
-                <span class="navbar-toggler-icon"></span>
-            </button>
+            <div class="login-story-center">
+                <div class="login-story-copy">
+                    <p class="login-eyebrow">Sistem Informasi Kerja Sama</p>
+                    <h2>Kelola setiap kerja sama<br>dalam <em>satu ruang terpadu.</em></h2>
+                    <p class="login-story-sub">
+                        Pengajuan dokumen MoU, MoA, dan IA, persetujuan berjenjang, serta pemantauan masa berlaku mitra dalam satu portal terintegrasi.
+                    </p>
+                </div>
 
-            <div class="collapse navbar-collapse" id="loginNavbar">
-                <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-1 mt-3 mt-lg-0">
-                    <li class="nav-item">
-                        <a class="nav-link" href="{{ route('home') }}#stats">Statistik</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="{{ route('home') }}#info">Kerja Sama</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="{{ route('home') }}#contact">Kontak</a>
-                    </li>
-                    <li class="nav-item ms-lg-2 mt-2 mt-lg-0">
-                        <a class="btn-nav-back" href="{{ route('home') }}">
-                            <i class="bi bi-arrow-left"></i>
-                            <span>Beranda</span>
-                        </a>
-                    </li>
-                </ul>
-            </div>
-        </div>
-    </nav>
+                <div class="login-art" aria-hidden="true">
+                    <div class="login-art-stage">
+                        <div class="login-orbit login-orbit-outer"></div>
+                        <div class="login-orbit login-orbit-inner"></div>
+                        <span class="login-spark login-spark-a">+</span>
+                        <span class="login-spark login-spark-b">+</span>
 
-    <!-- Clean Breadcrumb Strip -->
-    <div class="auth-breadcrumb-bar">
-        <div class="container px-3 px-lg-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
-            <nav aria-label="breadcrumb">
-                <ol class="breadcrumb mb-0" style="font-size: 0.84rem;">
-                    <li class="breadcrumb-item"><a href="{{ route('home') }}">Beranda</a></li>
-                    <li class="breadcrumb-item active" aria-current="page">Masuk</li>
-                </ol>
-            </nav>
-            <span class="unit-caption d-none d-sm-inline">Biro Kerja Sama &amp; Urusan Internasional (BKUI)</span>
-        </div>
-    </div>
+                        <svg class="login-art-svg" viewBox="0 0 400 175" preserveAspectRatio="xMinYMid meet" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <!-- Back Document Card -->
+                            <rect x="28" y="20" width="152" height="114" rx="12" fill="#2e337d" stroke="#a6aaf8" stroke-opacity="0.38" stroke-width="1.2"/>
+                            <rect x="44" y="38" width="56" height="8" rx="4" fill="#a6aaf8" fill-opacity="0.45"/>
+                            <rect x="44" y="54" width="100" height="6" rx="3" fill="#e5e7fc" fill-opacity="0.28"/>
+                            <rect x="44" y="67" width="80" height="6" rx="3" fill="#e5e7fc" fill-opacity="0.2"/>
 
-    <!-- Main Centered Split-Surface Login -->
-    <main class="login-main">
-        <div class="container px-3 px-lg-4">
-            <div class="auth-split-shell">
-                <div class="row g-0">
+                            <!-- Front Main Document Card -->
+                            <rect x="78" y="6" width="174" height="128" rx="14" fill="#FFFFFF" fill-opacity="0.98"/>
+                            <rect x="94" y="22" width="52" height="16" rx="8" fill="#EEF0FB"/>
+                            <text x="120" y="33" text-anchor="middle" fill="#5156BE" font-family="IBM Plex Sans, sans-serif" font-size="8.5" font-weight="700">MoU · MoA</text>
+                            <circle cx="228" cy="30" r="10" fill="#2AB57D"/>
+                            <path d="M223.5 30L226.5 33L232.5 27" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 
-                    <!-- Left Editorial Photo Panel -->
-                    <div class="col-lg-6 d-none d-lg-block">
-                        <div class="campus-editorial-panel">
-                            <div class="editorial-kicker">Universitas Parna Raya &middot; BKUI</div>
-                            <h1 class="editorial-title">Sistem Informasi Kerja Sama</h1>
-                            <p class="editorial-desc">
-                                Pengelolaan arsip naskah MoU, MoA, dan IA lintas unit kerja, peninjauan tim hukum, hingga pengesahan pimpinan institusi secara tertib dan terdokumentasi.
-                            </p>
-                            <div class="editorial-divider"></div>
-                            <div class="editorial-meta">
-                                <span><i class="bi bi-file-earmark-text"></i>MoU, MoA &amp; IA</span>
-                                <span><i class="bi bi-check2-circle"></i>Verifikasi Berjenjang</span>
-                                <span><i class="bi bi-shield-lock"></i>Akses Terkendali</span>
-                            </div>
-                        </div>
+                            <rect x="94" y="52" width="118" height="8" rx="4" fill="#232763" fill-opacity="0.88"/>
+                            <rect x="94" y="67" width="94" height="6" rx="3" fill="#595E70" fill-opacity="0.35"/>
+                            <rect x="94" y="80" width="108" height="6" rx="3" fill="#595E70" fill-opacity="0.25"/>
+
+                            <!-- Signature & Verification Stamp Bar -->
+                            <rect x="94" y="98" width="142" height="22" rx="7" fill="#F3F4FA"/>
+                            <path d="M104 111C109 104 114 114 119 107C123 102 127 111 133 108" stroke="#5156BE" stroke-width="1.8" stroke-linecap="round"/>
+                            <rect x="176" y="105" width="48" height="8" rx="4" fill="#6EE7B7"/>
+
+                            <!-- Floating Partner Chip -->
+                            <rect x="206" y="84" width="88" height="50" rx="10" fill="#1C2054" stroke="#6EE7B7" stroke-opacity="0.6" stroke-width="1.2"/>
+                            <circle cx="225" cy="103" r="7" fill="#A6AAF8" fill-opacity="0.28"/>
+                            <circle cx="225" cy="103" r="3" fill="#6EE7B7"/>
+                            <rect x="238" y="100" width="42" height="5" rx="2.5" fill="#E5E7FC"/>
+                            <rect x="218" y="118" width="58" height="5" rx="2.5" fill="#A6AAF8" fill-opacity="0.52"/>
+                        </svg>
                     </div>
 
-                    <!-- Right Focused Login Form Panel -->
-                    <div class="col-lg-6">
-                        <div class="auth-form-panel">
-                            <div class="form-header">
-                                <div class="form-crest">
-                                    <img src="{{ asset('images/logo-unipar.png') }}" alt="Logo UNIPAR">
-                                </div>
-                                <div>
-                                    <h2 class="form-header-title">Masuk ke SIKERMA</h2>
-                                    <p class="form-header-sub">Gunakan email dan kata sandi akun UNIPAR Anda.</p>
-                                </div>
-                            </div>
-
-                            @if (session('flash'))
-                                @php
-                                    $flashType = session('flash')['type'] ?? 'info';
-                                    $alertClass = $flashType === 'danger' ? 'alert-unipar-danger' : 'alert-unipar-info';
-                                @endphp
-                                <div class="alert {{ $alertClass }} alert-dismissible fade show mb-3" data-auto-dismiss="3500" role="alert">
-                                    <div class="d-flex align-items-start gap-2">
-                                        <i class="bi {{ $flashType === 'danger' ? 'bi-exclamation-triangle-fill' : 'bi-info-circle-fill' }} mt-1"></i>
-                                        <div>{{ session('flash')['msg'] }}</div>
-                                    </div>
-                                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
-                                </div>
-                            @endif
-
-                            @if ($errors->any())
-                                <div class="alert alert-unipar-danger mb-3" role="alert">
-                                    <div class="d-flex align-items-center gap-2">
-                                        <i class="bi bi-exclamation-octagon-fill"></i>
-                                        <span>{{ $errors->first() }}</span>
-                                    </div>
-                                </div>
-                            @endif
-
-                            <form method="POST" action="{{ route('login.post') }}" novalidate>
-                                @csrf
-
-                                <div class="mb-3">
-                                    <label for="email" class="form-label form-label-unipar">Email Institusi</label>
-                                    <div class="input-group input-group-unipar">
-                                        <span class="input-group-text"><i class="bi bi-envelope"></i></span>
-                                        <input type="email"
-                                               class="form-control @error('email') is-invalid @enderror"
-                                               id="email"
-                                               name="email"
-                                               value="{{ old('email') }}"
-                                               placeholder="nama@unipar.ac.id"
-                                               autocomplete="username"
-                                               required
-                                               autofocus>
-                                    </div>
-                                </div>
-
-                                <div class="mb-3">
-                                    <label for="password" class="form-label form-label-unipar">Kata Sandi</label>
-                                    <div class="input-group input-group-unipar">
-                                        <span class="input-group-text"><i class="bi bi-lock"></i></span>
-                                        <input type="password"
-                                               class="form-control @error('password') is-invalid @enderror"
-                                               id="password"
-                                               name="password"
-                                               placeholder="Masukkan kata sandi"
-                                               autocomplete="current-password"
-                                               required>
-                                        <button type="button"
-                                                class="btn btn-eye-toggle"
-                                                id="togglePasswordBtn"
-                                                aria-label="Tampilkan atau sembunyikan kata sandi">
-                                            <i class="bi bi-eye" id="togglePasswordIcon"></i>
-                                        </button>
-                                    </div>
-                                </div>
-
-                                <div class="d-flex align-items-center justify-content-between mb-3">
-                                    <div class="form-check">
-                                        <input class="form-check-input" type="checkbox" id="remember" name="remember" checked>
-                                        <label class="form-check-label" for="remember" style="font-size: 0.84rem; color: #334155;">
-                                            Ingat sesi saya
-                                        </label>
-                                    </div>
-                                    <a href="{{ route('home') }}#contact" class="help-link-quiet">Kendala akses? Hubungi BKUI</a>
-                                </div>
-
-                                <div class="d-grid">
-                                    <button type="submit" class="btn btn-login-submit">
-                                        <i class="bi bi-box-arrow-in-right me-2"></i>Masuk ke SIKERMA
-                                    </button>
-                                </div>
-                            </form>
-
-                            <!-- Collapsible Demo Account Drawer for Testing -->
-                            <div class="demo-drawer-wrap">
-                                <button class="demo-toggle-btn"
-                                        type="button"
-                                        id="demoToggleBtn"
-                                        data-bs-toggle="collapse"
-                                        data-bs-target="#demoAccountDrawer"
-                                        aria-expanded="false"
-                                        aria-controls="demoAccountDrawer">
-                                    <span><i class="bi bi-key me-1"></i>Gunakan Akun Demo Pengujian</span>
-                                    <i class="bi bi-chevron-down" id="demoToggleChevron"></i>
-                                </button>
-
-                                <div class="collapse" id="demoAccountDrawer">
-                                    <div class="demo-roles-grid">
-                                        <button type="button"
-                                                class="role-fill-btn"
-                                                data-role-name="Admin BKUI"
-                                                onclick="fillCredential('admin@unipar.ac.id', 'admin123', this)">
-                                            <span class="role-fill-name">Admin BKUI</span>
-                                            <span class="role-fill-email">admin@unipar.ac.id</span>
-                                        </button>
-                                        <button type="button"
-                                                class="role-fill-btn"
-                                                data-role-name="Pengusul / Unit"
-                                                onclick="fillCredential('unit@unipar.ac.id', 'unit123', this)">
-                                            <span class="role-fill-name">Pengusul / Unit</span>
-                                            <span class="role-fill-email">unit@unipar.ac.id</span>
-                                        </button>
-                                        <button type="button"
-                                                class="role-fill-btn"
-                                                data-role-name="Tim Legal"
-                                                onclick="fillCredential('legal@unipar.ac.id', 'legal123', this)">
-                                            <span class="role-fill-name">Tim Legal</span>
-                                            <span class="role-fill-email">legal@unipar.ac.id</span>
-                                        </button>
-                                        <button type="button"
-                                                class="role-fill-btn"
-                                                data-role-name="Rektorat"
-                                                onclick="fillCredential('rektor@unipar.ac.id', 'rektor123', this)">
-                                            <span class="role-fill-name">Pimpinan / Rektorat</span>
-                                            <span class="role-fill-email">rektor@unipar.ac.id</span>
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-
-                        </div>
+                    <div class="login-art-note">
+                        <span class="login-art-note-badge">✓</span>
+                        <span>Terhubung langsung dengan basis data mitra, alur persetujuan, dan pengingat masa berlaku.</span>
                     </div>
-
                 </div>
             </div>
-        </div>
-    </main>
+        </aside>
 
-    <!-- Compact Footer -->
-    <footer class="unipar-footer">
-        <div class="container px-3 px-lg-4 d-flex align-items-center justify-content-center">
-            <div class="d-flex align-items-center gap-2 text-center">
-                <img src="{{ asset('images/logo-unipar.png') }}" alt="Logo UNIPAR" width="24" height="24" style="background: #ffffff; border-radius: 5px; padding: 2px; object-fit: contain;">
-                <span style="font-size: 0.82rem; font-weight: 500;">
-                    &copy; {{ date('Y') }} Universitas Parna Raya &middot; Biro Kerja Sama &amp; Urusan Internasional
-                </span>
+        <!-- Right Form Panel -->
+        <section class="login-main" aria-label="Formulir Masuk">
+            <div class="login-form-wrap">
+                <div class="login-portal-row">
+                    <span class="login-portal-label">Portal SIM-KERMA</span>
+                    <a href="{{ route('home') }}" class="login-home-link">← Kembali ke Beranda</a>
+                </div>
+
+                <h1>Selamat datang.</h1>
+                <p class="login-intro">
+                    Masuk dengan akun universitas untuk mengakses dasbor dan pengelolaan dokumen kerja sama.
+                </p>
+
+                @php
+                    $flashMsg = session('flash.msg') ?? session('flash.message');
+                @endphp
+
+                @if(session('flash') && filled($flashMsg))
+                    <div class="alert alert-{{ session('flash.type', 'info') }} alert-dismissible fade show login-alert" role="alert" data-auto-dismiss="3500">
+                        {{ $flashMsg }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
+                    </div>
+                @endif
+
+                @if($errors->any())
+                    <div class="alert alert-danger alert-dismissible fade show login-alert" role="alert">
+                        {{ $errors->first() }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
+                    </div>
+                @endif
+
+                <form action="{{ route('login.post') }}" method="POST" novalidate>
+                    @csrf
+
+                    <div class="login-field">
+                        <label for="email">Email Universitas</label>
+                        <input
+                            type="email"
+                            id="email"
+                            name="email"
+                            value="{{ old('email') }}"
+                            placeholder="nama@unipar.ac.id"
+                            autocomplete="email"
+                            required
+                            autofocus
+                        >
+                    </div>
+
+                    <div class="login-field">
+                        <label for="password">Kata Sandi</label>
+                        <div class="login-pw-wrap">
+                            <input
+                                type="password"
+                                id="password"
+                                name="password"
+                                placeholder="Masukkan kata sandi"
+                                autocomplete="current-password"
+                                required
+                            >
+                            <button
+                                type="button"
+                                class="login-pw-toggle"
+                                id="togglePasswordBtn"
+                                aria-label="Tampilkan kata sandi"
+                                title="Tampilkan / sembunyikan kata sandi"
+                            >
+                                <svg id="eyeIconShow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                                    <circle cx="12" cy="12" r="3"/>
+                                </svg>
+                                <svg id="eyeIconHide" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden>
+                                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                                    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                                    <line x1="1" y1="1" x2="23" y2="23"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="login-options">
+                        <label class="login-remember">
+                            <input type="checkbox" name="remember" value="1" {{ old('remember') ? 'checked' : '' }}>
+                            <span>Ingat sesi saya</span>
+                        </label>
+                    </div>
+
+                    <button type="submit" class="login-submit">
+                        <span>Masuk</span>
+                        <span aria-hidden="true">→</span>
+                    </button>
+                </form>
+
+                <div class="login-account-note">
+                    Akses dikelola oleh pengelola sistem kerja sama Universitas Parna Raya.
+
+                    <details class="login-demo-details">
+                        <summary>Akun Demo Pengujian</summary>
+                        <div class="login-demo-grid">
+                            <button type="button" class="login-demo-btn" data-demo-email="admin@unipar.ac.id" data-demo-pass="admin123">
+                                <strong>Admin Kerja Sama</strong>
+                                <span>admin@unipar.ac.id</span>
+                            </button>
+                            <button type="button" class="login-demo-btn" data-demo-email="unit@unipar.ac.id" data-demo-pass="unit123">
+                                <strong>Unit Pengusul</strong>
+                                <span>unit@unipar.ac.id</span>
+                            </button>
+                            <button type="button" class="login-demo-btn" data-demo-email="legal@unipar.ac.id" data-demo-pass="legal123">
+                                <strong>Bagian Hukum / Legal</strong>
+                                <span>legal@unipar.ac.id</span>
+                            </button>
+                            <button type="button" class="login-demo-btn" data-demo-email="rektor@unipar.ac.id" data-demo-pass="rektor123">
+                                <strong>Pimpinan / Rektorat</strong>
+                                <span>rektor@unipar.ac.id</span>
+                            </button>
+                        </div>
+                    </details>
+                </div>
             </div>
-        </div>
-    </footer>
+
+            <footer class="login-footer">
+                &copy; {{ date('Y') }} Universitas Parna Raya Manado &middot; SIM-KERMA
+            </footer>
+        </section>
+    </main>
 
     <script src="{{ asset('partial/libs/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
     <script>
         (function () {
+            const passwordInput = document.getElementById('password');
             const toggleBtn = document.getElementById('togglePasswordBtn');
-            const pwdInput = document.getElementById('password');
-            const toggleIcon = document.getElementById('togglePasswordIcon');
+            const eyeShow = document.getElementById('eyeIconShow');
+            const eyeHide = document.getElementById('eyeIconHide');
+            const emailInput = document.getElementById('email');
 
-            if (toggleBtn && pwdInput && toggleIcon) {
+            if (toggleBtn && passwordInput) {
                 toggleBtn.addEventListener('click', function () {
-                    const isHidden = pwdInput.getAttribute('type') === 'password';
-                    pwdInput.setAttribute('type', isHidden ? 'text' : 'password');
-                    toggleIcon.classList.toggle('bi-eye', !isHidden);
-                    toggleIcon.classList.toggle('bi-eye-slash', isHidden);
+                    const isHidden = passwordInput.type === 'password';
+                    passwordInput.type = isHidden ? 'text' : 'password';
+                    toggleBtn.setAttribute('aria-label', isHidden ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+                    if (eyeShow && eyeHide) {
+                        eyeShow.hidden = isHidden;
+                        eyeHide.hidden = !isHidden;
+                    }
                 });
             }
 
-            const demoDrawer = document.getElementById('demoAccountDrawer');
-            const demoChevron = document.getElementById('demoToggleChevron');
-            if (demoDrawer && demoChevron) {
-                demoDrawer.addEventListener('shown.bs.collapse', function () {
-                    demoChevron.classList.replace('bi-chevron-down', 'bi-chevron-up');
+            document.querySelectorAll('[data-demo-email]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    if (emailInput) {
+                        emailInput.value = btn.getAttribute('data-demo-email') || '';
+                    }
+                    if (passwordInput) {
+                        passwordInput.value = btn.getAttribute('data-demo-pass') || '';
+                    }
+                    if (emailInput) {
+                        emailInput.focus();
+                    }
                 });
-                demoDrawer.addEventListener('hidden.bs.collapse', function () {
-                    demoChevron.classList.replace('bi-chevron-up', 'bi-chevron-down');
-                });
-            }
+            });
 
-            document.querySelectorAll('.alert[data-auto-dismiss]').forEach(function (alertEl) {
-                const delay = parseInt(alertEl.getAttribute('data-auto-dismiss') || '3500', 10);
-                if (isNaN(delay) || delay <= 0) return;
-                let timerId = null;
-                const scheduleClose = function () {
-                    timerId = setTimeout(function () {
-                        if (typeof bootstrap !== 'undefined' && bootstrap.Alert) {
-                            const inst = bootstrap.Alert.getInstance ? bootstrap.Alert.getInstance(alertEl) : null;
-                            (inst || new bootstrap.Alert(alertEl)).close();
-                        } else {
-                            alertEl.classList.remove('show');
-                            setTimeout(function () { alertEl.remove(); }, 200);
-                        }
-                    }, delay);
-                };
-                alertEl.addEventListener('mouseenter', function () {
-                    if (timerId) { clearTimeout(timerId); timerId = null; }
-                });
-                alertEl.addEventListener('mouseleave', scheduleClose);
-                scheduleClose();
+            document.querySelectorAll('[data-auto-dismiss]').forEach(function (el) {
+                const ms = parseInt(el.getAttribute('data-auto-dismiss'), 10);
+                if (!ms) return;
+                setTimeout(function () {
+                    if (window.bootstrap && window.bootstrap.Alert) {
+                        const instance = window.bootstrap.Alert.getInstance(el) || new window.bootstrap.Alert(el);
+                        instance.close();
+                    } else {
+                        el.remove();
+                    }
+                }, ms);
             });
         })();
-
-        function fillCredential(email, password, btnEl) {
-            const emailInput = document.getElementById('email');
-            const pwdInput = document.getElementById('password');
-            if (emailInput) emailInput.value = email;
-            if (pwdInput) pwdInput.value = password;
-
-            document.querySelectorAll('.role-fill-btn').forEach(function (el) {
-                el.classList.remove('is-active');
-            });
-            if (btnEl) {
-                btnEl.classList.add('is-active');
-            }
-        }
     </script>
 </body>
 </html>

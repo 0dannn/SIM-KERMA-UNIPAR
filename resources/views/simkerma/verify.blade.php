@@ -20,7 +20,7 @@
             'color' => '#0284c7',
             'alert_class' => 'alert-info',
             'alert_heading' => 'Naskah Draf Sedang Ditelaah Pimpinan Rektorat',
-            'alert_desc' => 'Dokumen draf kemitraan ini telah disematkan stempel QR Code resmi dan sedang dalam penelaahan substansi & manfaat oleh pimpinan Universitas Parna Raya.'
+            'alert_desc' => 'Dokumen draf kemitraan ini terdaftar resmi dalam sistem dan sedang dalam penelaahan substansi & manfaat oleh pimpinan Universitas Parna Raya.'
         ],
         'LEGAL_REVIEW' => [
             'badge_text' => 'SEDANG DI-REVIEW (DALAM TELAAH HUKUM)',
@@ -50,7 +50,7 @@
             'color' => '#2563eb',
             'alert_class' => 'alert-primary',
             'alert_heading' => 'Naskah Draf Lolos Verifikasi & Data Pokok Dikunci',
-            'alert_desc' => 'Pemeriksaan hukum & telaah kelayakan telah disetujui oleh Tim Legal. Isi pokok naskah telah dikunci agar tetap konsisten saat dicetak. Naskah fisik cetak ber-QR code ini siap ditandatangani basah dan dibubuhi meterai Rp10.000 oleh Rektor dan Pimpinan Mitra.'
+            'alert_desc' => 'Pemeriksaan hukum & telaah kelayakan telah disetujui oleh Tim Legal. Isi pokok naskah telah dikunci agar tetap konsisten saat dicetak. Naskah siap dicetak, ditandatangani basah, dan dibubuhi meterai Rp10.000 oleh Rektor dan Pimpinan Mitra.'
         ],
         'APPROVED' => [
             'badge_text' => 'TERVERIFIKASI LEGAL (SIAP PENANDATANGANAN FISIK)',
@@ -60,7 +60,7 @@
             'color' => '#2563eb',
             'alert_class' => 'alert-primary',
             'alert_heading' => 'Naskah Draf Disetujui & Data Pokok Dikunci',
-            'alert_desc' => 'Pemeriksaan hukum telah selesai dan disetujui. Isi pokok naskah telah dikunci. Naskah fisik cetak ber-QR code ini siap ditandatangani basah dan ditempeli meterai di hadapan pimpinan kedua belah pihak.'
+            'alert_desc' => 'Pemeriksaan hukum telah selesai dan disetujui. Isi pokok naskah telah dikunci. Naskah siap dicetak, ditandatangani basah, dan ditempeli meterai di hadapan pimpinan kedua belah pihak.'
         ],
         'ACTIVE' => [
             'badge_text' => 'AKTIF / SAH (BERLAKU RESMI & BERMETERAI)',
@@ -325,23 +325,28 @@
                             </div>
                         </div>
 
-                        @if (!empty($document->docx_path) || !empty($document->draft_file))
+                        @php
+                            $hasVerifyDocx = !empty($document->docx_path) && file_exists(public_path($document->docx_path));
+                            $hasVerifyPdf = !empty($document->draft_file) && file_exists(public_path($document->draft_file));
+                        @endphp
                         <div class="col-12 border-top pt-2">
-                            <div class="field-label">Naskah Resmi Dokumen Kerja Sama:</div>
+                            <div class="field-label">Naskah &amp; QR Verifikasi Dokumen:</div>
                             <div class="d-flex flex-wrap gap-2 mt-2">
-                                @if (!empty($document->docx_path) && file_exists(public_path($document->docx_path)))
+                                @if ($hasVerifyDocx)
                                     <a href="{{ asset($document->docx_path) }}" class="btn btn-outline-primary btn-sm py-1 px-3 fw-bold shadow-sm" download>
-                                        <i class="bi bi-file-earmark-word-fill me-1 text-primary"></i> Unduh Naskah Word Ber-QR Code (.docx)
+                                        <i class="bi bi-file-earmark-word-fill me-1 text-primary"></i> Unduh Naskah Word (.docx)
                                     </a>
                                 @endif
-                                @if (!empty($document->draft_file) && file_exists(public_path($document->draft_file)))
+                                @if ($hasVerifyPdf)
                                     <a href="{{ asset($document->draft_file) }}" target="_blank" class="btn btn-outline-danger btn-sm py-1 px-3 fw-bold shadow-sm">
                                         <i class="bi bi-file-earmark-pdf-fill me-1 text-danger"></i> Buka / Unduh Naskah Resmi (.pdf)
                                     </a>
                                 @endif
+                                <a href="{{ route('simkerma.verify.qr', ['reg_id' => $regId]) }}" class="btn btn-outline-dark btn-sm py-1 px-3 fw-bold shadow-sm">
+                                    <i class="bi bi-qr-code me-1"></i> Unduh Gambar QR (.png)
+                                </a>
                             </div>
                         </div>
-                        @endif
                     </div>
                 </div>
 

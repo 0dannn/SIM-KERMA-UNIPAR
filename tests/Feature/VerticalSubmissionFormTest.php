@@ -124,70 +124,35 @@ class VerticalSubmissionFormTest extends TestCase
     }
 
     /**
-     * Test penempatan QR Code di bagian ujung kanan bawah halaman terakhir dokumen
-     * serta dukungan ukuran kertas A4 dan F4 (Folio).
+     * Test pembuatan gambar QR Code PNG resmi & endpoint unduhan publik /verify/{reg_id}/qr.png.
      */
-    public function test_qr_code_placement_and_paper_size_a4_and_f4(): void
+    public function test_qr_code_png_generation_and_public_download_endpoint(): void
     {
-        $payloadF4 = [
-            'title' => 'Pengujian Kerja Sama Format Kertas F4 (Folio)',
+        $payload = [
+            'title' => 'Pengujian Unduhan QR Code Verifikasi Publik',
             'doc_type' => 'MoU',
-            'paper_size' => 'F4',
             'parent_mou' => '-',
             'unit' => 'Program Studi Teknik Informatika',
-            'partner_name' => 'PT Mitra Pengujian F4',
+            'partner_name' => 'PT Mitra Pengujian QR PNG',
             'category' => 'DUDI / Swasta',
-            'scope' => 'Uji coba penempatan QR Code pada kertas F4',
+            'scope' => 'Uji coba pembuatan & unduhan QR Code PNG verifikasi',
             'validity' => '1 Tahun',
         ];
 
-        $response = $this->post(route('simkerma.store-jalur1'), $payloadF4);
+        $response = $this->post(route('simkerma.store-jalur1'), $payload);
         $response->assertStatus(302);
 
-        $doc = Document::where('partner_name', 'PT Mitra Pengujian F4')->first();
+        $doc = Document::where('partner_name', 'PT Mitra Pengujian QR PNG')->first();
         $this->assertNotNull($doc);
-        $this->assertEquals('F4', $doc->paper_size);
+        $this->assertEquals('A4', $doc->paper_size);
 
-        $stampService = app(\App\Services\DocxQrStampService::class);
+        $qrService = app(\App\Services\DocxQrStampService::class);
+        $pngBinary = $qrService->generateQrCodePng(route('simkerma.verify', ['reg_id' => $doc->reg_id]), 320, $doc->reg_id);
+        $this->assertStringStartsWith("\x89PNG\r\n\x1a\n", $pngBinary);
 
-        // 1. Uji Stempel pada Kertas F4
-        $resF4 = $stampService->stampMoU($doc, null, 'F4');
-        $this->assertTrue($resF4['success']);
-        $this->assertEquals('F4', $resF4['paper_size']);
-        $this->assertFileExists(public_path($resF4['docx_path']));
-
-        // Periksa OpenXML berkas Word F4
-        $zipF4 = new \ZipArchive();
-        $this->assertTrue($zipF4->open(public_path($resF4['docx_path'])));
-        $xmlF4 = $zipF4->getFromName('word/document.xml');
-        $zipF4->close();
-
-        // Verifikasi dimensi kertas F4 (12189 x 18708 dxa)
-        $this->assertStringContainsString('w:w="12189"', $xmlF4);
-        $this->assertStringContainsString('w:h="18708"', $xmlF4);
-
-        // Verifikasi penempatan QR Code di ujung kanan bawah (relativeFrom="margin", align right & bottom)
-        $this->assertStringContainsString('<wp:positionH relativeFrom="margin"><wp:align>right</wp:align></wp:positionH>', $xmlF4);
-        $this->assertStringContainsString('<wp:positionV relativeFrom="margin"><wp:align>bottom</wp:align></wp:positionV>', $xmlF4);
-
-        // 2. Uji Stempel pada Kertas A4
-        $resA4 = $stampService->stampMoU($doc, null, 'A4');
-        $this->assertTrue($resA4['success']);
-        $this->assertEquals('A4', $resA4['paper_size']);
-        $this->assertFileExists(public_path($resA4['docx_path']));
-
-        $zipA4 = new \ZipArchive();
-        $this->assertTrue($zipA4->open(public_path($resA4['docx_path'])));
-        $xmlA4 = $zipA4->getFromName('word/document.xml');
-        $zipA4->close();
-
-        // Verifikasi dimensi kertas A4 (11906 x 16838 dxa)
-        $this->assertStringContainsString('w:w="11906"', $xmlA4);
-        $this->assertStringContainsString('w:h="16838"', $xmlA4);
-
-        // Verifikasi penempatan QR Code di ujung kanan bawah
-        $this->assertStringContainsString('<wp:positionH relativeFrom="margin"><wp:align>right</wp:align></wp:positionH>', $xmlA4);
-        $this->assertStringContainsString('<wp:positionV relativeFrom="margin"><wp:align>bottom</wp:align></wp:positionV>', $xmlA4);
+        $downloadResponse = $this->get(route('simkerma.verify.qr', ['reg_id' => $doc->reg_id]));
+        $downloadResponse->assertStatus(200);
+        $downloadResponse->assertHeader('Content-Type', 'image/png');
     }
 
     /**
@@ -217,10 +182,10 @@ class VerticalSubmissionFormTest extends TestCase
     }
 
     /**
-     * Test naskah draf PDF yang diunggah oleh user langsung distempel QR Code
-     * di ujung kanan bawah halaman terakhir dokumen pada saat SUBMIT (bukan menggunakan template bawaan).
+     * Test naskah draf PDF yang diunggah user tetap utuh apa adanya saat SUBMIT (tanpa modifikasi/stempel otomatis)
+     * dan pengajuan dengan unggahan PDF baru tetap tersimpan bersih.
      */
-    public function test_user_uploaded_pdf_is_stamped_at_bottom_right_of_last_page_on_submit(): void
+    public function test_user_uploaded_pdf_is_preserved_without_auto_stamp_on_submit(): void
     {
         // 1. Buat berkas PDF draf asli buatan user sebanyak 2 halaman
         $fpdf = new FPDF('P', 'mm', 'A4');
@@ -237,115 +202,85 @@ class VerticalSubmissionFormTest extends TestCase
         $payload = [
             'title' => 'Kerja Sama Draf Asli PDF Pengusul',
             'doc_type' => 'MoU',
-            'paper_size' => 'A4',
             'parent_mou' => '-',
             'unit' => 'Program Studi Teknik Informatika',
             'partner_name' => 'PT Pengusul Asli Digital',
             'category' => 'DUDI / Swasta',
-            'scope' => 'Uji coba stempel naskah PDF asli pengusul',
+            'scope' => 'Uji coba simpan naskah PDF asli pengusul tanpa stempel otomatis',
             'validity' => '1 Tahun',
             'draft_file' => $uploadedPdf,
         ];
 
-        // Buat draf
         $response = $this->post(route('simkerma.store-jalur1'), $payload);
         $response->assertStatus(302);
 
         $doc = Document::where('partner_name', 'PT Pengusul Asli Digital')->first();
         $this->assertNotNull($doc);
         $this->assertEquals('DRAFT', $doc->status);
-        $this->assertNotNull($doc->draft_file);
-        $this->assertFileExists(public_path($doc->draft_file));
+        $initialDraftPath = $doc->draft_file;
+        $this->assertFileExists(public_path($initialDraftPath));
 
-        // 2. Transisikan dari DRAFT ke REVIEW via SUBMIT
+        // 2. Transisikan dari DRAFT ke REVIEW via SUBMIT tanpa unggah file baru -> berkas asli tetap terjaga utuh
         $transitionResponse = $this->post(route('simkerma.transition'), [
             'doc_id' => $doc->doc_id,
             'event' => 'SUBMIT',
-            'paper_size' => 'A4',
             'notes' => 'Pengajuan naskah draf PDF asli untuk telaah legal pimpinan.',
         ]);
         $transitionResponse->assertStatus(302);
 
         $doc->refresh();
         $this->assertEquals('REVIEW', $doc->status);
-        $this->assertNotNull($doc->draft_file);
-        $this->assertFileExists(public_path($doc->draft_file));
+        $this->assertEquals($initialDraftPath, $doc->draft_file);
+        $this->assertEquals($originalPdfContent, file_get_contents(public_path($doc->draft_file)));
 
-        // Verifikasi dokumen yang distempel adalah file PDF hasil stempel dari naskah user
-        $stampedPath = public_path($doc->draft_file);
-        $this->assertStringEndsWith('.pdf', $stampedPath);
-        $this->assertFileExists(public_path($doc->qr_code_path));
-
-        // Gunakan FPDI untuk memverifikasi struktur PDF berstempel
         $fpdi = new Fpdi();
-        $pageCount = $fpdi->setSourceFile($stampedPath);
-        $this->assertEquals(2, $pageCount, 'Jumlah halaman naskah berstempel harus sama dengan naskah asli pengusul (2 halaman).');
-
-        // Pastikan ukuran halaman A4
-        $templateId1 = $fpdi->importPage(1);
-        $size1 = $fpdi->getTemplateSize($templateId1);
-        $this->assertEquals(210, round($size1['width']));
-        $this->assertEquals(297, round($size1['height']));
-
-        $templateId2 = $fpdi->importPage(2);
-        $size2 = $fpdi->getTemplateSize($templateId2);
-        $this->assertEquals(210, round($size2['width']));
-        $this->assertEquals(297, round($size2['height']));
+        $this->assertEquals(2, $fpdi->setSourceFile(public_path($doc->draft_file)));
     }
 
     /**
-     * Test naskah draf PDF dengan format kertas F4 (Folio 215 x 330 mm)
-     * stempel QR Code diposisikan dinamis di pojok kanan bawah halaman terakhir.
+     * Test pengajuan SUBMIT dengan unggahan berkas PDF pengganti (misal ukuran F4) tersimpan apa adanya.
      */
-    public function test_user_uploaded_f4_pdf_is_stamped_correctly(): void
+    public function test_submit_with_replacement_pdf_stores_file_directly(): void
     {
-        $fpdf = new FPDF('P', 'mm', [215, 330]);
-        $fpdf->AddPage();
-        $fpdf->SetFont('Arial', 'B', 14);
-        $fpdf->Cell(0, 10, 'Naskah Kertas F4 Halaman 1', 0, 1);
-        $originalF4Content = $fpdf->Output('S');
-
-        $uploadedPdf = UploadedFile::fake()->createWithContent('naskah_f4.pdf', $originalF4Content);
-
-        $payload = [
-            'title' => 'Kerja Sama Draf Asli PDF Ukuran F4',
-            'doc_type' => 'MoA / PKS',
-            'paper_size' => 'F4',
+        $createRes = $this->post(route('simkerma.store-jalur1'), [
+            'title' => 'Kerja Sama Penggantian Draf Saat Submit',
+            'doc_type' => 'MoU',
             'parent_mou' => '-',
             'unit' => 'Program Studi Sistem Informasi',
             'partner_name' => 'PT Folio Mandiri Sejahtera',
             'category' => 'DUDI / Swasta',
-            'scope' => 'Pengujian kertas F4',
+            'scope' => 'Pengujian unggah berkas draf pengganti saat SUBMIT',
             'validity' => '1 Tahun',
-            'draft_file' => $uploadedPdf,
-        ];
-
-        $response = $this->post(route('simkerma.store-jalur1'), $payload);
-        $response->assertStatus(302);
+        ]);
+        $createRes->assertStatus(302);
 
         $doc = Document::where('partner_name', 'PT Folio Mandiri Sejahtera')->first();
         $this->assertNotNull($doc);
 
+        $fpdf = new FPDF('P', 'mm', [215, 330]);
+        $fpdf->AddPage();
+        $fpdf->SetFont('Arial', 'B', 14);
+        $fpdf->Cell(0, 10, 'Naskah Kertas F4 Pengusul', 0, 1);
+        $replacementContent = $fpdf->Output('S');
+        $replacementPdf = UploadedFile::fake()->createWithContent('naskah_pengganti.pdf', $replacementContent);
+
         $transitionResponse = $this->post(route('simkerma.transition'), [
             'doc_id' => $doc->doc_id,
             'event' => 'SUBMIT',
-            'paper_size' => 'F4',
-            'notes' => 'Pengajuan naskah draf F4.',
+            'draft_file' => $replacementPdf,
+            'notes' => 'Pengajuan naskah dengan unggahan PDF baru.',
         ]);
         $transitionResponse->assertStatus(302);
 
         $doc->refresh();
         $this->assertEquals('REVIEW', $doc->status);
-
-        $stampedPath = public_path($doc->draft_file);
-        $this->assertFileExists($stampedPath);
+        $this->assertFileExists(public_path($doc->draft_file));
+        $this->assertEquals($replacementContent, file_get_contents(public_path($doc->draft_file)));
 
         $fpdi = new Fpdi();
-        $pageCount = $fpdi->setSourceFile($stampedPath);
-        $this->assertEquals(1, $pageCount);
-
-        $templateId = $fpdi->importPage(1);
-        $size = $fpdi->getTemplateSize($templateId);
+        $this->assertEquals(1, $fpdi->setSourceFile(public_path($doc->draft_file)));
+        $tpl = $fpdi->importPage(1);
+        $size = $fpdi->getTemplateSize($tpl);
         $this->assertEquals(215, round($size['width']));
         $this->assertEquals(330, round($size['height']));
     }

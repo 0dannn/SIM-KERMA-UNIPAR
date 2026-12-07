@@ -248,7 +248,7 @@
                         </div>
                     @endif
 
-                    <!-- FORM KHUSUS STATUS DRAFT (Persiapan Pengajuan & Stempel QR Code Otomatis) -->
+                    <!-- FORM KHUSUS STATUS DRAFT (Persiapan Pengajuan ke Pemeriksaan Legal) -->
                     @if ($doc->status === 'DRAFT')
                         @if ($canFsmEvent('SUBMIT'))
                         <div class="fsm-card-elevated mb-3">
@@ -257,21 +257,14 @@
                                     <i class="bi bi-send-check-fill fs-6"></i>
                                     <span>Persiapan Pengajuan ke Pemeriksaan Legal</span>
                                 </div>
-                                <span class="badge" style="background-color: #5156be; font-size: 0.65rem;">Stempel QR Otomatis</span>
+                                <span class="badge" style="background-color: #5156be; font-size: 0.65rem;">Pengajuan Draf</span>
                             </div>
                             <div class="card-body">
                                 <div class="text-muted mb-2" style="font-size: 0.74rem;">
-                                    Saat naskah diajukan, sistem otomatis membubuhkan <strong>stempel QR Code verifikasi</strong> pada pojok kanan bawah halaman terakhir draf PDF.
+                                    Saat naskah diajukan, berkas draf PDF diteruskan langsung apa adanya ke Tim Legal dan Pimpinan sesuai format aslinya untuk ditelaah.
                                 </div>
                                 <div class="row g-2">
-                                    <div class="col-sm-4">
-                                        <label class="form-label fw-bold text-dark mb-1" style="font-size: 0.75rem;">Ukuran Kertas Stempel:</label>
-                                        <select name="paper_size" class="form-select form-select-sm bg-white">
-                                            <option value="A4" {{ ($doc->paper_size ?: 'A4') === 'A4' ? 'selected' : '' }}>A4 (210 &times; 297 mm)</option>
-                                            <option value="F4" {{ $doc->paper_size === 'F4' ? 'selected' : '' }}>F4 / Folio (215 &times; 330 mm)</option>
-                                        </select>
-                                    </div>
-                                    <div class="col-sm-8">
+                                    <div class="col-12">
                                         <label class="form-label fw-bold text-dark mb-1" style="font-size: 0.75rem;">Unggah / Perbarui Draf Naskah (PDF, Opsional):</label>
                                         <input type="file" name="draft_file" class="form-control form-control-sm" accept=".pdf">
                                     </div>

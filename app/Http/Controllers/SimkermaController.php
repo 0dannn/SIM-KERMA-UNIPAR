@@ -889,30 +889,25 @@ class SimkermaController extends Controller
             $this->fsmService->transition($document, $event, $activeRole, $actorTitle, $notes, $additionalData);
 
             // Jika transisi SUBMIT (Pengajuan Draf ke Meja Pemeriksaan REVIEW Pimpinan):
-            // Pasangkan stempel QR Code dokumen ke naskah yang dikirim oleh pengusul (format PDF)
-            // di bagian ujung kanan bawah halaman terakhir dokumen (mendukung format kertas A4 dan F4).
+            // Simpan berkas draf (PDF/DOCX) yang diunggah pengusul apa adanya sesuai format asli.
             $stampSuccessMsg = '';
             if ($event === 'SUBMIT') {
-                $customPath = null;
-                if ($request->hasFile('draft_file')) {
-                    $uploadedFile = $request->file('draft_file');
-                    $customPath = $uploadedFile->getRealPath();
-                } elseif ($request->hasFile('draft_docx_file')) {
-                    $uploadedFile = $request->file('draft_docx_file');
-                    $customPath = $uploadedFile->getRealPath();
-                } elseif (!empty($document->draft_file) && file_exists(public_path($document->draft_file))) {
-                    $customPath = public_path($document->draft_file);
-                } elseif (!empty($document->docx_path) && file_exists(public_path($document->docx_path))) {
-                    $customPath = public_path($document->docx_path);
-                }
-
-                $paperSize = $request->input('paper_size', $document->paper_size ?: 'A4');
-                
-                try {
-                    $stampResult = $this->docxStampService->stampDocument($document, $customPath, $paperSize);
-                    $stampSuccessMsg = " Naskah draf yang Anda kirim telah dibubuhi stempel QR Code dinamis resmi SIMKERMA UNIPAR di bagian ujung kanan bawah halaman terakhir (kertas {$paperSize}) dan siap ditelaah pimpinan.";
-                } catch (\Throwable $e) {
-                    \Illuminate\Support\Facades\Log::error("Gagal stempel QR Code dokumen: " . $e->getMessage());
+                $uploadedFile = $request->file('draft_file') ?: $request->file('draft_docx_file');
+                if ($uploadedFile) {
+                    $ext = strtolower($uploadedFile->getClientOriginalExtension());
+                    $dest = public_path('uploads/documents');
+                    if (!file_exists($dest)) {
+                        mkdir($dest, 0777, true);
+                    }
+                    $filename = 'draf_' . strtolower(str_replace([' ', '/', '-'], '_', $document->doc_id)) . '_' . time() . '.' . $ext;
+                    $uploadedFile->move($dest, $filename);
+                    if ($ext === 'docx') {
+                        $document->docx_path = 'uploads/documents/' . $filename;
+                    } else {
+                        $document->draft_file = 'uploads/documents/' . $filename;
+                    }
+                    $document->save();
+                    $stampSuccessMsg = ' Berkas draf naskah terbaru telah disimpan apa adanya dan siap ditelaah pimpinan.';
                 }
             }
 
@@ -1163,6 +1158,27 @@ class SimkermaController extends Controller
         }
 
         return view('simkerma.verify', compact('document', 'childDerivatives', 'reg'));
+    }
+
+    /**
+     * Unduh Gambar QR Code Verifikasi Publik (.png) untuk Penggunaan Manual
+     */
+    public function downloadQrPng(string $reg_id)
+    {
+        $document = Document::where('reg_id', $reg_id)
+            ->orWhere('doc_id', $reg_id)
+            ->firstOrFail();
+
+        $regId = $document->reg_id ?: ('REG-' . $document->doc_id);
+        $cleanRegId = preg_replace('/[^A-Za-z0-9_\-]/', '_', $regId);
+        $verifyUrl = route('simkerma.verify', ['reg_id' => $regId]);
+        $pngBinary = $this->docxStampService->generateQrCodePng($verifyUrl, 420, $regId);
+
+        return response($pngBinary, 200, [
+            'Content-Type' => 'image/png',
+            'Content-Disposition' => 'attachment; filename="QR_Verifikasi_' . $cleanRegId . '.png"',
+            'Cache-Control' => 'no-store, no-cache, must-revalidate',
+        ]);
     }
 
     /**

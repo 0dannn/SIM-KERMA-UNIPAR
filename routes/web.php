@@ -47,4 +47,5 @@ Route::get('/simkerma/api/universities', [SimkermaController::class, 'searchUniv
 Route::get('/simkerma/api/partners', [SimkermaController::class, 'searchPartners'])->name('simkerma.api.partners');
 
 // Rute Verifikasi Publik QR Code (Bisa diakses via /verify/{reg_id} atau ?action=verify&reg=...)
+Route::get('/verify/{reg_id}/qr.png', [SimkermaController::class, 'downloadQrPng'])->name('simkerma.verify.qr');
 Route::get('/verify/{reg_id?}', [SimkermaController::class, 'verify'])->name('simkerma.verify');
