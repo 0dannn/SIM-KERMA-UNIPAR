@@ -12,6 +12,7 @@ use App\Models\Partner;
 use App\Models\AppNotification;
 use App\Services\FSMWorkflowEngineService;
 use App\Services\DocxQrStampService;
+use App\Services\ReportAnalyticsService;
 use App\Exceptions\IllegalTransitionException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -20,11 +21,16 @@ class SimkermaController extends Controller
 {
     protected FSMWorkflowEngineService $fsmService;
     protected DocxQrStampService $docxStampService;
+    protected ReportAnalyticsService $reportService;
 
-    public function __construct(FSMWorkflowEngineService $fsmService, DocxQrStampService $docxStampService)
-    {
+    public function __construct(
+        FSMWorkflowEngineService $fsmService,
+        DocxQrStampService $docxStampService,
+        ReportAnalyticsService $reportService
+    ) {
         $this->fsmService = $fsmService;
         $this->docxStampService = $docxStampService;
+        $this->reportService = $reportService;
     }
 
     /**
@@ -156,6 +162,9 @@ class SimkermaController extends Controller
 
         $features = self::getFeatures();
         $current = $features[$activeMenu];
+        $menu7Dataset = $activeMenu === 7
+            ? $this->reportService->buildMenu7Dataset($documents, $activities, $partners)
+            : null;
 
         return view('simkerma.index', compact(
             'features',
@@ -182,7 +191,8 @@ class SimkermaController extends Controller
             'parentDoc',
             'childDocs',
             'availEvents',
-            'fullFsmMatrix'
+            'fullFsmMatrix',
+            'menu7Dataset'
         ));
     }
 
