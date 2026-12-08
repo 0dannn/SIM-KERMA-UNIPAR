@@ -1631,14 +1631,6 @@
                 <button type="button" class="btn btn-sm px-3 font-size-16 header-item waves-effect" id="vertical-menu-btn">
                     <i class="fa fa-fw fa-bars"></i>
                 </button>
-
-                <!-- App Search Form -->
-                <form class="app-search d-none d-lg-block" onsubmit="event.preventDefault(); var val = this.querySelector('input').value; var target = document.getElementById('searchDocsInput') || document.getElementById('searchMitraInput') || document.getElementById('docSearchInput'); if (target) { target.value = val; target.dispatchEvent(new Event('input')); target.dispatchEvent(new Event('keyup')); }">
-                    <div class="position-relative">
-                        <input type="text" class="form-control" placeholder="Cari kerja sama, nomor dokumen, mitra...">
-                        <button class="btn btn-primary" type="submit"><i class="bx bx-search-alt align-middle"></i></button>
-                    </div>
-                </form>
             </div>
 
             <div class="d-flex align-items-center">
