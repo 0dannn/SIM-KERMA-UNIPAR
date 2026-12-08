@@ -30,7 +30,11 @@ Route::post('/simkerma/reset-draft', [SimkermaController::class, 'resetDraft'])-
 Route::post('/simkerma/delete-draft', [SimkermaController::class, 'deleteDraft'])->name('simkerma.delete-draft');
 Route::post('/simkerma/reset-all-documents', [SimkermaController::class, 'resetAllDocuments'])->name('simkerma.reset-all-documents');
 Route::post('/simkerma/store-activity', [SimkermaController::class, 'storeActivity'])->name('simkerma.store-activity');
+Route::post('/simkerma/update-activity', [SimkermaController::class, 'updateActivity'])->name('simkerma.update-activity');
+Route::post('/simkerma/delete-activity', [SimkermaController::class, 'deleteActivity'])->name('simkerma.delete-activity');
 Route::post('/simkerma/store-evaluation', [SimkermaController::class, 'storeEvaluation'])->name('simkerma.store-evaluation');
+Route::post('/simkerma/delete-evaluation', [SimkermaController::class, 'deleteEvaluation'])->name('simkerma.delete-evaluation');
+Route::post('/simkerma/send-reminder', [SimkermaController::class, 'sendPartnerReminder'])->name('simkerma.send-reminder');
 Route::post('/simkerma/store-partner', [SimkermaController::class, 'storePartner'])->name('simkerma.store-partner');
 Route::post('/simkerma/update-partner', [SimkermaController::class, 'updatePartner'])->name('simkerma.update-partner');
 Route::post('/simkerma/delete-partner', [SimkermaController::class, 'deletePartner'])->name('simkerma.delete-partner');

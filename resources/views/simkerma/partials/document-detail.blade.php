@@ -1126,6 +1126,44 @@
                                         @endif
                                     </div>
                                 </div>
+
+                                <!-- KARTU RINGKASAN EVALUASI TERBARU (INTEGRASI MENU 06) -->
+                                <div class="card detail-card mb-0">
+                                    <div class="card-header d-flex justify-content-between align-items-center">
+                                        <div class="detail-card-title">
+                                            <i class="bi bi-clipboard2-pulse text-primary"></i> Evaluasi Kinerja (Menu 06)
+                                        </div>
+                                        <a href="{{ route('simkerma.index', ['menu' => 6, 'evaluate' => $currentDoc->doc_id]) }}" class="btn btn-outline-primary btn-sm py-1 px-2 fw-semibold" style="font-size: 0.75rem;">
+                                            <i class="bi bi-pencil-square me-1"></i>Evaluasi
+                                        </a>
+                                    </div>
+                                    <div class="card-body">
+                                        @php
+                                            $latestEvalDetail = $currentDoc->evaluations->first();
+                                        @endphp
+                                        @if ($latestEvalDetail)
+                                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                                <span class="badge {{ $latestEvalDetail->grade_badge_class }} py-1 px-2.5 fw-bold" style="font-size: 0.78rem;">
+                                                    Skor {{ number_format($latestEvalDetail->average_score, 2) }} / 5.00 &bull; {{ $latestEvalDetail->grade_label }}
+                                                </span>
+                                                <span class="text-muted" style="font-size: 0.72rem;">{{ $latestEvalDetail->created_at?->format('d M Y') }}</span>
+                                            </div>
+                                            <div class="small text-dark mb-1">
+                                                <strong>Rekomendasi:</strong> {{ $latestEvalDetail->recommendation }}
+                                            </div>
+                                            @if ($latestEvalDetail->follow_up_plan)
+                                                <div class="text-muted" style="font-size: 0.76rem;">
+                                                    <strong>Tindak Lanjut:</strong> {{ Str::limit($latestEvalDetail->follow_up_plan, 120) }}
+                                                </div>
+                                            @endif
+                                        @else
+                                            <div class="text-muted small py-1">
+                                                Belum ada penilaian kinerja Skala Likert tercatat.
+                                                <a href="{{ route('simkerma.index', ['menu' => 6, 'evaluate' => $currentDoc->doc_id]) }}" class="text-primary fw-semibold text-decoration-none">Nilai sekarang &rarr;</a>
+                                            </div>
+                                        @endif
+                                    </div>
+                                </div>
                                 </div>
 
                             </div>
@@ -1526,10 +1564,43 @@
                                             </thead>
                                             <tbody>
                                                 @foreach ($currentDoc->activities as $actIdx => $act)
+                                                    @php
+                                                        $actStatusMeta = $act->status_meta;
+                                                        $actEvOk = $act->hasValidEvidenceFile();
+                                                        $actPhOk = $act->hasValidPhotoFile();
+                                                        $actPayload = [
+                                                            'id' => $act->id,
+                                                            'doc_context' => '[' . $currentDoc->doc_id . '] ' . $currentDoc->partner_name . ' (' . $currentDoc->doc_type . ')',
+                                                            'activity_name' => $act->activity_name,
+                                                            'activity_category' => $act->activity_category,
+                                                            'pic_unit' => $act->pic_unit ?: $currentDoc->unit,
+                                                            'execution_status' => $act->execution_status,
+                                                            'schedule_start_input' => \App\Models\Activity::toDateInputValue($act->schedule_start),
+                                                            'schedule_end_input' => \App\Models\Activity::toDateInputValue($act->schedule_end),
+                                                            'target_qty' => $act->target_qty,
+                                                            'realized_qty' => $act->realized_qty,
+                                                            'parties_involved' => $act->parties_involved,
+                                                            'outputs' => $act->outputs,
+                                                            'budget_info' => $act->budget_info,
+                                                            'notes' => $act->notes,
+                                                            'has_evidence' => $actEvOk,
+                                                            'evidence_name' => $actEvOk ? basename((string)$act->evidence_file) : '',
+                                                            'has_photo' => $actPhOk,
+                                                            'photo_name' => $actPhOk ? basename((string)$act->evidence_photos) : '',
+                                                        ];
+                                                    @endphp
                                                     <tr>
                                                         <td class="text-center text-muted">{{ $loop->iteration }}</td>
                                                         <td>
                                                             <div class="fw-bold text-dark">{{ $act->activity_name }}</div>
+                                                            <div class="d-flex flex-wrap gap-1 mt-1">
+                                                                @if ($act->activity_category)
+                                                                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle" style="font-size: 0.68rem;">{{ $act->activity_category }}</span>
+                                                                @endif
+                                                                @if ($act->pic_unit && $act->pic_unit !== $currentDoc->unit)
+                                                                    <span class="badge bg-light text-dark border" style="font-size: 0.68rem;">PJ: {{ $act->pic_unit }}</span>
+                                                                @endif
+                                                            </div>
                                                             @if ($act->budget_info && $act->budget_info !== '-')
                                                                 <div class="text-muted mt-1" style="font-size: 0.75rem;"><i class="bi bi-cash-coin me-1"></i>{{ $act->budget_info }}</div>
                                                             @endif
@@ -1538,9 +1609,12 @@
                                                             @endif
                                                         </td>
                                                         <td class="text-nowrap">
-                                                            <div>{{ $act->schedule_start ?: '-' }}</div>
+                                                            <div>{{ \App\Models\Activity::formatScheduleDate($act->schedule_start) }}</div>
                                                             @if ($act->schedule_end)
-                                                                <div class="text-muted" style="font-size: 0.75rem;">s/d {{ $act->schedule_end }}</div>
+                                                                <div class="text-muted" style="font-size: 0.75rem;">s/d {{ \App\Models\Activity::formatScheduleDate($act->schedule_end) }}</div>
+                                                            @endif
+                                                            @if ($act->isOverdue())
+                                                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle mt-1" style="font-size: 0.66rem;">Melewati Jadwal</span>
                                                             @endif
                                                         </td>
                                                         <td>
@@ -1552,29 +1626,26 @@
                                                             <div class="text-dark fw-medium mt-1" style="font-size: 0.78rem;"><i class="bi bi-award text-primary me-1"></i>{{ $act->outputs ?: '-' }}</div>
                                                         </td>
                                                         <td class="text-center">
-                                                            @php
-                                                                $actBadge = match($act->execution_status) {
-                                                                    'SELESAI' => 'bg-success-subtle text-success border border-success-subtle',
-                                                                    'SEDANG_BERJALAN' => 'bg-primary-subtle text-primary border border-primary-subtle',
-                                                                    'BELUM_DIMULAI' => 'bg-secondary-subtle text-secondary border border-secondary-subtle',
-                                                                    'TERTUNDA', 'TERKENDALA' => 'bg-warning-subtle text-warning-emphasis border border-warning-subtle',
-                                                                    'DIBATALKAN' => 'bg-danger-subtle text-danger border border-danger-subtle',
-                                                                    default => 'bg-secondary-subtle text-secondary border border-secondary-subtle'
-                                                                };
-                                                                $actEvOk = !empty($act->evidence_file) && file_exists(public_path($act->evidence_file)) && is_file(public_path($act->evidence_file));
-                                                                $actPhOk = !empty($act->evidence_photos) && file_exists(public_path($act->evidence_photos)) && is_file(public_path($act->evidence_photos));
-                                                            @endphp
-                                                            <span class="badge {{ $actBadge }} px-2 py-1 d-inline-block mb-1" style="font-size: 0.72rem;">{{ $act->execution_status }}</span>
-                                                            @if ($actEvOk || $actPhOk)
-                                                                <div class="d-flex justify-content-center gap-1 mt-1">
-                                                                    @if ($actEvOk)
-                                                                        <a href="{{ asset($act->evidence_file) }}" target="_blank" class="btn btn-light border btn-sm py-1 px-2" title="Buka Laporan Pelaksanaan"><i class="bi bi-file-earmark-text text-primary"></i></a>
-                                                                    @endif
-                                                                    @if ($actPhOk)
-                                                                        <a href="{{ asset($act->evidence_photos) }}" target="_blank" class="btn btn-light border btn-sm py-1 px-2" title="Buka Dokumentasi / Sertifikat"><i class="bi bi-image text-success"></i></a>
-                                                                    @endif
-                                                                </div>
-                                                            @endif
+                                                            <span class="badge {{ $actStatusMeta['badge_class'] }} px-2 py-1 d-inline-block mb-1" style="font-size: 0.72rem;">{{ $actStatusMeta['label'] }}</span>
+                                                            <div class="d-flex justify-content-center gap-1 mt-1 flex-wrap">
+                                                                @if ($actEvOk)
+                                                                    <a href="{{ asset($act->evidence_file) }}" target="_blank" class="btn btn-light border btn-sm py-1 px-2" title="Buka Laporan Pelaksanaan"><i class="bi bi-file-earmark-text text-primary"></i></a>
+                                                                @endif
+                                                                @if ($actPhOk)
+                                                                    <a href="{{ asset($act->evidence_photos) }}" target="_blank" class="btn btn-light border btn-sm py-1 px-2" title="Buka Dokumentasi / Sertifikat"><i class="bi bi-image text-success"></i></a>
+                                                                @endif
+                                                                <button type="button" class="btn btn-light border btn-sm py-1 px-2" title="Update Progres &amp; Bukti" data-activity='@json($actPayload)' onclick="openEditActivityModal(this)">
+                                                                    <i class="bi bi-pencil text-dark"></i>
+                                                                </button>
+                                                                @if (in_array($activeRole, ['MASTER', 'ADMIN', 'UNIT'], true))
+                                                                    <form method="POST" action="{{ route('simkerma.delete-activity') }}" class="d-inline" onsubmit="return confirm('Hapus catatan kegiatan ini?');">
+                                                                        @csrf
+                                                                        <input type="hidden" name="activity_id" value="{{ $act->id }}">
+                                                                        <input type="hidden" name="redirect_to_detail" value="1">
+                                                                        <button type="submit" class="btn btn-light border btn-sm py-1 px-2" title="Hapus Kegiatan"><i class="bi bi-trash3 text-danger"></i></button>
+                                                                    </form>
+                                                                @endif
+                                                            </div>
                                                         </td>
                                                     </tr>
                                                 @endforeach
@@ -2094,14 +2165,29 @@
                                         <input type="text" name="activity_name" class="form-control form-control-sm" required placeholder="Contoh: Magang Industri MBKM Semester Genap / Workshop Kurikulum">
                                     </div>
 
+                                    <!-- Kategori IKU 6 & Unit PJ -->
+                                    <div class="col-sm-6">
+                                        <label class="form-label fw-bold text-dark">Bentuk Kegiatan (IKU 6)</label>
+                                        <select name="activity_category" class="form-select form-select-sm">
+                                            <option value="">-- Pilih Bentuk Kegiatan --</option>
+                                            @foreach (\App\Models\Activity::IKU6_CATEGORIES as $catOpt)
+                                                <option value="{{ $catOpt }}">{{ $catOpt }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label class="form-label fw-bold text-dark">Unit / PIC Pelaksana</label>
+                                        <input type="text" name="pic_unit" class="form-control form-control-sm" value="{{ $currentDoc->unit }}" placeholder="Unit / Prodi pelaksana">
+                                    </div>
+
                                     <!-- Jadwal Mulai & Selesai -->
                                     <div class="col-sm-6">
                                         <label class="form-label fw-bold text-dark">Jadwal Mulai</label>
-                                        <input type="text" name="schedule_start" class="form-control form-control-sm" placeholder="Contoh: 01 Feb 2026" value="{{ now()->format('d M Y') }}">
+                                        <input type="date" name="schedule_start" class="form-control form-control-sm" value="{{ now()->format('Y-m-d') }}">
                                     </div>
                                     <div class="col-sm-6">
                                         <label class="form-label fw-bold text-dark">Jadwal Selesai</label>
-                                        <input type="text" name="schedule_end" class="form-control form-control-sm" placeholder="Contoh: 31 Jul 2026">
+                                        <input type="date" name="schedule_end" class="form-control form-control-sm">
                                     </div>
 
                                     <!-- Target & Realisasi -->
@@ -2167,6 +2253,8 @@
                     </div>
                 </div>
             </div>
+
+            @include('simkerma.partials.activity_edit_modal', ['redirectToDetail' => true])
 
             @push('scripts')
             <script>

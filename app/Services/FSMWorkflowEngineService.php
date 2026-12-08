@@ -180,6 +180,11 @@ class FSMWorkflowEngineService
             'RENEW' => 'Inisiasi Perpanjangan / Adendum',
             'CANCEL_ADDENDUM' => 'Batalkan Adendum & Pulihkan Status',
             'EXPIRE' => 'Tandai Kedaluwarsa',
+            'EVALUATION_RECORDED' => 'Pencatatan Evaluasi Kinerja',
+            'SEND_REMINDER' => 'Pengiriman Pengingat Masa Berlaku',
+            'RECORD_ACTIVITY' => 'Pencatatan Kegiatan Pelaksanaan',
+            'UPDATE_ACTIVITY' => 'Pembaruan Progres Kegiatan',
+            'DELETE_ACTIVITY' => 'Penghapusan Catatan Kegiatan',
             default => (string)($event ?: '-'),
         };
     }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\Document;
 use App\Models\DocumentAttachment;
+use App\Models\DocumentEvaluation;
 use App\Models\AuditTrail;
 use App\Models\Activity;
 use App\Models\Partner;
@@ -49,8 +50,8 @@ class SimkermaController extends Controller
             \Illuminate\Support\Facades\Log::warning('Auto-sync masa berlaku gagal: ' . $e->getMessage());
         }
 
-        // Data untuk Menu 4 (Pengajuan dan Persetujuan Kerja Sama)
-        $documents = Document::with(['auditTrails', 'activities', 'attachments'])->orderBy('id', 'desc')->get();
+        // Data untuk Menu 4 & lintas menu (sinkron relasi lengkap)
+        $documents = Document::with(['auditTrails', 'activities', 'attachments', 'evaluations', 'partner'])->orderBy('id', 'desc')->get();
         
         $selectedDocId = $request->query('doc');
         if (!$selectedDocId) {
@@ -1182,72 +1183,51 @@ class SimkermaController extends Controller
     }
 
     /**
-     * Pencatatan Realisasi Kegiatan Pelaksanaan Kerja Sama (Menu 5 - Sinkron dengan Dokumen Menu 4)
+     * Pencatatan Realisasi Kegiatan Pelaksanaan Kerja Sama (Menu 5 & Tab Pelaksanaan Menu 3)
      */
     public function storeActivity(Request $request)
     {
         $request->validate([
             'document_id' => 'required|exists:documents,id',
             'activity_name' => 'required|string|max:255',
-            'execution_status' => 'required|string',
+            'activity_category' => 'nullable|string|max:120',
+            'pic_unit' => 'nullable|string|max:191',
+            'execution_status' => 'required|in:BELUM_DIMULAI,SEDANG_BERJALAN,SELESAI,TERTUNDA',
             'evidence_file_upload' => 'nullable|file|mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png|max:15360',
             'evidence_photos_upload' => 'nullable|file|mimes:jpg,jpeg,png,pdf,zip|max:15360',
         ]);
 
         $document = Document::findOrFail($request->input('document_id'));
-        $activeRole = session('active_role', 'MASTER');
+        $activeRole = session('active_role', auth()->check() ? auth()->user()->role : 'ADMIN');
 
-        $actDest = public_path('uploads/activities');
-        if (!file_exists($actDest)) {
-            mkdir($actDest, 0777, true);
-        }
-
-        $evidenceFile = $request->input('evidence_file') ?: 'laporan_kegiatan.pdf';
-        if ($request->hasFile('evidence_file_upload')) {
-            $evFile = $request->file('evidence_file_upload');
-            $evExt = strtolower($evFile->getClientOriginalExtension());
-            $evName = 'laporan_' . strtolower(str_replace([' ', '/', '-'], '_', $document->doc_id)) . '_' . time() . '_' . Str::random(4) . '.' . $evExt;
-            $evFile->move($actDest, $evName);
-            $evidenceFile = 'uploads/activities/' . $evName;
-
-            // Sinkronkan juga ke lampiran repositori dokumen (Menu 3)
-            DocumentAttachment::create([
-                'document_id' => $document->id,
-                'category' => 'LAPORAN_PELAKSANAAN',
-                'title' => 'Laporan: ' . $request->input('activity_name'),
-                'file_path' => $evidenceFile,
-                'original_name' => $evFile->getClientOriginalName(),
-                'file_size' => @filesize($actDest . '/' . $evName) ?: null,
-                'uploaded_by' => $activeRole,
+        if ($document->status === 'CANCELLED') {
+            return redirect()->back()->with('flash', [
+                'type' => 'danger',
+                'msg' => "Penolakan sistem: Dokumen {$document->doc_id} berstatus Dibatalkan dan tidak dapat menerima catatan kegiatan baru."
             ]);
         }
 
-        $evidencePhotos = $request->input('evidence_photos');
-        if ($request->hasFile('evidence_photos_upload')) {
-            $phFile = $request->file('evidence_photos_upload');
-            $phExt = strtolower($phFile->getClientOriginalExtension());
-            $phName = 'foto_' . strtolower(str_replace([' ', '/', '-'], '_', $document->doc_id)) . '_' . time() . '_' . Str::random(4) . '.' . $phExt;
-            $phFile->move($actDest, $phName);
-            $evidencePhotos = 'uploads/activities/' . $phName;
-        }
-
-        $activity = Activity::create([
+        $activity = new Activity([
             'document_id' => $document->id,
-            'activity_name' => $request->input('activity_name'),
-            'schedule_start' => $request->input('schedule_start') ?: now()->format('d M Y'),
-            'schedule_end' => $request->input('schedule_end'),
+            'activity_name' => trim((string) $request->input('activity_name')),
+            'activity_category' => $request->input('activity_category') ?: null,
+            'pic_unit' => trim((string) $request->input('pic_unit')) ?: $document->unit,
+            'schedule_start' => $request->input('schedule_start') ?: now()->format('Y-m-d'),
+            'schedule_end' => $request->input('schedule_end') ?: null,
             'target_qty' => $request->input('target_qty'),
             'realized_qty' => $request->input('realized_qty'),
             'parties_involved' => $request->input('parties_involved') ?: 'Mahasiswa & Mitra ' . $document->partner_name,
             'outputs' => $request->input('outputs') ?: 'Laporan Pelaksanaan Kegiatan',
             'budget_info' => $request->input('budget_info') ?: '-',
-            'evidence_file' => $evidenceFile,
-            'evidence_photos' => $evidencePhotos,
+            'evidence_file' => null,
+            'evidence_photos' => null,
             'execution_status' => $request->input('execution_status', 'SEDANG_BERJALAN'),
             'notes' => $request->input('notes'),
         ]);
 
-        // Catat ke Immutable Audit Trail dokumen rujukan
+        $this->handleActivityEvidenceUploads($request, $document, $activity, $activeRole);
+        $activity->save();
+
         AuditTrail::create([
             'document_id' => $document->id,
             'actor' => 'Bidang Kerja Sama (' . $activeRole . ')',
@@ -1275,34 +1255,344 @@ class SimkermaController extends Controller
     }
 
     /**
-     * Pencatatan Hasil Evaluasi & Rekomendasi Dokumen (Menu 6)
+     * Pembaruan Progres, Status, Realisasi, & Bukti Kegiatan (Menu 5 & Detail Tab 4)
+     */
+    public function updateActivity(Request $request)
+    {
+        $request->validate([
+            'activity_id' => 'required|exists:activities,id',
+            'activity_name' => 'required|string|max:255',
+            'activity_category' => 'nullable|string|max:120',
+            'pic_unit' => 'nullable|string|max:191',
+            'execution_status' => 'required|in:BELUM_DIMULAI,SEDANG_BERJALAN,SELESAI,TERTUNDA',
+            'evidence_file_upload' => 'nullable|file|mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png|max:15360',
+            'evidence_photos_upload' => 'nullable|file|mimes:jpg,jpeg,png,pdf,zip|max:15360',
+        ]);
+
+        $activity = Activity::with('document')->findOrFail($request->input('activity_id'));
+        $document = $activity->document;
+        $activeRole = session('active_role', auth()->check() ? auth()->user()->role : 'ADMIN');
+
+        $oldStatus = $activity->execution_status;
+        $activity->activity_name = trim((string) $request->input('activity_name'));
+        $activity->activity_category = $request->input('activity_category') ?: $activity->activity_category;
+        $activity->pic_unit = trim((string) $request->input('pic_unit')) ?: ($document ? $document->unit : $activity->pic_unit);
+        $activity->schedule_start = $request->input('schedule_start') ?: $activity->schedule_start;
+        $activity->schedule_end = $request->input('schedule_end') ?: null;
+        $activity->target_qty = $request->input('target_qty');
+        $activity->realized_qty = $request->input('realized_qty');
+        $activity->parties_involved = $request->input('parties_involved') ?: '-';
+        $activity->outputs = $request->input('outputs') ?: '-';
+        $activity->budget_info = $request->input('budget_info') ?: '-';
+        $activity->execution_status = $request->input('execution_status');
+        $activity->notes = $request->input('notes');
+
+        if ($document) {
+            $this->handleActivityEvidenceUploads($request, $document, $activity, $activeRole);
+        }
+        $activity->save();
+
+        if ($document) {
+            AuditTrail::create([
+                'document_id' => $document->id,
+                'actor' => 'Bidang Kerja Sama (' . $activeRole . ')',
+                'role' => $activeRole,
+                'event' => 'UPDATE_ACTIVITY',
+                'from_status' => $document->status,
+                'to_status' => $document->status,
+                'notes' => "Pembaruan kegiatan '{$activity->activity_name}': status {$oldStatus} → {$activity->execution_status}" . ($activity->realized_qty ? " (Realisasi: {$activity->realized_qty})" : '') . '.',
+                'timestamp_wita' => now()->format('Y-m-d H:i:s') . ' WITA',
+            ]);
+        }
+
+        if ($request->boolean('redirect_to_detail') && $document) {
+            return redirect()->route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $document->doc_id, 'tab' => 'act'])
+                ->with('flash', [
+                    'type' => 'success',
+                    'msg' => "Progres kegiatan '{$activity->activity_name}' berhasil diperbarui."
+                ]);
+        }
+
+        return redirect()->route('simkerma.index', ['menu' => 5])
+            ->with('flash', [
+                'type' => 'success',
+                'msg' => "Progres & bukti kegiatan '{$activity->activity_name}' berhasil diperbarui."
+            ]);
+    }
+
+    /**
+     * Penghapusan Catatan Kegiatan Pelaksanaan (Menu 5 & Detail Tab 4)
+     */
+    public function deleteActivity(Request $request)
+    {
+        $request->validate([
+            'activity_id' => 'required|exists:activities,id',
+        ]);
+
+        $activeRole = session('active_role', auth()->check() ? auth()->user()->role : 'ADMIN');
+        if (!in_array($activeRole, ['MASTER', 'ADMIN', 'UNIT'], true)) {
+            return redirect()->back()->with('flash', [
+                'type' => 'danger',
+                'msg' => 'Akses dibatasi: Penghapusan catatan kegiatan hanya dapat dilakukan oleh Unit Pengusul atau Administrator.'
+            ]);
+        }
+
+        $activity = Activity::with('document')->findOrFail($request->input('activity_id'));
+        $document = $activity->document;
+        $actName = $activity->activity_name;
+
+        DB::transaction(function () use ($activity, $document, $activeRole, $actName) {
+            foreach ([$activity->evidence_file, $activity->evidence_photos] as $path) {
+                $path = trim((string) $path);
+                if ($path === '' || $path === 'laporan_kegiatan.pdf') {
+                    continue;
+                }
+                if ($document) {
+                    DocumentAttachment::where('document_id', $document->id)->where('file_path', $path)->delete();
+                }
+                if (str_starts_with($path, 'uploads/activities/')) {
+                    $full = public_path($path);
+                    if (file_exists($full) && is_file($full)) {
+                        @unlink($full);
+                    }
+                }
+            }
+
+            if ($document) {
+                AuditTrail::create([
+                    'document_id' => $document->id,
+                    'actor' => 'Bidang Kerja Sama (' . $activeRole . ')',
+                    'role' => $activeRole,
+                    'event' => 'DELETE_ACTIVITY',
+                    'from_status' => $document->status,
+                    'to_status' => $document->status,
+                    'notes' => "Menghapus catatan kegiatan pelaksanaan: {$actName}.",
+                    'timestamp_wita' => now()->format('Y-m-d H:i:s') . ' WITA',
+                ]);
+            }
+
+            $activity->delete();
+        });
+
+        if ($request->boolean('redirect_to_detail') && $document) {
+            return redirect()->route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $document->doc_id, 'tab' => 'act'])
+                ->with('flash', [
+                    'type' => 'warning',
+                    'msg' => "Kegiatan '{$actName}' telah dihapus dari catatan pelaksanaan."
+                ]);
+        }
+
+        return redirect()->route('simkerma.index', ['menu' => 5])
+            ->with('flash', [
+                'type' => 'warning',
+                'msg' => "Catatan kegiatan '{$actName}' telah dihapus."
+            ]);
+    }
+
+    /**
+     * Helper terpadu unggah bukti laporan/foto kegiatan & sinkronisasi ke DocumentAttachment (Menu 3).
+     */
+    protected function handleActivityEvidenceUploads(Request $request, Document $document, Activity $activity, string $activeRole): void
+    {
+        $actDest = public_path('uploads/activities');
+        if (!file_exists($actDest)) {
+            mkdir($actDest, 0777, true);
+        }
+
+        if ($request->hasFile('evidence_file_upload')) {
+            $evFile = $request->file('evidence_file_upload');
+            $evExt = strtolower($evFile->getClientOriginalExtension());
+            $evName = 'laporan_' . strtolower(str_replace([' ', '/', '-'], '_', $document->doc_id)) . '_' . time() . '_' . Str::random(4) . '.' . $evExt;
+            $evFile->move($actDest, $evName);
+            $activity->evidence_file = 'uploads/activities/' . $evName;
+
+            DocumentAttachment::create([
+                'document_id' => $document->id,
+                'category' => 'LAPORAN_PELAKSANAAN',
+                'title' => 'Laporan: ' . $activity->activity_name,
+                'file_path' => $activity->evidence_file,
+                'original_name' => $evFile->getClientOriginalName(),
+                'file_size' => @filesize($actDest . '/' . $evName) ?: null,
+                'uploaded_by' => $activeRole,
+            ]);
+        }
+
+        if ($request->hasFile('evidence_photos_upload')) {
+            $phFile = $request->file('evidence_photos_upload');
+            $phExt = strtolower($phFile->getClientOriginalExtension());
+            $phName = 'foto_' . strtolower(str_replace([' ', '/', '-'], '_', $document->doc_id)) . '_' . time() . '_' . Str::random(4) . '.' . $phExt;
+            $phFile->move($actDest, $phName);
+            $activity->evidence_photos = 'uploads/activities/' . $phName;
+        }
+    }
+
+    /**
+     * Pencatatan Hasil Evaluasi 3 Dimensi (Skala Likert 5 Poin) & Rekomendasi Dokumen (Menu 6)
      */
     public function storeEvaluation(Request $request)
     {
         $request->validate([
             'document_id' => 'required|exists:documents,id',
-            'evaluation_score' => 'required|string',
-            'recommendation' => 'required|string',
+            'score_realization' => 'required|integer|min:1|max:5',
+            'score_benefit' => 'required|integer|min:1|max:5',
+            'score_partner' => 'required|integer|min:1|max:5',
+            'recommendation' => 'required|string|max:191',
+            'constraints_notes' => 'nullable|string|max:2000',
+            'follow_up_plan' => 'nullable|string|max:2000',
+        ], [
+            'document_id.required' => 'Pilih dokumen kerja sama yang akan dievaluasi.',
+            'score_realization.required' => 'Skor realisasi kegiatan (1-5) wajib dipilih.',
+            'score_benefit.required' => 'Skor manfaat Tridharma/IKU 6 (1-5) wajib dipilih.',
+            'score_partner.required' => 'Skor komitmen mitra (1-5) wajib dipilih.',
+            'recommendation.required' => 'Keputusan rekomendasi tindak lanjut wajib dipilih.',
         ]);
 
         $document = Document::findOrFail($request->input('document_id'));
-        $activeRole = session('active_role', 'MASTER');
+        $activeRole = session('active_role', auth()->check() ? auth()->user()->role : 'ADMIN');
+        $actorName = auth()->check() ? auth()->user()->name : FSMWorkflowEngineService::getRoleLabel($activeRole);
 
-        AuditTrail::create([
-            'document_id' => $document->id,
-            'actor' => 'Biro Kerja Sama (' . $activeRole . ')',
-            'role' => $activeRole,
-            'event' => 'EVALUATION_RECORDED',
-            'from_status' => $document->status,
-            'to_status' => $document->status,
-            'notes' => 'Hasil Evaluasi: ' . $request->input('evaluation_score') . '. Rekomendasi: ' . $request->input('recommendation') . '. Kendala: ' . ($request->input('notes') ?: 'Tidak ada kendala'),
-            'timestamp_wita' => now()->format('Y-m-d H:i:s') . ' WITA',
-        ]);
+        $s1 = (int) $request->input('score_realization');
+        $s2 = (int) $request->input('score_benefit');
+        $s3 = (int) $request->input('score_partner');
+        $avg = round(($s1 + $s2 + $s3) / 3, 2);
+        $gradeMeta = DocumentEvaluation::resolveGradeMeta($avg);
+
+        $constraints = trim((string) ($request->input('constraints_notes') ?? $request->input('notes', '')));
+        $followUp = trim((string) $request->input('follow_up_plan', ''));
+        $recommendation = trim((string) $request->input('recommendation'));
+
+        DB::transaction(function () use ($document, $s1, $s2, $s3, $avg, $gradeMeta, $constraints, $followUp, $recommendation, $actorName, $activeRole) {
+            DocumentEvaluation::create([
+                'document_id' => $document->id,
+                'score_realization' => $s1,
+                'score_benefit' => $s2,
+                'score_partner' => $s3,
+                'average_score' => $avg,
+                'grade_label' => $gradeMeta['label'],
+                'constraints_notes' => $constraints !== '' ? $constraints : null,
+                'follow_up_plan' => $followUp !== '' ? $followUp : null,
+                'recommendation' => $recommendation,
+                'evaluator_name' => $actorName,
+                'evaluator_role' => $activeRole,
+            ]);
+
+            $summary = "Skor Likert {$avg}/5 ({$gradeMeta['label']}) [Realisasi:{$s1}, Manfaat:{$s2}, Mitra:{$s3}]. Rekomendasi: {$recommendation}.";
+            if ($constraints !== '') {
+                $summary .= " Kendala: " . Str::limit($constraints, 140) . ".";
+            }
+            if ($followUp !== '') {
+                $summary .= " Tindak Lanjut: " . Str::limit($followUp, 140) . ".";
+            }
+
+            AuditTrail::create([
+                'document_id' => $document->id,
+                'actor' => $actorName . ' (' . FSMWorkflowEngineService::getRoleLabel($activeRole) . ')',
+                'role' => $activeRole,
+                'event' => 'EVALUATION_RECORDED',
+                'from_status' => $document->status,
+                'to_status' => $document->status,
+                'notes' => $summary,
+                'timestamp_wita' => now()->format('Y-m-d H:i:s') . ' WITA',
+            ]);
+        });
+
+        if (str_contains($recommendation, 'Penghentian') || str_contains($recommendation, 'Pembinaan')) {
+            $this->createNotification(
+                $document,
+                'Evaluasi Kinerja Memerlukan Tindak Lanjut',
+                "Evaluasi {$document->doc_id} ({$document->partner_name}) mencatat skor {$avg}/5 dengan rekomendasi: {$recommendation}.",
+                'warning',
+                'bi-clipboard-data'
+            );
+        }
+
+        if ($request->boolean('redirect_to_detail')) {
+            return redirect()->route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $document->doc_id])
+                ->with('flash', [
+                    'type' => 'success',
+                    'msg' => "Evaluasi Skala Likert ({$avg}/5 — {$gradeMeta['label']}) untuk {$document->doc_id} berhasil disimpan."
+                ]);
+        }
 
         return redirect()->route('simkerma.index', ['menu' => 6])
             ->with('flash', [
                 'type' => 'success',
-                'msg' => "Hasil evaluasi dokumen {$document->doc_id} ({$document->partner_name}) berhasil disimpan ke dalam jejak audit permanen."
+                'msg' => "Hasil evaluasi {$document->doc_id} ({$document->partner_name}) tersimpan dengan skor {$avg}/5 ({$gradeMeta['label']})."
+            ]);
+    }
+
+    /**
+     * Pencatatan & Pengiriman Pengingat Resmi Masa Berlaku / Komitmen ke Unit & Mitra (Menu 6)
+     */
+    public function sendPartnerReminder(Request $request)
+    {
+        $request->validate([
+            'document_id' => 'required|exists:documents,id',
+            'reminder_channel' => 'nullable|string|max:80',
+            'custom_message' => 'nullable|string|max:500',
+        ]);
+
+        $document = Document::with('partner')->findOrFail($request->input('document_id'));
+        $activeRole = session('active_role', auth()->check() ? auth()->user()->role : 'ADMIN');
+        $actorName = auth()->check() ? auth()->user()->name : FSMWorkflowEngineService::getRoleLabel($activeRole);
+        $channel = trim((string) ($request->input('reminder_channel') ?: 'Sistem Internal & Kontak Mitra'));
+        $endTxt = $document->end_date ? $document->end_date->translatedFormat('d M Y') : 'akhir masa berlaku';
+        $msgNote = trim((string) $request->input('custom_message'))
+            ?: "Pengingat resmi masa berlaku & tindak lanjut kemitraan ({$channel}) untuk naskah {$document->doc_id} bersama {$document->partner_name} (berakhir {$endTxt}).";
+
+        AuditTrail::create([
+            'document_id' => $document->id,
+            'actor' => $actorName . ' (' . FSMWorkflowEngineService::getRoleLabel($activeRole) . ')',
+            'role' => $activeRole,
+            'event' => 'SEND_REMINDER',
+            'from_status' => $document->status,
+            'to_status' => $document->status,
+            'notes' => $msgNote,
+            'timestamp_wita' => now()->format('Y-m-d H:i:s') . ' WITA',
+        ]);
+
+        $this->createNotification(
+            $document,
+            'Pengingat Tindak Lanjut Kerja Sama',
+            $msgNote,
+            'warning',
+            'bi-envelope-exclamation-fill',
+            'UNIT'
+        );
+
+        return redirect()->route('simkerma.index', ['menu' => 6])
+            ->with('flash', [
+                'type' => 'success',
+                'msg' => "Pengingat resmi untuk {$document->doc_id} ({$document->partner_name}) telah dicatat ke jejak audit dan dikirimkan notifikasinya ke Unit Pelaksana."
+            ]);
+    }
+
+    /**
+     * Penghapusan Catatan Evaluasi oleh Administrator (Menu 6)
+     */
+    public function deleteEvaluation(Request $request)
+    {
+        $request->validate([
+            'evaluation_id' => 'required|exists:document_evaluations,id',
+        ]);
+
+        $activeRole = session('active_role', auth()->check() ? auth()->user()->role : 'ADMIN');
+        if (!in_array($activeRole, ['MASTER', 'ADMIN'], true)) {
+            return redirect()->route('simkerma.index', ['menu' => 6])
+                ->with('flash', [
+                    'type' => 'danger',
+                    'msg' => 'Akses dibatasi: Penghapusan riwayat evaluasi hanya dapat dilakukan oleh Administrator.'
+                ]);
+        }
+
+        $eval = DocumentEvaluation::with('document')->findOrFail($request->input('evaluation_id'));
+        $docCode = $eval->document->doc_id ?? ('#' . $eval->document_id);
+        $eval->delete();
+
+        return redirect()->route('simkerma.index', ['menu' => 6])
+            ->with('flash', [
+                'type' => 'warning',
+                'msg' => "Catatan evaluasi untuk dokumen {$docCode} berhasil dihapus oleh Administrator."
             ]);
     }
 

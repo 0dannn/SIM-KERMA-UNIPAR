@@ -4754,21 +4754,54 @@
         @endif
 
     {{-- ===================================================================================== --}}
-    {{-- 5. PEMANTAUAN PELAKSANAAN KERJA SAMA (SINKRON PENUH DENGAN MENU 04 & BASIS DATA MYSQL) --}}
+    {{-- 5. PEMANTAUAN PELAKSANAAN KERJA SAMA (WF-05 • KONTRAK AKTIF & REALISASI IKU 6)       --}}
     {{-- ===================================================================================== --}}
     @elseif ($activeMenu === 5)
         @php
-            $totalActiveDocs = $documents->whereIn('status', ['ACTIVE', 'WARNING'])->count();
+            $activeCovDocs = $documents->filter(fn($d) => in_array($d->status, ['ACTIVE', 'WARNING'], true) || (method_exists($d, 'hasActiveParentCoverage') && $d->hasActiveParentCoverage()));
+            $totalActiveDocs = $activeCovDocs->count();
+            $coveredActiveDocsCount = $activeCovDocs->filter(fn($d) => $d->activities->isNotEmpty())->count();
+            $uncoveredActiveDocs = $activeCovDocs->filter(fn($d) => $d->activities->isEmpty())->values();
+            $utilizationPct = $totalActiveDocs > 0 ? (int) round(($coveredActiveDocsCount / $totalActiveDocs) * 100) : 0;
+
             $totalActivities = $activities->count();
             $runningActivities = $activities->where('execution_status', 'SEDANG_BERJALAN')->count();
             $completedActivities = $activities->where('execution_status', 'SELESAI')->count();
             $pendingActivities = $activities->where('execution_status', 'BELUM_DIMULAI')->count();
             $delayedActivities = $activities->where('execution_status', 'TERTUNDA')->count();
+
+            $modalPriorityDocs = $documents->filter(fn($d) => in_array($d->status, ['ACTIVE', 'WARNING'], true));
+            $modalPrepDocs = $documents->filter(fn($d) => !in_array($d->status, ['ACTIVE', 'WARNING', 'CANCELLED'], true));
         @endphp
 
-        <!-- 5 KARTU METRIK RINGKASAN PELAKSANAAN (PERSIS TAMPILAN UI_REFERENCE) -->
+        <!-- UTILIZATION STRIP: KETERLAKSANAAN KONTRAK AKTIF -->
+        <div class="card border shadow-sm bg-white mb-3">
+            <div class="card-body py-2.5 px-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1.5">
+                    <div class="small fw-semibold text-dark">
+                        <i class="bi bi-activity text-primary me-1"></i>
+                        Tingkat Keterlaksanaan Kontrak Aktif:
+                        <strong class="text-primary">{{ $coveredActiveDocsCount }} dari {{ $totalActiveDocs }} Naskah Aktif</strong>
+                        sudah memiliki realisasi kegiatan (<strong class="{{ $utilizationPct >= 50 ? 'text-success' : 'text-warning-emphasis' }}">{{ $utilizationPct }}%</strong>)
+                    </div>
+                    @if ($uncoveredActiveDocs->isNotEmpty())
+                        <button type="button" class="btn btn-outline-warning text-dark btn-sm py-0.5 px-2.5 fw-semibold" style="font-size: 0.74rem;" onclick="document.getElementById('tab-uncovered-btn')?.click();">
+                            <i class="bi bi-exclamation-circle me-1"></i> {{ $uncoveredActiveDocs->count() }} Naskah Aktif Belum Ada Kegiatan &rarr;
+                        </button>
+                    @else
+                        <span class="badge bg-success-subtle text-success border border-success-subtle py-1 px-2" style="font-size: 0.72rem;">
+                            <i class="bi bi-check2-all me-1"></i> 100% Naskah Aktif Sudah Terealisasi
+                        </span>
+                    @endif
+                </div>
+                <div class="progress" style="height: 8px; background-color: #e2e8f0;">
+                    <div class="progress-bar {{ $utilizationPct >= 50 ? 'bg-success' : 'bg-primary' }}" role="progressbar" style="width: {{ $utilizationPct }}%;" aria-valuenow="{{ $utilizationPct }}" aria-valuemin="0" aria-valuemax="100"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 5 KARTU METRIK RINGKASAN PELAKSANAAN -->
         <div class="row g-3 mb-4 row-cols-2 row-cols-md-3 row-cols-xl-5">
-            <!-- 1. Total Kegiatan -->
             <div class="col">
                 <div class="card border shadow-sm p-3 bg-white h-100">
                     <div class="d-flex align-items-center gap-3">
@@ -4782,7 +4815,6 @@
                     </div>
                 </div>
             </div>
-            <!-- 2. Berjalan -->
             <div class="col">
                 <div class="card border shadow-sm p-3 bg-white h-100">
                     <div class="d-flex align-items-center gap-3">
@@ -4796,7 +4828,6 @@
                     </div>
                 </div>
             </div>
-            <!-- 3. Belum Dimulai -->
             <div class="col">
                 <div class="card border shadow-sm p-3 bg-white h-100">
                     <div class="d-flex align-items-center gap-3">
@@ -4810,7 +4841,6 @@
                     </div>
                 </div>
             </div>
-            <!-- 4. Selesai -->
             <div class="col">
                 <div class="card border shadow-sm p-3 bg-white h-100">
                     <div class="d-flex align-items-center gap-3">
@@ -4824,7 +4854,6 @@
                     </div>
                 </div>
             </div>
-            <!-- 5. Tertunda -->
             <div class="col">
                 <div class="card border shadow-sm p-3 bg-white h-100">
                     <div class="d-flex align-items-center gap-3">
@@ -4843,222 +4872,340 @@
         <div class="card card-wireframe shadow-sm border mb-4">
             <div class="card-header bg-white py-3 border-bottom d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
                 <div>
-                    <div class="d-flex align-items-center gap-2">
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
                         <h6 class="mb-0 fw-bold text-uppercase text-dark">
                             <i class="bi bi-calendar-check text-primary me-1"></i> Pemantauan Pelaksanaan Kerja Sama
                         </h6>
-                        <span class="badge bg-primary text-white font-monospace" style="font-size: 0.65rem;">SINKRON MENU 04 &bull; MYSQL</span>
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace" style="font-size: 0.68rem;">SINKRON MENU 03 &amp; IKU 6</span>
                     </div>
-                    <small class="text-muted">Memastikan Perjanjian Benar-Benar Dilaksanakan Berdasarkan Naskah Rujukan Resmi (MoU / MoA / IA)</small>
+                    <small class="text-muted">Memastikan Perjanjian Kerja Sama Benar-Benar Terlaksana dan Terarsip Buktinya</small>
                 </div>
-                <div class="d-flex align-items-center gap-2">
-                    <a href="{{ route('simkerma.index', ['menu' => 4]) }}" class="btn btn-outline-secondary btn-sm fw-semibold">
-                        <i class="bi bi-arrow-left-right me-1"></i> Buka Menu 04 (Pengajuan)
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <a href="{{ route('simkerma.index', ['menu' => 3]) }}" class="btn btn-outline-secondary btn-sm fw-semibold">
+                        <i class="bi bi-folder2-open me-1"></i> Arsip Dokumen (Menu 03)
                     </a>
                     <button type="button" class="btn btn-primary btn-sm fw-semibold shadow-sm" data-bs-toggle="modal" data-bs-target="#modalCreateActivity">
-                        <i class="bi bi-plus-lg me-1"></i> + Tambah Kegiatan
+                        <i class="bi bi-plus-lg me-1"></i> Tambah Kegiatan
                     </button>
                 </div>
             </div>
 
-            <!-- FILTER & SEARCH BAR SISI KLIEN (SESUAI UI_REFERENCE) -->
-            <div class="card-body border-bottom bg-white py-3">
-                <div class="row g-2 align-items-center justify-content-between">
-                    <div class="col-12 col-md-auto">
-                        <div class="d-flex flex-wrap align-items-center gap-1 small">
-                            <span class="text-muted fw-bold me-2" style="font-size: 0.78rem;">Status Pelaksanaan:</span>
-                            <button type="button" class="btn btn-primary btn-sm py-1 px-3 filter-act-btn active" data-filter="ALL">Semua ({{ $totalActivities }})</button>
-                            <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2 filter-act-btn" data-filter="SEDANG_BERJALAN">Berjalan ({{ $runningActivities }})</button>
-                            <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2 filter-act-btn" data-filter="SELESAI">Selesai ({{ $completedActivities }})</button>
-                            <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2 filter-act-btn" data-filter="BELUM_DIMULAI">Belum Dimulai ({{ $pendingActivities }})</button>
-                            <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2 filter-act-btn" data-filter="TERTUNDA">Tertunda ({{ $delayedActivities }})</button>
+            <!-- SUB-TAB NAVIGASI: DAFTAR KEGIATAN VS DOKUMEN BELUM TEREALISASI -->
+            <div class="bg-light border-bottom px-3 pt-2">
+                <ul class="nav nav-tabs border-bottom-0" id="menu5SubTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active fw-semibold small" id="tab-activities-btn" data-bs-toggle="tab" data-bs-target="#tab-activities-pane" type="button" role="tab">
+                            <i class="bi bi-list-check me-1"></i> Daftar Pelaksanaan Kegiatan
+                            <span class="badge bg-primary text-white ms-1">{{ $totalActivities }}</span>
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link fw-semibold small" id="tab-uncovered-btn" data-bs-toggle="tab" data-bs-target="#tab-uncovered-pane" type="button" role="tab">
+                            <i class="bi bi-exclamation-triangle me-1 text-warning-emphasis"></i> Dokumen Aktif Belum Ada Kegiatan
+                            <span class="badge {{ $uncoveredActiveDocs->isNotEmpty() ? 'bg-warning text-dark' : 'bg-secondary text-white' }} ms-1">{{ $uncoveredActiveDocs->count() }}</span>
+                        </button>
+                    </li>
+                </ul>
+            </div>
+
+            <div class="tab-content" id="menu5SubTabsContent">
+                <!-- SUB-TAB 1: DAFTAR PELAKSANAAN KEGIATAN -->
+                <div class="tab-pane fade show active" id="tab-activities-pane" role="tabpanel">
+                    <div class="card-body border-bottom bg-white py-3">
+                        <div class="row g-2 align-items-center justify-content-between">
+                            <div class="col-12 col-xl-auto">
+                                <div class="d-flex flex-wrap align-items-center gap-1 small">
+                                    <span class="text-muted fw-bold me-1" style="font-size: 0.78rem;">Status:</span>
+                                    <button type="button" class="btn btn-dark btn-sm py-1 px-2.5 filter-act-btn active" data-filter="ALL">Semua ({{ $totalActivities }})</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2 filter-act-btn" data-filter="SEDANG_BERJALAN">Berjalan ({{ $runningActivities }})</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2 filter-act-btn" data-filter="SELESAI">Selesai ({{ $completedActivities }})</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2 filter-act-btn" data-filter="BELUM_DIMULAI">Belum Dimulai ({{ $pendingActivities }})</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2 filter-act-btn" data-filter="TERTUNDA">Tertunda ({{ $delayedActivities }})</button>
+                                </div>
+                            </div>
+                            <div class="col-12 col-xl-6">
+                                <div class="row g-2">
+                                    <div class="col-sm-5">
+                                        <select id="activityCategoryFilter" class="form-select form-select-sm">
+                                            <option value="ALL">Semua Bentuk IKU 6</option>
+                                            @foreach (\App\Models\Activity::IKU6_CATEGORIES as $catOpt)
+                                                <option value="{{ $catOpt }}">{{ $catOpt }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="col-sm-7">
+                                        <div class="input-group input-group-sm">
+                                            <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
+                                            <input type="text" id="activitySearchInput" class="form-control border-start-0" placeholder="Cari kegiatan, mitra, unit, atau luaran...">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
-                    <div class="col-12 col-md-4">
-                        <div class="input-group input-group-sm">
-                            <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
-                            <input type="text" id="activitySearchInput" class="form-control border-start-0" placeholder="Cari kegiatan, mitra, atau judul...">
-                        </div>
+
+                    <div class="table-responsive">
+                        <table class="table table-wireframe table-hover align-middle mb-0 small" id="activityTable">
+                            <thead class="bg-light">
+                                <tr>
+                                    <th style="min-width: 245px;">Kegiatan, Bentuk IKU 6 &amp; Naskah Rujukan</th>
+                                    <th style="min-width: 185px;">Mitra, Unit PJ &amp; Jadwal</th>
+                                    <th style="min-width: 165px;">Target, Realisasi &amp; Peserta</th>
+                                    <th style="min-width: 185px;">Luaran IKU 6 &amp; Anggaran</th>
+                                    <th style="min-width: 120px;">Bukti Pelaksanaan</th>
+                                    <th style="min-width: 145px;" class="text-center">Status &amp; Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse ($activities as $act)
+                                    @php
+                                        $doc = $act->document;
+                                        $docStatusLabel = \App\Services\FSMWorkflowEngineService::getStatusLabel($doc->status ?? null);
+                                        $docBadgeClass = match($doc->status ?? '') {
+                                            'DRAFT' => 'bg-secondary-subtle text-secondary border border-secondary-subtle',
+                                            'REVIEW' => 'bg-info-subtle text-info-emphasis border border-info-subtle',
+                                            'VERIFIED' => 'bg-primary-subtle text-primary border border-primary-subtle',
+                                            'ACTIVE' => 'bg-success-subtle text-success border border-success-subtle',
+                                            'WARNING' => 'bg-warning-subtle text-warning-emphasis border border-warning-subtle',
+                                            'EXPIRED' => 'bg-danger-subtle text-danger border border-danger-subtle',
+                                            default => 'bg-dark text-white',
+                                        };
+                                        $stMeta = $act->status_meta;
+                                        $hasEv = $act->hasValidEvidenceFile();
+                                        $hasPh = $act->hasValidPhotoFile();
+                                        $picUnitDisplay = $act->pic_unit ?: ($doc->unit ?? '-');
+                                        $actPayload = [
+                                            'id' => $act->id,
+                                            'doc_context' => $doc ? ('[' . $doc->doc_id . '] ' . $doc->partner_name . ' (' . $doc->doc_type . ')') : '-',
+                                            'activity_name' => $act->activity_name,
+                                            'activity_category' => $act->activity_category,
+                                            'pic_unit' => $picUnitDisplay,
+                                            'execution_status' => $act->execution_status,
+                                            'schedule_start_input' => \App\Models\Activity::toDateInputValue($act->schedule_start),
+                                            'schedule_end_input' => \App\Models\Activity::toDateInputValue($act->schedule_end),
+                                            'target_qty' => $act->target_qty,
+                                            'realized_qty' => $act->realized_qty,
+                                            'parties_involved' => $act->parties_involved,
+                                            'outputs' => $act->outputs,
+                                            'budget_info' => $act->budget_info,
+                                            'notes' => $act->notes,
+                                            'has_evidence' => $hasEv,
+                                            'evidence_name' => $hasEv ? basename((string)$act->evidence_file) : '',
+                                            'has_photo' => $hasPh,
+                                            'photo_name' => $hasPh ? basename((string)$act->evidence_photos) : '',
+                                        ];
+                                    @endphp
+                                    <tr class="activity-row" data-status="{{ $act->execution_status }}" data-category="{{ $act->activity_category ?: '' }}">
+                                        <!-- 1. KEGIATAN, BENTUK IKU 6 & DOKUMEN RUJUKAN -->
+                                        <td>
+                                            <div class="fw-bold text-dark mb-1" style="font-size: 0.85rem;">{{ $act->activity_name }}</div>
+                                            @if ($act->activity_category)
+                                                <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle mb-1.5" style="font-size: 0.68rem;">
+                                                    <i class="bi bi-tag me-1"></i>{{ $act->activity_category }}
+                                                </span>
+                                            @endif
+                                            @if ($doc)
+                                                <div class="p-2 rounded bg-light border mt-1" style="font-size: 0.74rem;">
+                                                    <div class="d-flex align-items-center justify-content-between gap-1 mb-0.5">
+                                                        <span class="fw-bold text-secondary">{{ $doc->doc_type }} &bull; {{ $doc->doc_number ?: $doc->doc_id }}</span>
+                                                        <span class="badge {{ $docBadgeClass }}" style="font-size: 0.65rem;">{{ $docStatusLabel }}</span>
+                                                    </div>
+                                                    <div class="d-flex align-items-center justify-content-between gap-1">
+                                                        <a href="{{ route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $doc->doc_id, 'tab' => 'act']) }}" class="text-decoration-none fw-semibold text-primary">
+                                                            <i class="bi bi-file-earmark-text me-1"></i>Detail Naskah (Menu 03)
+                                                        </a>
+                                                        @if ($doc->status === 'WARNING')
+                                                            <a href="{{ route('simkerma.index', ['menu' => 4, 'open_modal' => $doc->doc_id, 'intent' => 'renew', 'doc' => $doc->doc_id]) }}" class="text-warning-emphasis fw-bold text-decoration-underline">
+                                                                Perpanjang
+                                                            </a>
+                                                        @endif
+                                                    </div>
+                                                </div>
+                                            @endif
+                                        </td>
+
+                                        <!-- 2. MITRA, UNIT PJ & JADWAL -->
+                                        <td>
+                                            <div class="fw-bold text-dark">{{ $doc->partner_name ?? '-' }}</div>
+                                            <div class="text-muted mt-0.5" style="font-size: 0.75rem;">
+                                                <i class="bi bi-building me-1"></i>PJ: <strong class="text-dark">{{ $picUnitDisplay }}</strong>
+                                            </div>
+                                            <div class="text-secondary mt-1" style="font-size: 0.74rem;">
+                                                <i class="bi bi-calendar-event text-primary me-1"></i>{{ \App\Models\Activity::formatScheduleDate($act->schedule_start) }}
+                                                @if ($act->schedule_end)
+                                                    <span>s.d. {{ \App\Models\Activity::formatScheduleDate($act->schedule_end) }}</span>
+                                                @endif
+                                            </div>
+                                            @if ($act->isOverdue())
+                                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle mt-1" style="font-size: 0.66rem;">
+                                                    <i class="bi bi-exclamation-circle me-1"></i>Melewati Jadwal
+                                                </span>
+                                            @endif
+                                        </td>
+
+                                        <!-- 3. TARGET, REALISASI & PESERTA -->
+                                        <td>
+                                            <div style="font-size: 0.76rem;">
+                                                <span class="text-muted">Target:</span> <strong class="text-dark">{{ $act->target_qty ?: '-' }}</strong>
+                                            </div>
+                                            <div style="font-size: 0.76rem;">
+                                                <span class="text-muted">Realisasi:</span> <strong class="text-success">{{ $act->realized_qty ?: '-' }}</strong>
+                                            </div>
+                                            <div class="text-secondary mt-1" style="font-size: 0.73rem; line-height: 1.35;">
+                                                <i class="bi bi-people me-1"></i>{{ Str::limit($act->parties_involved ?: '-', 75) }}
+                                            </div>
+                                        </td>
+
+                                        <!-- 4. LUARAN IKU 6 & ANGGARAN -->
+                                        <td>
+                                            <div class="text-dark fw-medium" style="font-size: 0.76rem; line-height: 1.35;">
+                                                <i class="bi bi-award text-primary me-1"></i>{{ $act->outputs ?: '-' }}
+                                            </div>
+                                            @if (!empty($act->budget_info) && $act->budget_info !== '-')
+                                                <div class="text-muted mt-1" style="font-size: 0.73rem;">
+                                                    <i class="bi bi-cash-coin me-1"></i>{{ $act->budget_info }}
+                                                </div>
+                                            @endif
+                                            @if (!empty($act->notes))
+                                                <div class="text-muted fst-italic mt-0.5" style="font-size: 0.72rem;" title="{{ $act->notes }}">
+                                                    {{ Str::limit($act->notes, 65) }}
+                                                </div>
+                                            @endif
+                                        </td>
+
+                                        <!-- 5. BUKTI PELAKSANAAN VALID -->
+                                        <td>
+                                            @if ($hasEv || $hasPh)
+                                                <div class="d-flex flex-column gap-1">
+                                                    @if ($hasEv)
+                                                        <a href="{{ asset($act->evidence_file) }}" target="_blank" class="btn btn-light border btn-sm py-0.5 px-2 text-start text-truncate" style="font-size: 0.72rem; max-width: 130px;" title="{{ basename($act->evidence_file) }}">
+                                                            <i class="bi bi-file-earmark-pdf text-danger me-1"></i>Laporan
+                                                        </a>
+                                                    @endif
+                                                    @if ($hasPh)
+                                                        <a href="{{ asset($act->evidence_photos) }}" target="_blank" class="btn btn-light border btn-sm py-0.5 px-2 text-start text-truncate" style="font-size: 0.72rem; max-width: 130px;" title="{{ basename($act->evidence_photos) }}">
+                                                            <i class="bi bi-image text-success me-1"></i>Dokumentasi
+                                                        </a>
+                                                    @endif
+                                                </div>
+                                            @else
+                                                <span class="badge bg-light text-muted border fw-normal" style="font-size: 0.7rem;">Belum ada bukti</span>
+                                            @endif
+                                        </td>
+
+                                        <!-- 6. STATUS & AKSI -->
+                                        <td class="text-center">
+                                            <span class="badge {{ $stMeta['badge_class'] }} mb-2 d-inline-block px-2 py-1" style="font-size: 0.72rem;">
+                                                <i class="bi {{ $stMeta['icon'] }} me-1"></i>{{ $stMeta['label'] }}
+                                            </span>
+                                            <div class="d-flex justify-content-center gap-1 flex-wrap">
+                                                <button type="button" class="btn btn-outline-primary btn-sm py-0.5 px-2 fw-semibold" style="font-size: 0.72rem;" title="Update Progres, Status &amp; Bukti" data-activity='@json($actPayload)' onclick="openEditActivityModal(this)">
+                                                    <i class="bi bi-pencil-square me-1"></i>Update
+                                                </button>
+                                                @if ($doc)
+                                                    <a href="{{ route('simkerma.verify', ['reg_id' => $doc->reg_id]) }}" target="_blank" class="btn btn-outline-secondary btn-sm py-0.5 px-1.5" style="font-size: 0.72rem;" title="Lembar Verifikasi Publik">
+                                                        <i class="bi bi-shield-check"></i>
+                                                    </a>
+                                                @endif
+                                                @if (in_array($activeRole, ['MASTER', 'ADMIN', 'UNIT'], true))
+                                                    <form method="POST" action="{{ route('simkerma.delete-activity') }}" class="d-inline" onsubmit="return confirm('Hapus catatan kegiatan \'{{ addslashes($act->activity_name) }}\'?');">
+                                                        @csrf
+                                                        <input type="hidden" name="activity_id" value="{{ $act->id }}">
+                                                        <button type="submit" class="btn btn-outline-danger btn-sm py-0.5 px-1.5" style="font-size: 0.72rem;" title="Hapus Kegiatan">
+                                                            <i class="bi bi-trash3"></i>
+                                                        </button>
+                                                    </form>
+                                                @endif
+                                            </div>
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="6" class="text-center py-4 text-muted">
+                                            <i class="bi bi-folder-x fs-2 d-block mb-2"></i>
+                                            Belum ada catatan pelaksanaan kegiatan. Klik tombol <strong>Tambah Kegiatan</strong> untuk merekam realisasi dari dokumen kerja sama.
+                                        </td>
+                                    </tr>
+                                @endforelse
+                                <tr id="activityEmptySearchRow" class="d-none">
+                                    <td colspan="6" class="text-center py-4 text-muted">
+                                        <i class="bi bi-search d-block fs-4 mb-1"></i>
+                                        Tidak ada kegiatan yang sesuai dengan filter atau kata kunci pencarian.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- SUB-TAB 2: DOKUMEN AKTIF BELUM ADA KEGIATAN -->
+                <div class="tab-pane fade" id="tab-uncovered-pane" role="tabpanel">
+                    <div class="p-3">
+                        @if ($uncoveredActiveDocs->isNotEmpty())
+                            <div class="alert alert-warning border-warning-subtle py-2 px-3 small mb-3 d-flex align-items-center gap-2">
+                                <i class="bi bi-info-circle-fill text-warning-emphasis fs-5 flex-shrink-0"></i>
+                                <div>
+                                    Daftar di bawah adalah naskah kerja sama berstatus <strong>Aktif / Peringatan</strong> yang <strong>belum memiliki catatan kegiatan nyata</strong> (<em>Sleeping Agreement</em>). Segera catat agenda pelaksanaan atau tinjau implementasinya agar diakui dalam IKU 6 &amp; LaporKerma.
+                                </div>
+                            </div>
+                            <div class="table-responsive border rounded">
+                                <table class="table table-hover table-sm align-middle mb-0 small">
+                                    <thead class="bg-light">
+                                        <tr>
+                                            <th class="py-2 px-2.5">No. &amp; Jenis Naskah</th>
+                                            <th class="py-2 px-2.5">Judul Kerja Sama &amp; Mitra</th>
+                                            <th class="py-2 px-2.5">Unit Penanggung Jawab</th>
+                                            <th class="py-2 px-2.5">Masa Berlaku</th>
+                                            <th class="py-2 px-2.5 text-center">Aksi Cepat</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach ($uncoveredActiveDocs as $uDoc)
+                                            <tr>
+                                                <td class="px-2.5">
+                                                    <span class="badge bg-light text-dark border">{{ $uDoc->doc_type }}</span>
+                                                    <div class="font-monospace text-muted mt-0.5" style="font-size: 0.72rem;">{{ $uDoc->doc_number ?: $uDoc->doc_id }}</div>
+                                                </td>
+                                                <td class="px-2.5">
+                                                    <a href="{{ route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $uDoc->doc_id]) }}" class="fw-bold text-dark text-decoration-none">
+                                                        {{ $uDoc->title ?: Str::limit($uDoc->scope, 70) }}
+                                                    </a>
+                                                    <div class="text-muted" style="font-size: 0.74rem;">{{ $uDoc->partner_name }}</div>
+                                                </td>
+                                                <td class="px-2.5 text-secondary">{{ $uDoc->unit }}</td>
+                                                <td class="px-2.5 text-nowrap">
+                                                    <div>{{ $uDoc->validity ?: '-' }}</div>
+                                                    @if ($uDoc->end_date)
+                                                        <div class="text-muted" style="font-size: 0.72rem;">s.d. {{ $uDoc->end_date->format('d M Y') }}</div>
+                                                    @endif
+                                                </td>
+                                                <td class="px-2.5 text-center">
+                                                    <button type="button" class="btn btn-primary btn-sm py-1 px-2.5 fw-semibold" style="font-size: 0.74rem;" onclick="openCreateActivityForDoc('{{ $uDoc->doc_id }}')">
+                                                        <i class="bi bi-plus-lg me-1"></i> Catat Kegiatan Pertama
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        @else
+                            <div class="text-center py-4 bg-light rounded border">
+                                <i class="bi bi-check2-circle text-success fs-2 d-block mb-1"></i>
+                                <div class="fw-bold text-dark">Seluruh Naskah Aktif Sudah Memiliki Catatan Kegiatan</div>
+                                <div class="text-muted small">Tidak ada MoU/MoA/IA aktif yang belum memiliki agenda pelaksanaan.</div>
+                            </div>
+                        @endif
                     </div>
                 </div>
             </div>
-
-            <!-- TABEL REALISASI PELAKSANAAN KEGIATAN TERHUBUNG MENU 04 -->
-            <div class="table-responsive">
-                <table class="table table-wireframe table-hover table-sm align-middle mb-0 small" id="activityTable">
-                    <thead class="bg-light">
-                        <tr>
-                            <th style="min-width: 165px;">Daftar Kegiatan &amp; Dokumen Rujukan (Menu 04)</th>
-                            <th style="min-width: 115px;">Mitra &amp; Unit PJ</th>
-                            <th style="min-width: 85px;">Target &amp; Realisasi</th>
-                            <th style="min-width: 100px;">Peserta / Pihak Terlibat</th>
-                            <th style="min-width: 105px;">Luaran IKU 6</th>
-                            <th style="min-width: 95px;">Kontribusi / Anggaran</th>
-                            <th style="min-width: 90px;">Bukti Berkas</th>
-                            <th style="min-width: 90px;" class="text-center">Status &amp; QR Code</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse ($activities as $act)
-                            @php
-                                $doc = $act->document;
-                                $statusBadgeClass = match($doc->status ?? '') {
-                                    'DRAFT' => 'bg-secondary text-white',
-                                    'REVIEW' => 'bg-info text-dark',
-                                    'VERIFIED' => 'bg-primary text-white',
-                                    'ACTIVE' => 'bg-success text-white',
-                                    'WARNING' => 'bg-warning text-dark',
-                                    'EXPIRED' => 'bg-danger text-white',
-                                    'CANCELLED' => 'bg-dark text-white',
-                                    default => 'bg-secondary text-white'
-                                };
-
-                                $actStatusBadge = match($act->execution_status) {
-                                    'SEDANG_BERJALAN' => 'bg-success text-success',
-                                    'SELESAI' => 'bg-success text-success',
-                                    'BELUM_DIMULAI' => 'bg-warning text-dark',
-                                    'TERTUNDA' => 'bg-info text-dark',
-                                    default => 'bg-secondary text-secondary'
-                                };
-
-                                $actStatusLabel = match($act->execution_status) {
-                                    'SEDANG_BERJALAN' => 'Berjalan',
-                                    'SELESAI' => 'Selesai',
-                                    'BELUM_DIMULAI' => 'Belum Dimulai',
-                                    'TERTUNDA' => 'Tertunda',
-                                    default => $act->execution_status
-                                };
-                            @endphp
-                            <tr class="activity-row" data-status="{{ $act->execution_status }}">
-                                <!-- 1. KEGIATAN & DOKUMEN RUJUKAN (MENU 04) -->
-                                <td>
-                                    <div class="fw-bold text-dark fs-6 mb-1">{{ $act->activity_name }}</div>
-                                    <div class="p-2 rounded bg-light border" style="font-size: 0.73rem;">
-                                        <div class="d-flex align-items-center justify-content-between mb-1">
-                                            <span class="text-muted fw-bold">DOKUMEN RUJUKAN:</span>
-                                            <span class="badge {{ $statusBadgeClass }}" style="font-size: 0.62rem;">
-                                                {{ \App\Services\FSMWorkflowEngineService::getStatusLabel($doc->status ?? null) }}
-                                            </span>
-                                        </div>
-                                        <div class="text-dark">
-                                            <strong>No. Pihak I:</strong> {{ (!empty($doc->doc_number) && $doc->doc_number !== '-') ? $doc->doc_number : '-' }}
-                                        </div>
-                                        <div class="text-secondary">
-                                            <strong>No. Pihak II:</strong> {{ (!empty($doc->partner_doc_number) && $doc->partner_doc_number !== '-') ? $doc->partner_doc_number : '-' }}
-                                        </div>
-                                        @if (($doc->status ?? '') === 'WARNING')
-                                            <div class="alert alert-warning py-1 px-2 my-1 border-0 rounded text-dark" style="font-size: 0.68rem;">
-                                                <i class="bi bi-clock-history text-warning-emphasis me-1"></i>
-                                                <strong>Peringatan H-90:</strong> Masa berlaku naskah segera berakhir.
-                                                <a href="{{ route('simkerma.index', ['menu' => 4, 'doc' => $doc->doc_id]) }}" class="d-block fw-bold text-dark text-decoration-underline mt-1" title="Buka form perpanjangan dokumen">
-                                                    &rarr; Perpanjang (No. Pihak 1, Pihak 2 &amp; Upload PDF)
-                                                </a>
-                                            </div>
-                                        @endif
-                                        <div class="text-muted mt-1 d-flex align-items-center justify-content-between">
-                                            <span>{{ $doc->doc_type ?? 'Dokumen Kerja Sama' }}</span>
-                                            <a href="{{ route('simkerma.index', ['menu' => 4, 'doc' => $doc->doc_id]) }}" class="text-decoration-none fw-semibold text-primary" title="Buka dan kelola naskah ini di Menu 04">
-                                                <i class="bi bi-box-arrow-up-right me-1"></i>Kelola di Menu 04
-                                            </a>
-                                        </div>
-                                    </div>
-                                </td>
-
-                                <!-- 2. MITRA & UNIT PJ -->
-                                <td>
-                                    <div class="fw-bold text-dark">{{ $doc->partner_name ?? '-' }}</div>
-                                    <span class="badge bg-light text-secondary border mb-1 text-wrap text-start" style="font-size: 0.65rem; max-width: 130px; line-height: 1.25;">{{ $doc->partner_category ?? 'Mitra Eksternal' }}</span>
-                                    <div class="small text-muted">
-                                        <i class="bi bi-person-badge me-1"></i>PJ: <strong>{{ $doc->unit ?? '-' }}</strong>
-                                        @if(!empty($doc->collab_unit))
-                                            <span class="d-block" style="font-size: 0.68rem;">+ {{ $doc->collab_unit }}</span>
-                                        @endif
-                                    </div>
-                                    <div class="small text-secondary mt-1" style="font-size: 0.72rem;">
-                                        <i class="bi bi-calendar-event me-1 text-primary"></i>{{ $act->schedule_start ?: '-' }}
-                                        @if($act->schedule_end)
-                                            s/d {{ $act->schedule_end }}
-                                        @endif
-                                    </div>
-                                </td>
-
-                                <!-- 3. TARGET & REALISASI -->
-                                <td>
-                                    <div class="text-muted" style="font-size: 0.72rem;">Target:</div>
-                                    <div class="text-dark">{{ $act->target_qty ?: '-' }}</div>
-                                    <div class="text-muted mt-1" style="font-size: 0.72rem;">Realisasi:</div>
-                                    <div class="fw-bold text-success">{{ $act->realized_qty ?: '-' }}</div>
-                                </td>
-
-                                <!-- 4. PESERTA & PIHAK TERLIBAT -->
-                                <td>
-                                    <div class="text-dark small" style="max-width: 95px; line-height: 1.3;">{{ $act->parties_involved ?: '-' }}</div>
-                                </td>
-
-                                <!-- 5. LUARAN IKU 6 -->
-                                <td>
-                                    <div class="text-dark small" style="max-width: 95px; line-height: 1.3;">{{ $act->outputs ?: '-' }}</div>
-                                </td>
-
-                                <!-- 6. ANGGARAN / KONTRIBUSI -->
-                                <td>
-                                    <div class="small text-dark fw-medium" style="max-width: 100px; line-height: 1.3;">{{ $act->budget_info ?: '-' }}</div>
-                                </td>
-
-                                <!-- 7. BUKTI BERKAS -->
-                                <td>
-                                    @if ($act->evidence_file)
-                                        @php
-                                            $actFileName = basename($act->evidence_file);
-                                        @endphp
-                                        <div class="d-flex flex-column gap-1">
-                                            <a href="{{ asset($act->evidence_file) }}" target="_blank" class="text-decoration-none text-dark fw-semibold d-inline-block text-truncate" style="font-size: 0.72rem; max-width: 85px; vertical-align: middle;" title="{{ $actFileName }}">
-                                                <i class="bi bi-file-earmark-pdf text-danger me-1"></i>{{ $actFileName }}
-                                            </a>
-                                            @if ($act->evidence_photos)
-                                                <span class="badge bg-light text-secondary border d-inline-block text-truncate" style="font-size: 0.62rem; max-width: 85px;">
-                                                    <i class="bi bi-image me-1"></i>Foto
-                                                </span>
-                                            @endif
-                                        </div>
-                                    @else
-                                        <span class="text-muted small">-</span>
-                                    @endif
-                                </td>
-
-                                <!-- 8. STATUS & AKSI QR SINKRON -->
-                                <td class="text-center">
-                                    <span class="badge {{ $actStatusBadge }} mb-2 d-block">{{ $actStatusLabel }}</span>
-                                    <div class="d-flex justify-content-center gap-1">
-                                        @if ($doc)
-                                            <button type="button" class="btn btn-outline-dark btn-sm py-0 px-2" style="font-size: 0.68rem;" title="Perbesar QR Code Naskah Resmi" onclick="showQrModal('{{ $doc->reg_id }}', '{{ $doc->doc_number ?: $doc->doc_id }}', '{{ addslashes(str_replace(["\r", "\n"], ' ', $doc->scope)) }}', '{{ addslashes($doc->partner_name) }}', '{{ $doc->status }}', '{{ $doc->date_signed ? $doc->date_signed->format('d M Y') : date('d M Y') }}', '{{ addslashes($doc->partner_doc_number ?? '') }}')">
-                                                <i class="bi bi-qr-code me-1"></i>QR
-                                            </button>
-                                            <a href="{{ route('simkerma.verify', ['reg_id' => $doc->reg_id]) }}" target="_blank" class="btn btn-outline-primary btn-sm py-0 px-2" style="font-size: 0.68rem;" title="Lembar Verifikasi Publik">
-                                                <i class="bi bi-shield-check"></i>
-                                            </a>
-                                        @endif
-                                    </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="8" class="text-center py-4 text-muted">
-                                    <i class="bi bi-folder-x fs-2 d-block mb-2"></i>
-                                    Belum ada catatan pelaksanaan kegiatan. Klik tombol <strong>Catat Kegiatan Baru</strong> untuk menambahkan realisasi dari dokumen Menu 04.
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
         </div>
 
-        <!-- MODAL INTERAKTIF: CATAT REALISASI KEGIATAN BARU TERHUBUNG DOKUMEN MENU 04 -->
+        <!-- MODAL INTERAKTIF: CATAT REALISASI KEGIATAN BARU (SMART AUTO-PREVIEW) -->
         <div class="modal fade" id="modalCreateActivity" tabindex="-1" aria-labelledby="modalCreateActivityLabel" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
                 <div class="modal-content border-0 shadow-lg">
-                    <form action="{{ route('simkerma.store-activity') }}" method="POST" enctype="multipart/form-data">
+                    <form action="{{ route('simkerma.store-activity') }}" method="POST" enctype="multipart/form-data" class="d-flex flex-column overflow-hidden flex-grow-1" style="min-height: 0;">
                         @csrf
                         <div class="modal-header bg-dark text-white py-3">
                             <div class="d-flex align-items-center gap-2">
@@ -5068,38 +5215,87 @@
                             <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                         </div>
                         <div class="modal-body p-4">
-                            <div class="alert alert-info py-2 px-3 small border mb-3">
-                                <i class="bi bi-info-circle-fill me-1"></i> <strong>Integrasi Dokumen Menu 04:</strong> Setiap kegiatan pelaksanaan wajib merujuk pada salah satu dokumen kemitraan yang telah terdaftar dalam sistem SIMKERMA UNIPAR.
-                            </div>
-
                             <div class="row g-3 small">
                                 <!-- Pilih Dokumen Rujukan -->
                                 <div class="col-12">
-                                    <label class="form-label fw-bold text-dark">Pilih Dokumen Rujukan Kerja Sama (Menu 04) <span class="text-danger">*</span></label>
-                                    <select name="document_id" class="form-select form-select-sm" required>
+                                    <label class="form-label fw-bold text-dark">Pilih Dokumen Rujukan Kerja Sama <span class="text-danger">*</span></label>
+                                    <select name="document_id" id="createActDocSelect" class="form-select form-select-sm" onchange="onCreateActDocChange(this)" required>
                                         <option value="">-- Pilih Dokumen Rujukan Resmi --</option>
-                                        @foreach ($documents as $d)
-                                            <option value="{{ $d->id }}">
-                                                [{{ $d->doc_id }}] {{ $d->partner_name }} &bull; {{ $d->doc_type }} ({{ \App\Services\FSMWorkflowEngineService::getStatusLabel($d->status) }}) - No: {{ $d->doc_number ?: 'Dalam Proses' }}
-                                            </option>
-                                        @endforeach
+                                        @if ($modalPriorityDocs->isNotEmpty())
+                                            <optgroup label="Dokumen Aktif &amp; Peringatan H-90 (Siap Dilaksanakan)">
+                                                @foreach ($modalPriorityDocs as $d)
+                                                    <option value="{{ $d->id }}"
+                                                            data-doc-id="{{ $d->doc_id }}"
+                                                            data-partner="{{ $d->partner_name }}"
+                                                            data-unit="{{ $d->unit }}"
+                                                            data-type="{{ $d->doc_type }}"
+                                                            data-validity="{{ $d->validity ?: '-' }}"
+                                                            data-scope="{{ $d->scope ?: $d->description ?: '-' }}">
+                                                        [{{ $d->doc_id }}] {{ $d->partner_name }} &bull; {{ $d->doc_type }} ({{ \App\Services\FSMWorkflowEngineService::getStatusLabel($d->status) }}) - No: {{ $d->doc_number ?: 'Dalam Proses' }}
+                                                    </option>
+                                                @endforeach
+                                            </optgroup>
+                                        @endif
+                                        @if ($modalPrepDocs->isNotEmpty())
+                                            <optgroup label="Tahap Persiapan / Lainnya">
+                                                @foreach ($modalPrepDocs as $d)
+                                                    <option value="{{ $d->id }}"
+                                                            data-doc-id="{{ $d->doc_id }}"
+                                                            data-partner="{{ $d->partner_name }}"
+                                                            data-unit="{{ $d->unit }}"
+                                                            data-type="{{ $d->doc_type }}"
+                                                            data-validity="{{ $d->validity ?: '-' }}"
+                                                            data-scope="{{ $d->scope ?: $d->description ?: '-' }}">
+                                                        [{{ $d->doc_id }}] {{ $d->partner_name }} &bull; {{ $d->doc_type }} ({{ \App\Services\FSMWorkflowEngineService::getStatusLabel($d->status) }})
+                                                    </option>
+                                                @endforeach
+                                            </optgroup>
+                                        @endif
+                                    </select>
+                                    <div id="createActDocPreviewCard" class="d-none mt-2 p-2.5 rounded border bg-light" style="font-size: 0.75rem;">
+                                        <div class="fw-bold text-primary mb-0.5" id="prevDocHeader"></div>
+                                        <div class="text-secondary" id="prevDocScope"></div>
+                                    </div>
+                                </div>
+
+                                <!-- Nama Kegiatan & Status -->
+                                <div class="col-md-8">
+                                    <label class="form-label fw-bold text-dark">Nama Kegiatan Pelaksanaan <span class="text-danger">*</span></label>
+                                    <input type="text" name="activity_name" class="form-control form-control-sm" required placeholder="Contoh: Magang Industri AI Semester Ganjil Batch 1">
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label fw-bold text-dark">Status Pelaksanaan <span class="text-danger">*</span></label>
+                                    <select name="execution_status" class="form-select form-select-sm" required>
+                                        <option value="SEDANG_BERJALAN" selected>Sedang Berjalan</option>
+                                        <option value="SELESAI">Selesai / Terarsip</option>
+                                        <option value="BELUM_DIMULAI">Belum Dimulai</option>
+                                        <option value="TERTUNDA">Tertunda</option>
                                     </select>
                                 </div>
 
-                                <!-- Nama Kegiatan -->
-                                <div class="col-12">
-                                    <label class="form-label fw-bold text-dark">Nama Kegiatan Pelaksanaan <span class="text-danger">*</span></label>
-                                    <input type="text" name="activity_name" class="form-control form-control-sm" required placeholder="Contoh: Magang Industri AI Semester Ganjil Batch 1">
+                                <!-- Bentuk Kegiatan IKU 6 & Unit PJ -->
+                                <div class="col-sm-6">
+                                    <label class="form-label fw-bold text-dark">Bentuk Kegiatan (IKU 6)</label>
+                                    <select name="activity_category" class="form-select form-select-sm">
+                                        <option value="">-- Pilih Bentuk Kegiatan --</option>
+                                        @foreach (\App\Models\Activity::IKU6_CATEGORIES as $catOpt)
+                                            <option value="{{ $catOpt }}">{{ $catOpt }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="col-sm-6">
+                                    <label class="form-label fw-bold text-dark">Unit / PIC Pelaksana Lapangan</label>
+                                    <input type="text" name="pic_unit" id="createActPicUnit" class="form-control form-control-sm" placeholder="Otomatis terisi dari Unit dokumen rujukan">
                                 </div>
 
                                 <!-- Jadwal Mulai & Selesai -->
                                 <div class="col-sm-6">
                                     <label class="form-label fw-bold text-dark">Jadwal Mulai</label>
-                                    <input type="text" name="schedule_start" class="form-control form-control-sm" placeholder="Contoh: 01 Feb 2026">
+                                    <input type="date" name="schedule_start" class="form-control form-control-sm" value="{{ now()->format('Y-m-d') }}">
                                 </div>
                                 <div class="col-sm-6">
                                     <label class="form-label fw-bold text-dark">Jadwal Selesai</label>
-                                    <input type="text" name="schedule_end" class="form-control form-control-sm" placeholder="Contoh: 31 Jul 2026">
+                                    <input type="date" name="schedule_end" class="form-control form-control-sm">
                                 </div>
 
                                 <!-- Target & Realisasi -->
@@ -5118,32 +5314,30 @@
                                     <textarea name="parties_involved" class="form-control form-control-sm" rows="2" placeholder="Sebutkan mahasiswa, dosen pembina, dan mentor/staf mitra yang terlibat langsung"></textarea>
                                 </div>
 
-                                <!-- Luaran IKU 6 -->
+                                <!-- Luaran IKU 6 + Quick-Fill Chips -->
                                 <div class="col-12">
-                                    <label class="form-label fw-bold text-dark">Luaran &amp; Manfaat Riil (IKU 6)</label>
-                                    <textarea name="outputs" class="form-control form-control-sm" rows="2" placeholder="Contoh: Laporan Magang, 2 Sertifikat Kompetensi, 1 Prototype Sistem Informasi"></textarea>
+                                    <label class="form-label fw-bold text-dark d-flex flex-wrap justify-content-between align-items-center gap-1">
+                                        <span>Luaran &amp; Manfaat Riil (IKU 6)</span>
+                                        <span class="d-flex flex-wrap gap-1 fw-normal">
+                                            <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-1.5" style="font-size: 0.68rem;" onclick="appendCreateOutput('Laporan Pelaksanaan &amp; Sertifikat Peserta')">+ Laporan &amp; Sertifikat</button>
+                                            <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-1.5" style="font-size: 0.68rem;" onclick="appendCreateOutput('Dokumen Penyelarasan Kurikulum &amp; RPS')">+ Kurikulum / RPS</button>
+                                            <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-1.5" style="font-size: 0.68rem;" onclick="appendCreateOutput('Publikasi Riset / Prototype Bersama')">+ Riset / Prototype</button>
+                                        </span>
+                                    </label>
+                                    <textarea name="outputs" id="createActOutputs" class="form-control form-control-sm" rows="2" placeholder="Contoh: Laporan Magang, 2 Sertifikat Kompetensi, 1 Prototype Sistem Informasi"></textarea>
                                 </div>
 
-                                <!-- Anggaran & Status Pelaksanaan -->
-                                <div class="col-sm-6">
+                                <!-- Anggaran -->
+                                <div class="col-12">
                                     <label class="form-label fw-bold text-dark">Anggaran / Kontribusi Mitra</label>
-                                    <input type="text" name="budget_info" class="form-control form-control-sm" placeholder="Contoh: Uang Saku Mitra Rp 45.000.000">
-                                </div>
-                                <div class="col-sm-6">
-                                    <label class="form-label fw-bold text-dark">Status Pelaksanaan <span class="text-danger">*</span></label>
-                                    <select name="execution_status" class="form-select form-select-sm" required>
-                                        <option value="SEDANG_BERJALAN" selected>Sedang Berjalan</option>
-                                        <option value="SELESAI">Selesai / Terarsip</option>
-                                        <option value="BELUM_DIMULAI">Belum Dimulai</option>
-                                        <option value="TERTUNDA">Tertunda</option>
-                                    </select>
+                                    <input type="text" name="budget_info" class="form-control form-control-sm" placeholder="Contoh: Uang Saku Mitra Rp 45.000.000 (atau '-' jika non-dana)">
                                 </div>
 
-                                <!-- Bukti Berkas (Unggah File Fisik - Sinkron Menu 03) -->
+                                <!-- Bukti Berkas -->
                                 <div class="col-sm-6">
                                     <label class="form-label fw-bold text-dark">Unggah Laporan Pelaksanaan (PDF/Word)</label>
                                     <input type="file" name="evidence_file_upload" class="form-control form-control-sm" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png">
-                                    <div class="text-muted mt-0.5" style="font-size: 0.68rem;">Otomatis tersimpan ke Repositori Menu 03</div>
+                                    <div class="text-muted mt-0.5" style="font-size: 0.68rem;">Otomatis tersimpan ke Lampiran Detail Menu 03</div>
                                 </div>
                                 <div class="col-sm-6">
                                     <label class="form-label fw-bold text-dark">Unggah Dokumentasi / Sertifikat (Opsional)</label>
@@ -5156,10 +5350,670 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="modal-footer bg-light py-2 px-3">
-                            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                        <div class="modal-footer bg-light py-2.5 px-4 border-top">
+                            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
                             <button type="submit" class="btn btn-primary btn-sm fw-bold px-3">
-                                <i class="bi bi-save me-1"></i> Simpan &amp; Sinkronkan ke Menu 04
+                                <i class="bi bi-save me-1"></i> Simpan Catatan Kegiatan
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        @include('simkerma.partials.activity_edit_modal', ['redirectToDetail' => false])
+
+        @push('scripts')
+        <script>
+        function onCreateActDocChange(sel) {
+            var opt = sel.options[sel.selectedIndex];
+            var card = document.getElementById('createActDocPreviewCard');
+            var picInput = document.getElementById('createActPicUnit');
+            if (!opt || !opt.value) {
+                if (card) card.classList.add('d-none');
+                return;
+            }
+            var partner = opt.getAttribute('data-partner') || '';
+            var unit = opt.getAttribute('data-unit') || '';
+            var docType = opt.getAttribute('data-type') || '';
+            var validity = opt.getAttribute('data-validity') || '';
+            var scope = opt.getAttribute('data-scope') || '';
+            if (picInput && !picInput.value.trim()) {
+                picInput.value = unit;
+            }
+            if (card) {
+                document.getElementById('prevDocHeader').textContent = docType + ' • ' + partner + ' (Berlaku: ' + validity + ')';
+                document.getElementById('prevDocScope').textContent = 'Ruang Lingkup: ' + scope;
+                card.classList.remove('d-none');
+            }
+        }
+
+        function appendCreateOutput(text) {
+            var el = document.getElementById('createActOutputs');
+            if (!el) return;
+            var cur = el.value.trim();
+            el.value = cur ? (cur + '; ' + text) : text;
+        }
+
+        function openCreateActivityForDoc(docId) {
+            var sel = document.getElementById('createActDocSelect');
+            if (sel) {
+                var targetOpt = Array.from(sel.options).find(o => o.getAttribute('data-doc-id') === docId || o.value === docId);
+                if (targetOpt) {
+                    sel.value = targetOpt.value;
+                    var picInput = document.getElementById('createActPicUnit');
+                    if (picInput) picInput.value = targetOpt.getAttribute('data-unit') || '';
+                    onCreateActDocChange(sel);
+                }
+            }
+            var modalEl = document.getElementById('modalCreateActivity');
+            if (modalEl && window.bootstrap && bootstrap.Modal) {
+                bootstrap.Modal.getOrCreateInstance(modalEl).show();
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            const filterBtns = document.querySelectorAll('.filter-act-btn');
+            const rows = document.querySelectorAll('.activity-row');
+            const searchInput = document.getElementById('activitySearchInput');
+            const catFilter = document.getElementById('activityCategoryFilter');
+            const emptyRow = document.getElementById('activityEmptySearchRow');
+
+            function applyFilters() {
+                const activeBtn = document.querySelector('.filter-act-btn.active');
+                const selectedFilter = activeBtn ? activeBtn.getAttribute('data-filter') : 'ALL';
+                const selectedCat = catFilter ? catFilter.value : 'ALL';
+                const query = searchInput ? searchInput.value.toLowerCase().trim() : '';
+                let visibleCount = 0;
+
+                rows.forEach(function(row) {
+                    const rowStatus = row.getAttribute('data-status');
+                    const rowCat = row.getAttribute('data-category') || '';
+                    const text = row.innerText.toLowerCase();
+
+                    const matchesStatus = (selectedFilter === 'ALL' || rowStatus === selectedFilter);
+                    const matchesCat = (selectedCat === 'ALL' || rowCat === selectedCat);
+                    const matchesSearch = (!query || text.includes(query));
+
+                    if (matchesStatus && matchesCat && matchesSearch) {
+                        row.style.display = '';
+                        visibleCount++;
+                    } else {
+                        row.style.display = 'none';
+                    }
+                });
+
+                if (emptyRow) {
+                    emptyRow.classList.toggle('d-none', visibleCount > 0 || rows.length === 0);
+                }
+            }
+
+            filterBtns.forEach(function(btn) {
+                btn.addEventListener('click', function() {
+                    filterBtns.forEach(b => {
+                        b.classList.remove('btn-dark', 'btn-primary', 'active');
+                        b.classList.add('btn-outline-secondary');
+                    });
+                    this.classList.remove('btn-outline-secondary');
+                    this.classList.add('btn-dark', 'active');
+                    applyFilters();
+                });
+            });
+
+            if (catFilter) catFilter.addEventListener('change', applyFilters);
+            if (searchInput) searchInput.addEventListener('input', applyFilters);
+
+            const urlParams = new URLSearchParams(window.location.search);
+            const createForDocId = urlParams.get('create_for');
+            if (createForDocId) {
+                openCreateActivityForDoc(createForDocId);
+            }
+        });
+        </script>
+        @endpush
+
+    {{-- ===================================================================================== --}}
+    {{-- 6. MONITORING MASA BERLAKU DAN EVALUASI (WF-06 • PPEPP & LIKERT 5 POIN)                --}}
+    {{-- ===================================================================================== --}}
+    @elseif ($activeMenu === 6)
+        @php
+            $todayDate = now()->startOfDay();
+            $warningOnlyDocs = $documents->where('status', 'WARNING')->values();
+            $expiredOnlyDocs = $documents->where('status', 'EXPIRED')->values();
+            $earlyWatchDocs = $documents->filter(function ($d) use ($todayDate) {
+                if ($d->status !== 'ACTIVE' || empty($d->end_date)) {
+                    return false;
+                }
+                $diffDays = $todayDate->diffInDays($d->end_date->copy()->startOfDay(), false);
+                return $diffDays >= 91 && $diffDays <= 180;
+            })->values();
+
+            $triageDocs = $warningOnlyDocs->concat($expiredOnlyDocs)->concat($earlyWatchDocs)->values();
+
+            // Hanya hitung naskah sah (ACTIVE / WARNING) yang belum memiliki catatan kegiatan nyata
+            $noActivityDocs = $documents->filter(function ($d) {
+                return in_array($d->status, ['ACTIVE', 'WARNING'], true) && $d->activities->isEmpty();
+            })->values();
+
+            $allEvaluations = \App\Models\DocumentEvaluation::with('document')->orderBy('id', 'desc')->get();
+            $urgentDocIds = $triageDocs->pluck('id')->merge($noActivityDocs->pluck('id'))->unique();
+            $evaluatedUrgentCount = $urgentDocIds->filter(fn($id) => $allEvaluations->contains('document_id', $id))->count();
+            $triagePct = $urgentDocIds->count() > 0 ? (int) round(($evaluatedUrgentCount / $urgentDocIds->count()) * 100) : 100;
+
+            $evalPriorityDocs = $documents->filter(function ($d) use ($urgentDocIds) {
+                return $urgentDocIds->contains($d->id) && $d->status !== 'CANCELLED';
+            })->values();
+            $evalOtherDocs = $documents->filter(function ($d) use ($urgentDocIds) {
+                return !$urgentDocIds->contains($d->id) && !in_array($d->status, ['DRAFT', 'CANCELLED'], true);
+            })->values();
+
+            $buildEvalPayload = function ($d) use ($todayDate, $documents) {
+                $endTxt = $d->end_date ? $d->end_date->translatedFormat('d M Y') : '-';
+                $daysLeft = $d->end_date ? $todayDate->diffInDays($d->end_date->copy()->startOfDay(), false) : null;
+                $doneCnt = $d->activities->where('execution_status', 'SELESAI')->count();
+                $runCnt = $d->activities->where('execution_status', 'SEDANG_BERJALAN')->count();
+                $evCnt = $d->activities->filter(fn($a) => $a->hasValidEvidenceFile() || $a->hasValidPhotoFile())->count();
+                $childCnt = $documents->where('parent_mou', $d->doc_id)->count()
+                    + (!empty($d->doc_number) && $d->doc_number !== '-' ? $documents->where('parent_mou', $d->doc_number)->where('id', '!=', $d->id)->count() : 0);
+                $latestEv = $d->evaluations->first();
+                return [
+                    'id' => $d->id,
+                    'doc_id' => $d->doc_id,
+                    'partner' => $d->partner_name,
+                    'type' => $d->doc_type,
+                    'status_label' => \App\Services\FSMWorkflowEngineService::getStatusLabel($d->status),
+                    'end_date_text' => $endTxt,
+                    'days_left' => $daysLeft,
+                    'total_act' => $d->activities->count(),
+                    'done_act' => $doneCnt,
+                    'run_act' => $runCnt,
+                    'evidence_cnt' => $evCnt,
+                    'child_cnt' => $childCnt,
+                    'latest_eval' => $latestEv ? (number_format($latestEv->average_score, 2) . '/5 (' . $latestEv->grade_label . ')') : 'Belum Pernah Dievaluasi',
+                ];
+            };
+        @endphp
+
+        <!-- 4 KARTU KPI SCORECARD PENGAWASAN & EVALUASI -->
+        <div class="row g-3 mb-4 row-cols-2 row-cols-xl-4">
+            <div class="col">
+                <div class="card border shadow-sm p-3 bg-white h-100">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 48px; height: 48px; background-color: #fef3c7; color: #b45309;">
+                            <i class="bi bi-exclamation-triangle-fill fs-4"></i>
+                        </div>
+                        <div>
+                            <div class="text-muted small fw-medium" style="font-size: 0.78rem;">Segera Berakhir (H-90)</div>
+                            <h3 class="mb-0 fw-bold text-dark">{{ $warningOnlyDocs->count() }}</h3>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col">
+                <div class="card border shadow-sm p-3 bg-white h-100">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 48px; height: 48px; background-color: #fee2e2; color: #dc2626;">
+                            <i class="bi bi-x-octagon-fill fs-4"></i>
+                        </div>
+                        <div>
+                            <div class="text-muted small fw-medium" style="font-size: 0.78rem;">Telah Kedaluwarsa</div>
+                            <h3 class="mb-0 fw-bold text-dark">{{ $expiredOnlyDocs->count() }}</h3>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col">
+                <div class="card border shadow-sm p-3 bg-white h-100">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 48px; height: 48px; background-color: #ffedd5; color: #c2410c;">
+                            <i class="bi bi-calendar-x-fill fs-4"></i>
+                        </div>
+                        <div>
+                            <div class="text-muted small fw-medium" style="font-size: 0.78rem;">Aktif Tanpa Realisasi</div>
+                            <h3 class="mb-0 fw-bold text-dark">{{ $noActivityDocs->count() }}</h3>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col">
+                <div class="card border shadow-sm p-3 bg-white h-100">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 48px; height: 48px; background-color: #dbeafe; color: #1d4ed8;">
+                            <i class="bi bi-clipboard2-check-fill fs-4"></i>
+                        </div>
+                        <div>
+                            <div class="text-muted small fw-medium" style="font-size: 0.78rem;">Cakupan Evaluasi ({{ $triagePct }}%)</div>
+                            <h3 class="mb-0 fw-bold text-dark">{{ $allEvaluations->count() }} <span class="fs-6 fw-normal text-muted">Catatan</span></h3>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4 mb-4">
+            <!-- KOLOM KIRI: PENGAWASAN MASA BERLAKU & SLEEPING AGREEMENTS -->
+            <div class="col-lg-6">
+                <div class="card card-wireframe h-100 shadow-sm border">
+                    <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <div>
+                            <h6 class="card-title mb-0 fw-bold text-uppercase">Pengawasan Tenggat &amp; Keaktifan</h6>
+                            <small class="text-muted">Identifikasi Naskah Kedaluwarsa, H-90, H-180, &amp; Tanpa Realisasi</small>
+                        </div>
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle py-1 px-2" style="font-size: 0.72rem;">
+                            <i class="bi bi-clock-history me-1"></i>SPMI PPEPP
+                        </span>
+                    </div>
+
+                    <!-- SUB-TAB KIRI -->
+                    <div class="bg-light border-bottom px-3 pt-2">
+                        <ul class="nav nav-tabs border-bottom-0" id="menu6LeftTabs" role="tablist">
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link active fw-semibold small" id="m6-tab-expiry-btn" data-bs-toggle="tab" data-bs-target="#m6-tab-expiry-pane" type="button" role="tab">
+                                    <i class="bi bi-alarm me-1"></i>Pengawasan Masa Berlaku
+                                    <span class="badge bg-dark text-white ms-1">{{ $triageDocs->count() }}</span>
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link fw-semibold small" id="m6-tab-noact-btn" data-bs-toggle="tab" data-bs-target="#m6-tab-noact-pane" type="button" role="tab">
+                                    <i class="bi bi-exclamation-circle text-danger me-1"></i>Aktif 0 Kegiatan
+                                    <span class="badge {{ $noActivityDocs->isNotEmpty() ? 'bg-danger text-white' : 'bg-secondary text-white' }} ms-1">{{ $noActivityDocs->count() }}</span>
+                                </button>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div class="card-body tab-content">
+                        <!-- PANE 1: PENGAWASAN MASA BERLAKU -->
+                        <div class="tab-pane fade show active" id="m6-tab-expiry-pane" role="tabpanel">
+                            <div class="d-flex flex-wrap gap-1 mb-3">
+                                <button type="button" class="btn btn-dark btn-sm py-0.5 px-2 m6-expiry-filter active" data-triage="ALL" style="font-size: 0.74rem;">Semua ({{ $triageDocs->count() }})</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm py-0.5 px-2 m6-expiry-filter" data-triage="WARNING" style="font-size: 0.74rem;">H-90 ({{ $warningOnlyDocs->count() }})</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm py-0.5 px-2 m6-expiry-filter" data-triage="EXPIRED" style="font-size: 0.74rem;">Kedaluwarsa ({{ $expiredOnlyDocs->count() }})</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm py-0.5 px-2 m6-expiry-filter" data-triage="EARLY" style="font-size: 0.74rem;">Pantauan H-180 ({{ $earlyWatchDocs->count() }})</button>
+                            </div>
+
+                            <div style="max-height: 540px; overflow-y: auto;" class="pe-1">
+                                @forelse ($triageDocs as $wDoc)
+                                    @php
+                                        $triageCat = $wDoc->status === 'ACTIVE' ? 'EARLY' : $wDoc->status;
+                                        $daysLeft = $wDoc->end_date ? $todayDate->diffInDays($wDoc->end_date->copy()->startOfDay(), false) : null;
+                                        $countdownBadge = match (true) {
+                                            $daysLeft === null => ['bg-light text-secondary border', 'Akhir Belum Diset'],
+                                            $daysLeft < 0 => ['bg-danger text-white', 'Lewat ' . abs($daysLeft) . ' Hari'],
+                                            $daysLeft <= 30 => ['bg-danger-subtle text-danger border border-danger-subtle', 'Sisa ' . $daysLeft . ' Hari'],
+                                            $daysLeft <= 90 => ['bg-warning-subtle text-warning-emphasis border border-warning-subtle', 'Sisa ' . $daysLeft . ' Hari'],
+                                            default => ['bg-info-subtle text-info-emphasis border border-info-subtle', 'Sisa ' . $daysLeft . ' Hari'],
+                                        };
+                                        $latestEvCard = $wDoc->evaluations->first();
+                                        $partnerModel = $wDoc->partner;
+                                        $reminderData = [
+                                            'id' => $wDoc->id,
+                                            'doc_id' => $wDoc->doc_id,
+                                            'partner' => $wDoc->partner_name,
+                                            'end_date' => $wDoc->end_date ? $wDoc->end_date->translatedFormat('d M Y') : '-',
+                                            'pic_name' => $partnerModel->pic_name ?? ($wDoc->pic_second_party ?: '-'),
+                                            'pic_email' => $partnerModel->email ?? '',
+                                            'pic_phone' => $partnerModel->pic_contact ?? ($partnerModel->phone ?? ''),
+                                        ];
+                                    @endphp
+                                    <div class="card bg-light border mb-2.5 m6-triage-card" data-triage="{{ $triageCat }}">
+                                        <div class="card-body p-3 small">
+                                            <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                                <div>
+                                                    <strong class="text-dark fs-6">{{ $wDoc->partner_name }}</strong>
+                                                    <span class="badge bg-white text-dark border ms-1">{{ $wDoc->doc_type }}</span>
+                                                </div>
+                                                <span class="badge {{ $countdownBadge[0] }} py-1 px-2 text-nowrap">{{ $countdownBadge[1] }}</span>
+                                            </div>
+                                            <div class="text-muted" style="font-size: 0.76rem;">
+                                                <strong>No. UNIPAR:</strong> <span class="font-monospace">{{ $wDoc->doc_number ?: $wDoc->doc_id }}</span>
+                                                &bull; <strong>Berakhir:</strong> {{ $wDoc->end_date ? $wDoc->end_date->translatedFormat('d M Y') : 'Belum Ditetapkan' }}
+                                            </div>
+                                            <div class="d-flex flex-wrap align-items-center gap-2 mt-1.5" style="font-size: 0.74rem;">
+                                                <span class="badge bg-white text-dark border">Realisasi Menu 05: {{ $wDoc->activities->count() }} Kegiatan</span>
+                                                @if ($latestEvCard)
+                                                    <span class="badge {{ $latestEvCard->grade_badge_class }}">
+                                                        Evaluasi: {{ number_format($latestEvCard->average_score, 2) }}/5 ({{ $latestEvCard->grade_label }})
+                                                    </span>
+                                                @else
+                                                    <span class="badge bg-light text-muted border">Belum Dievaluasi</span>
+                                                @endif
+                                            </div>
+                                            <div class="mt-2.5 d-flex flex-wrap gap-1.5">
+                                                <button type="button" class="btn btn-primary btn-sm py-1 px-2.5 fw-semibold" style="font-size: 0.74rem;" onclick="selectDocForEvaluation('{{ $wDoc->id }}')">
+                                                    <i class="bi bi-clipboard2-pulse me-1"></i>Evaluasi
+                                                </button>
+                                                <a href="{{ route('simkerma.index', ['menu' => 4, 'open_modal' => $wDoc->doc_id, 'intent' => 'renew', 'doc' => $wDoc->doc_id]) }}" class="btn btn-dark btn-sm py-1 px-2.5 fw-semibold" style="font-size: 0.74rem;">
+                                                    <i class="bi bi-arrow-repeat me-1"></i>Adendum (Menu 04)
+                                                </a>
+                                                <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2" style="font-size: 0.74rem;" data-reminder='@json($reminderData)' onclick="openReminderModal(this)">
+                                                    <i class="bi bi-envelope-exclamation me-1"></i>Kirim Pengingat
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                @empty
+                                    <div class="alert alert-success border small mb-0">
+                                        <i class="bi bi-check-circle me-1"></i> Seluruh naskah berada di zona aman (&gt; 180 hari sebelum kedaluwarsa).
+                                    </div>
+                                @endforelse
+                            </div>
+                        </div>
+
+                        <!-- PANE 2: KERJA SAMA AKTIF TANPA REALISASI -->
+                        <div class="tab-pane fade" id="m6-tab-noact-pane" role="tabpanel">
+                            @if ($noActivityDocs->isNotEmpty())
+                                <div class="input-group input-group-sm mb-2.5">
+                                    <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
+                                    <input type="text" id="searchNoActivityInput" class="form-control border-start-0" placeholder="Cari mitra atau unit dari {{ $noActivityDocs->count() }} naskah 0 kegiatan...">
+                                </div>
+                                <div style="max-height: 490px; overflow-y: auto;" class="border rounded">
+                                    <ul class="list-group list-group-flush small" id="noActivityList">
+                                        @foreach ($noActivityDocs as $nad)
+                                            <li class="list-group-item p-2.5 no-act-item">
+                                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                                    <div>
+                                                        <strong class="text-dark">{{ $nad->partner_name }}</strong>
+                                                        <span class="badge bg-light text-dark border ms-1">{{ $nad->doc_type }}</span>
+                                                        <div class="text-muted" style="font-size: 0.73rem;">
+                                                            {{ $nad->unit }} &bull; Berakhir: {{ $nad->end_date ? $nad->end_date->format('d M Y') : ($nad->validity ?: '-') }}
+                                                        </div>
+                                                    </div>
+                                                    <div class="d-flex gap-1 flex-shrink-0">
+                                                        <a href="{{ route('simkerma.index', ['menu' => 5, 'create_for' => $nad->doc_id]) }}" class="btn btn-outline-primary btn-sm py-0.5 px-2 fw-semibold" style="font-size: 0.72rem;">
+                                                            + Catat Realisasi
+                                                        </a>
+                                                        <button type="button" class="btn btn-light border btn-sm py-0.5 px-2" style="font-size: 0.72rem;" onclick="selectDocForEvaluation('{{ $nad->id }}')" title="Evaluasi naskah ini">
+                                                            <i class="bi bi-clipboard2-pulse"></i>
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                </div>
+                            @else
+                                <div class="alert alert-success border small mb-0">
+                                    <i class="bi bi-check2-all me-1"></i> Seluruh dokumen kerja sama aktif telah memiliki catatan realisasi kegiatan.
+                                </div>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- KOLOM KANAN: FORMULIR EVALUASI SKALA LIKERT 5 POIN + AUTO-PERFORMANCE FACT CARD -->
+            <div class="col-lg-6">
+                <div class="card card-wireframe h-100 shadow-sm border" id="evalFormCard">
+                    <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="card-title mb-0 fw-bold text-uppercase">Evaluasi Kinerja &amp; Rekomendasi (Likert 1–5)</h6>
+                            <small class="text-muted">Penilaian Berbasis Bukti Pelaksanaan &amp; Siklus SPMI</small>
+                        </div>
+                        <span class="badge bg-dark text-white py-1 px-2" style="font-size: 0.7rem;"><i class="bi bi-stars me-1"></i>3 DIMENSI</span>
+                    </div>
+                    <div class="card-body">
+                        <form action="{{ route('simkerma.store-evaluation') }}" method="POST" class="small">
+                            @csrf
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Pilih Dokumen yang Dievaluasi: <span class="text-danger">*</span></label>
+                                <select name="document_id" id="evalDocSelect" class="form-select form-select-sm" onchange="onEvalDocChange(this)" required>
+                                    <option value="" disabled selected>-- Pilih Dokumen Kemitraan UNIPAR --</option>
+                                    @if ($evalPriorityDocs->isNotEmpty())
+                                        <optgroup label="Prioritas Evaluasi (Warning / Kedaluwarsa / 0 Kegiatan)">
+                                            @foreach ($evalPriorityDocs as $doc)
+                                                @php $pData = $buildEvalPayload($doc); @endphp
+                                                <option value="{{ $doc->id }}" data-doc-id="{{ $doc->doc_id }}" data-eval='@json($pData)'>
+                                                    [{{ $doc->doc_id }}] {{ $doc->partner_name }} ({{ $doc->doc_type }} &bull; {{ $pData['status_label'] }})
+                                                </option>
+                                            @endforeach
+                                        </optgroup>
+                                    @endif
+                                    @if ($evalOtherDocs->isNotEmpty())
+                                        <optgroup label="Kerja Sama Aktif Lainnya">
+                                            @foreach ($evalOtherDocs as $doc)
+                                                @php $pData = $buildEvalPayload($doc); @endphp
+                                                <option value="{{ $doc->id }}" data-doc-id="{{ $doc->doc_id }}" data-eval='@json($pData)'>
+                                                    [{{ $doc->doc_id }}] {{ $doc->partner_name }} ({{ $doc->doc_type }} &bull; {{ $pData['status_label'] }})
+                                                </option>
+                                            @endforeach
+                                        </optgroup>
+                                    @endif
+                                </select>
+
+                                <!-- AUTO-PERFORMANCE FACT CARD -->
+                                <div id="evalFactCard" class="d-none mt-2 p-2.5 rounded border bg-light" style="font-size: 0.75rem;">
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <strong class="text-primary" id="evalFactTitle"></strong>
+                                        <span class="badge bg-white text-dark border" id="evalFactEnd"></span>
+                                    </div>
+                                    <div class="d-flex flex-wrap gap-2 text-secondary">
+                                        <span id="evalFactActs"></span>
+                                        <span>&bull;</span>
+                                        <span id="evalFactChild"></span>
+                                        <span>&bull;</span>
+                                        <span id="evalFactPrev"></span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 3 DIMENSI SKALA LIKERT 1-5 -->
+                            <div class="border rounded p-3 bg-light mb-3">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="fw-bold text-dark">Instrumen Penilaian Mutu (Skala Likert 1–5):</span>
+                                    <span id="likertAvgBadge" class="badge bg-primary text-white py-1 px-2">Rata-rata: 4.00 / 5.00 (Baik)</span>
+                                </div>
+
+                                <div class="row g-2">
+                                    <div class="col-12">
+                                        <label class="form-label fw-semibold mb-0.5" style="font-size: 0.75rem;">1. Ketercapaian Kegiatan &amp; Target Lapangan <span class="text-danger">*</span></label>
+                                        <select name="score_realization" id="scoreRealization" class="form-select form-select-sm likert-select" onchange="recalcLikertAvg()" required>
+                                            <option value="5">5 - Sangat Baik (&gt; 90% Target Tercapai)</option>
+                                            <option value="4" selected>4 - Baik (70% - 90% Target Tercapai)</option>
+                                            <option value="3">3 - Cukup (50% - 69% Target Tercapai)</option>
+                                            <option value="2">2 - Kurang (&lt; 50% Target Tercapai)</option>
+                                            <option value="1">1 - Sangat Kurang (0% / Belum Ada Realisasi)</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label class="form-label fw-semibold mb-0.5" style="font-size: 0.75rem;">2. Dampak Tridharma &amp; IKU 6 <span class="text-danger">*</span></label>
+                                        <select name="score_benefit" id="scoreBenefit" class="form-select form-select-sm likert-select" onchange="recalcLikertAvg()" required>
+                                            <option value="5">5 - Sangat Berdampak</option>
+                                            <option value="4" selected>4 - Berdampak Baik</option>
+                                            <option value="3">3 - Cukup Berdampak</option>
+                                            <option value="2">2 - Kurang Berdampak</option>
+                                            <option value="1">1 - Tidak Berdampak</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label class="form-label fw-semibold mb-0.5" style="font-size: 0.75rem;">3. Komitmen &amp; Komunikasi Mitra <span class="text-danger">*</span></label>
+                                        <select name="score_partner" id="scorePartner" class="form-select form-select-sm likert-select" onchange="recalcLikertAvg()" required>
+                                            <option value="5">5 - Sangat Responsif</option>
+                                            <option value="4" selected>4 - Responsif / Kooperatif</option>
+                                            <option value="3">3 - Cukup Kooperatif</option>
+                                            <option value="2">2 - Kurang Responsif</option>
+                                            <option value="1">1 - Tidak Aktif / Sulit Dihubungi</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row g-2 mb-3">
+                                <div class="col-sm-6">
+                                    <label class="form-label fw-bold">Catatan Kendala Lapangan:</label>
+                                    <textarea name="constraints_notes" class="form-control form-control-sm" rows="2" placeholder="Kendala komunikasi, biaya, jadwal, atau PIC..."></textarea>
+                                </div>
+                                <div class="col-sm-6">
+                                    <label class="form-label fw-bold">Rencana Tindak Lanjut:</label>
+                                    <textarea name="follow_up_plan" class="form-control form-control-sm" rows="2" placeholder="Langkah korektif atau jadwal rapat tindak lanjut..."></textarea>
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Keputusan Rekomendasi Biro Kerja Sama: <span class="text-danger">*</span></label>
+                                <div class="row g-1.5 pt-0.5">
+                                    @foreach (\App\Models\DocumentEvaluation::RECOMMENDATIONS as $rIdx => $recOpt)
+                                        <div class="col-sm-6">
+                                            <label class="border rounded p-2 d-flex align-items-center gap-2 bg-light-subtle w-100" style="cursor: pointer; font-size: 0.76rem;">
+                                                <input class="form-check-input mt-0" type="radio" name="recommendation" value="{{ $recOpt }}" {{ $rIdx === 0 ? 'checked' : '' }}>
+                                                <span class="fw-semibold text-dark">{{ $recOpt }}</span>
+                                            </label>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </div>
+                            <button type="submit" class="btn btn-dark btn-sm w-100 fw-bold py-2">
+                                <i class="bi bi-save me-1"></i> Simpan Evaluasi Kinerja (Skala Likert)
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TABEL RIWAYAT EVALUASI LENGKAP & TOMBOL TINDAK LANJUT 1-KLIK -->
+        <div class="card card-wireframe shadow-sm border mb-4">
+            <div class="card-header bg-white py-3 border-bottom d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
+                <div>
+                    <h6 class="mb-0 fw-bold text-uppercase"><i class="bi bi-journal-check text-primary me-1"></i> Riwayat Evaluasi Kinerja &amp; Tindak Lanjut</h6>
+                    <small class="text-muted">Dokumentasi resmi hasil evaluasi berkala untuk Audit Mutu Internal (AMI) &amp; Keputusan Rektorat</small>
+                </div>
+                <div class="input-group input-group-sm" style="max-width: 280px;">
+                    <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
+                    <input type="text" id="evalHistorySearch" class="form-control border-start-0" placeholder="Cari mitra, skor, atau rekomendasi...">
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 small" id="evalHistoryTable">
+                    <thead class="bg-light">
+                        <tr>
+                            <th>Dokumen &amp; Mitra</th>
+                            <th>Skor Likert (1–5)</th>
+                            <th>Kendala &amp; Rencana Tindak Lanjut</th>
+                            <th>Rekomendasi &amp; Penilai</th>
+                            <th class="text-center">Aksi Tindak Lanjut</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse ($allEvaluations as $ev)
+                            @php
+                                $evDoc = $ev->document;
+                                $recMeta = $ev->recommendation_meta;
+                            @endphp
+                            <tr class="eval-history-row">
+                                <td>
+                                    @if ($evDoc)
+                                        <a href="{{ route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $evDoc->doc_id]) }}" class="fw-bold text-dark text-decoration-none">
+                                            {{ $evDoc->partner_name }}
+                                        </a>
+                                        <div class="text-muted" style="font-size: 0.72rem;">
+                                            {{ $evDoc->doc_type }} &bull; <span class="font-monospace">{{ $evDoc->doc_number ?: $evDoc->doc_id }}</span>
+                                        </div>
+                                    @else
+                                        <span class="text-muted">Dokumen #{{ $ev->document_id }}</span>
+                                    @endif
+                                </td>
+                                <td>
+                                    <span class="badge {{ $ev->grade_badge_class }} py-1 px-2 fw-bold">
+                                        {{ number_format($ev->average_score, 2) }} / 5.00 &bull; {{ $ev->grade_label }}
+                                    </span>
+                                    <div class="text-muted mt-1" style="font-size: 0.7rem;">
+                                        Realisasi: {{ $ev->score_realization }} &bull; Manfaat: {{ $ev->score_benefit }} &bull; Mitra: {{ $ev->score_partner }}
+                                    </div>
+                                </td>
+                                <td style="max-width: 280px;">
+                                    <div style="font-size: 0.74rem;"><strong>Kendala:</strong> {{ $ev->constraints_notes ?: 'Tidak ada kendala berarti' }}</div>
+                                    @if ($ev->follow_up_plan)
+                                        <div class="text-primary mt-0.5" style="font-size: 0.74rem;"><strong>Tindak Lanjut:</strong> {{ $ev->follow_up_plan }}</div>
+                                    @endif
+                                </td>
+                                <td>
+                                    <span class="badge {{ $recMeta['badge_class'] }} py-1 px-2">
+                                        <i class="bi {{ $recMeta['icon'] }} me-1"></i>{{ $ev->recommendation }}
+                                    </span>
+                                    <div class="text-muted mt-1" style="font-size: 0.7rem;">
+                                        {{ $ev->evaluator_name }} ({{ \App\Services\FSMWorkflowEngineService::getRoleLabel($ev->evaluator_role) }}) &bull; {{ $ev->created_at?->format('d M Y H:i') }}
+                                    </div>
+                                </td>
+                                <td class="text-center text-nowrap">
+                                    @if ($evDoc)
+                                        @if ($recMeta['action'] === 'renew' && in_array($evDoc->status, ['ACTIVE', 'WARNING', 'EXPIRED'], true))
+                                            <a href="{{ route('simkerma.index', ['menu' => 4, 'open_modal' => $evDoc->doc_id, 'intent' => 'renew', 'doc' => $evDoc->doc_id]) }}" class="btn btn-dark btn-sm py-0.5 px-2 fw-semibold" style="font-size: 0.72rem;">
+                                                <i class="bi bi-arrow-repeat me-1"></i>Adendum
+                                            </a>
+                                        @elseif ($recMeta['action'] === 'activity')
+                                            <a href="{{ route('simkerma.index', ['menu' => 5, 'create_for' => $evDoc->doc_id]) }}" class="btn btn-primary btn-sm py-0.5 px-2 fw-semibold" style="font-size: 0.72rem;">
+                                                <i class="bi bi-plus-lg me-1"></i>Catat Kegiatan
+                                            </a>
+                                        @else
+                                            <a href="{{ route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $evDoc->doc_id]) }}" class="btn btn-outline-primary btn-sm py-0.5 px-2" style="font-size: 0.72rem;">
+                                                Detail Naskah
+                                            </a>
+                                        @endif
+                                    @endif
+                                    @if (in_array($activeRole, ['MASTER', 'ADMIN'], true))
+                                        <form method="POST" action="{{ route('simkerma.delete-evaluation') }}" class="d-inline" onsubmit="return confirm('Hapus catatan evaluasi ini?');">
+                                            @csrf
+                                            <input type="hidden" name="evaluation_id" value="{{ $ev->id }}">
+                                            <button type="submit" class="btn btn-outline-danger btn-sm py-0.5 px-1.5" style="font-size: 0.72rem;" title="Hapus Evaluasi">
+                                                <i class="bi bi-trash3"></i>
+                                            </button>
+                                        </form>
+                                    @endif
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="5" class="text-center py-4 text-muted">
+                                    <i class="bi bi-clipboard2-pulse fs-3 d-block mb-1"></i>
+                                    Belum ada catatan evaluasi Skala Likert tersimpan. Gunakan formulir evaluasi di atas untuk mencatat hasil monitoring perdana.
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- MODAL RESMI: CATAT & KIRIM PENGINGAT MASA BERLAKU KE UNIT / MITRA -->
+        <div class="modal fade" id="modalSendReminder" tabindex="-1" aria-labelledby="modalSendReminderLabel" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content border-0 shadow-lg">
+                    <form action="{{ route('simkerma.send-reminder') }}" method="POST">
+                        @csrf
+                        <input type="hidden" name="document_id" id="reminderDocIdInput">
+                        <div class="modal-header bg-dark text-white py-3">
+                            <div class="d-flex align-items-center gap-2">
+                                <i class="bi bi-envelope-exclamation text-warning fs-5"></i>
+                                <div>
+                                    <h6 class="modal-title fw-bold mb-0" id="modalSendReminderLabel">Kirim Pengingat Resmi Kemitraan</h6>
+                                    <div class="small text-white-50" id="reminderDocSubtitle" style="font-size: 0.74rem;"></div>
+                                </div>
+                            </div>
+                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body p-4 small">
+                            <div class="alert alert-light border py-2 px-3 mb-3">
+                                <div><strong>PIC Mitra (Master Menu 02):</strong> <span id="reminderPicName">-</span></div>
+                                <div class="d-flex flex-wrap gap-2 mt-1.5" id="reminderDirectLinks"></div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Saluran Pengingat:</label>
+                                <select name="reminder_channel" class="form-select form-select-sm">
+                                    <option value="Notifikasi Sistem & Unit Pelaksana">Notifikasi Sistem &amp; Unit Pelaksana</option>
+                                    <option value="Email Resmi Mitra + Notifikasi Unit">Email Resmi Mitra + Notifikasi Unit</option>
+                                    <option value="WhatsApp / Kontak PIC Mitra + Notifikasi Unit">WhatsApp / Kontak PIC Mitra + Notifikasi Unit</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="form-label fw-bold">Pesan Pengingat / Arahan Biro Kerja Sama:</label>
+                                <textarea name="custom_message" id="reminderCustomMessage" class="form-control form-control-sm" rows="3"></textarea>
+                            </div>
+                        </div>
+                        <div class="modal-footer bg-light py-2 px-4">
+                            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                            <button type="submit" class="btn btn-primary btn-sm fw-bold px-3">
+                                <i class="bi bi-send-check me-1"></i> Catat &amp; Kirim Pengingat
                             </button>
                         </div>
                     </form>
@@ -5169,261 +6023,142 @@
 
         @push('scripts')
         <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            // Filter Status Kegiatan Pelaksanaan
-            const filterBtns = document.querySelectorAll('.filter-act-btn');
-            const rows = document.querySelectorAll('.activity-row');
-            const searchInput = document.getElementById('activitySearchInput');
+        function recalcLikertAvg() {
+            var s1 = parseInt(document.getElementById('scoreRealization')?.value || '4', 10);
+            var s2 = parseInt(document.getElementById('scoreBenefit')?.value || '4', 10);
+            var s3 = parseInt(document.getElementById('scorePartner')?.value || '4', 10);
+            var avg = ((s1 + s2 + s3) / 3).toFixed(2);
+            var grade = avg >= 4.2 ? 'Sangat Baik' : (avg >= 3.4 ? 'Baik' : (avg >= 2.6 ? 'Cukup' : (avg >= 1.8 ? 'Kurang' : 'Sangat Kurang')));
+            var cls = avg >= 4.2 ? 'bg-success text-white' : (avg >= 3.4 ? 'bg-primary text-white' : (avg >= 2.6 ? 'bg-warning text-dark' : 'bg-danger text-white'));
+            var badge = document.getElementById('likertAvgBadge');
+            if (badge) {
+                badge.className = 'badge py-1 px-2 ' + cls;
+                badge.textContent = 'Rata-rata: ' + avg + ' / 5.00 (' + grade + ')';
+            }
+        }
 
-            function applyFilters() {
-                const activeBtn = document.querySelector('.filter-act-btn.active');
-                const selectedFilter = activeBtn ? activeBtn.getAttribute('data-filter') : 'ALL';
-                const query = searchInput ? searchInput.value.toLowerCase().trim() : '';
+        function onEvalDocChange(sel) {
+            var opt = sel.options[sel.selectedIndex];
+            var card = document.getElementById('evalFactCard');
+            if (!opt || !opt.value) {
+                if (card) card.classList.add('d-none');
+                return;
+            }
+            var raw = opt.getAttribute('data-eval');
+            if (!raw || !card) return;
+            var d = JSON.parse(raw);
+            document.getElementById('evalFactTitle').textContent = d.type + ' • ' + d.partner + ' (' + d.status_label + ')';
+            document.getElementById('evalFactEnd').textContent = d.days_left === null ? ('Berakhir: ' + d.end_date_text) : (d.days_left < 0 ? ('Lewat ' + Math.abs(d.days_left) + ' hari') : ('Sisa ' + d.days_left + ' hari'));
+            document.getElementById('evalFactActs').innerHTML = '<strong>Realisasi Menu 05:</strong> ' + d.total_act + ' Agenda (' + d.done_act + ' Selesai, ' + d.evidence_cnt + ' Bukti)';
+            document.getElementById('evalFactChild').innerHTML = '<strong>Turunan:</strong> ' + d.child_cnt + ' Naskah';
+            document.getElementById('evalFactPrev').innerHTML = '<strong>Evaluasi Sebelumnya:</strong> ' + d.latest_eval;
+            card.classList.remove('d-none');
+        }
 
-                rows.forEach(function(row) {
-                    const rowStatus = row.getAttribute('data-status');
-                    const text = row.innerText.toLowerCase();
+        function selectDocForEvaluation(docIdOrNumeric) {
+            var sel = document.getElementById('evalDocSelect');
+            if (!sel) return;
+            var targetOpt = Array.from(sel.options).find(o => o.value === String(docIdOrNumeric) || o.getAttribute('data-doc-id') === String(docIdOrNumeric));
+            if (targetOpt) {
+                sel.value = targetOpt.value;
+                onEvalDocChange(sel);
+            }
+            var card = document.getElementById('evalFormCard');
+            if (card) {
+                card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }
 
-                    const matchesStatus = (selectedFilter === 'ALL' || rowStatus === selectedFilter);
-                    const matchesSearch = (!query || text.includes(query));
+        function openReminderModal(btn) {
+            var raw = btn.getAttribute('data-reminder');
+            if (!raw) return;
+            var d = JSON.parse(raw);
+            document.getElementById('reminderDocIdInput').value = d.id || '';
+            document.getElementById('reminderDocSubtitle').textContent = (d.doc_id || '') + ' • ' + (d.partner || '');
+            document.getElementById('reminderPicName').textContent = d.pic_name || '-';
+            document.getElementById('reminderCustomMessage').value = 'Yth. Unit Pengusul & Mitra ' + d.partner + ', naskah ' + d.doc_id + ' jatuh tempo pada ' + d.end_date + '. Mohon koordinasi perpanjangan/adendum atau laporan realisasi kegiatan.';
 
-                    if (matchesStatus && matchesSearch) {
-                        row.style.display = '';
-                    } else {
-                        row.style.display = 'none';
+            var linksWrap = document.getElementById('reminderDirectLinks');
+            if (linksWrap) {
+                linksWrap.innerHTML = '';
+                if (d.pic_email) {
+                    var aMail = document.createElement('a');
+                    aMail.href = 'mailto:' + encodeURIComponent(d.pic_email) + '?subject=' + encodeURIComponent('Pengingat Kerja Sama UNIPAR - ' + d.doc_id);
+                    aMail.className = 'btn btn-outline-primary btn-sm py-0.5 px-2';
+                    aMail.style.fontSize = '0.72rem';
+                    aMail.innerHTML = '<i class="bi bi-envelope me-1"></i>Email: ' + d.pic_email;
+                    linksWrap.appendChild(aMail);
+                }
+                if (d.pic_phone) {
+                    var cleanPhone = d.pic_phone.replace(/[^0-9]/g, '');
+                    if (cleanPhone.startsWith('0')) cleanPhone = '62' + cleanPhone.slice(1);
+                    if (cleanPhone.length >= 9) {
+                        var aWa = document.createElement('a');
+                        aWa.href = 'https://wa.me/' + cleanPhone;
+                        aWa.target = '_blank';
+                        aWa.className = 'btn btn-outline-success btn-sm py-0.5 px-2';
+                        aWa.style.fontSize = '0.72rem';
+                        aWa.innerHTML = '<i class="bi bi-whatsapp me-1"></i>WhatsApp PIC';
+                        linksWrap.appendChild(aWa);
                     }
-                });
+                }
+                if (!linksWrap.children.length) {
+                    linksWrap.innerHTML = '<span class="text-muted" style="font-size:0.72rem;">Kontak email/WA mitra belum diisi di Menu 02. Pengingat tetap tercatat &amp; dikirim ke notifikasi Unit internal.</span>';
+                }
             }
 
-            filterBtns.forEach(function(btn) {
+            var mEl = document.getElementById('modalSendReminder');
+            if (mEl && window.bootstrap && bootstrap.Modal) {
+                bootstrap.Modal.getOrCreateInstance(mEl).show();
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            recalcLikertAvg();
+
+            document.querySelectorAll('.m6-expiry-filter').forEach(function(btn) {
                 btn.addEventListener('click', function() {
-                    filterBtns.forEach(b => {
+                    document.querySelectorAll('.m6-expiry-filter').forEach(b => {
                         b.classList.remove('btn-dark', 'active');
                         b.classList.add('btn-outline-secondary');
                     });
                     this.classList.remove('btn-outline-secondary');
                     this.classList.add('btn-dark', 'active');
-                    applyFilters();
+                    var f = this.getAttribute('data-triage');
+                    document.querySelectorAll('.m6-triage-card').forEach(function(card) {
+                        card.style.display = (f === 'ALL' || card.getAttribute('data-triage') === f) ? '' : 'none';
+                    });
                 });
             });
 
-            if (searchInput) {
-                searchInput.addEventListener('input', applyFilters);
+            var searchNoAct = document.getElementById('searchNoActivityInput');
+            if (searchNoAct) {
+                searchNoAct.addEventListener('input', function() {
+                    var q = this.value.toLowerCase().trim();
+                    document.querySelectorAll('.no-act-item').forEach(function(li) {
+                        li.style.display = (!q || li.innerText.toLowerCase().includes(q)) ? '' : 'none';
+                    });
+                });
+            }
+
+            var searchEvalHist = document.getElementById('evalHistorySearch');
+            if (searchEvalHist) {
+                searchEvalHist.addEventListener('input', function() {
+                    var q = this.value.toLowerCase().trim();
+                    document.querySelectorAll('.eval-history-row').forEach(function(tr) {
+                        tr.style.display = (!q || tr.innerText.toLowerCase().includes(q)) ? '' : 'none';
+                    });
+                });
+            }
+
+            var urlParams = new URLSearchParams(window.location.search);
+            var evalTarget = urlParams.get('evaluate');
+            if (evalTarget) {
+                selectDocForEvaluation(evalTarget);
             }
         });
         </script>
         @endpush
-
-    {{-- ===================================================================================== --}}
-    {{-- 6. MONITORING MASA BERLAKU DAN EVALUASI                                               --}}
-    {{-- ===================================================================================== --}}
-    @elseif ($activeMenu === 6)
-        @php
-            $warningDocs = $documents->whereIn('status', ['WARNING', 'EXPIRED']);
-            $noActivityDocs = $documents->filter(fn($d) => $d->activities->isEmpty());
-            $evaluationLogs = $documents->flatMap->auditTrails->where('event', 'EVALUATION_RECORDED')->sortByDesc('id');
-        @endphp
-
-        <div class="row g-4">
-            <!-- Kolom Kiri: Pengingat Masa Berlaku & Naskah Tanpa Realisasi -->
-            <div class="col-lg-6">
-                <div class="card card-wireframe h-100 shadow-sm border">
-                    <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
-                        <div>
-                            <h6 class="card-title mb-0 fw-bold text-uppercase">Pengingat Masa Berlaku</h6>
-                            <small class="text-muted">Membantu Biro Kerja Sama Mengidentifikasi Perjanjian Krusial</small>
-                        </div>
-                        <span class="tag-wireframe"><i class="bi bi-clock-history me-1"></i>PENGAWASAN H-90 / H-60</span>
-                    </div>
-                    <div class="card-body">
-                        
-                        <div class="d-flex justify-content-between align-items-center mb-2">
-                            <label class="form-label fw-bold small text-dark mb-0">Daftar Pengingat Sebelum Masa Berlaku Berakhir:</label>
-                            <span class="badge bg-secondary">{{ $warningDocs->count() }} Dokumen Terdeteksi</span>
-                        </div>
-                        
-                        @forelse ($warningDocs as $wDoc)
-                            <div class="card bg-light border mb-3">
-                                <div class="card-body p-3 small">
-                                    <div class="d-flex justify-content-between align-items-start mb-1">
-                                        <div>
-                                            <strong class="text-dark fs-6">{{ $wDoc->partner_name }}</strong>
-                                            <span class="badge bg-light text-dark border ms-1">{{ $wDoc->doc_type }}</span>
-                                        </div>
-                                        @if ($wDoc->status === 'WARNING')
-                                            <span class="badge bg-warning text-dark border"><i class="bi bi-exclamation-triangle-fill me-1"></i>{{ $wDoc->warning_threshold ?? 'Peringatan Masa Berlaku' }}</span>
-                                        @else
-                                            <span class="badge bg-danger"><i class="bi bi-x-octagon-fill me-1"></i>Kedaluwarsa (Expired)</span>
-                                        @endif
-                                    </div>
-                                    <div class="text-muted small">
-                                        <strong>No. UNIPAR:</strong> {{ $wDoc->doc_number ?: $wDoc->doc_id }}
-                                        @if (!empty($wDoc->partner_doc_number))
-                                            &bull; <strong>No. Mitra:</strong> {{ $wDoc->partner_doc_number }}
-                                        @endif
-                                        <br>
-                                        <strong>Masa Berlaku:</strong> {{ $wDoc->validity ?: 'Belum Ditetapkan' }}
-                                        @if ($wDoc->date_signed)
-                                            (Tgl Pengesahan: {{ \Carbon\Carbon::parse($wDoc->date_signed)->format('d M Y') }})
-                                        @endif
-                                    </div>
-                                    <div class="mt-2 text-dark">
-                                        Rekomendasi Tindak Lanjut: 
-                                        @if ($wDoc->status === 'WARNING')
-                                            <strong>Perpanjangan (Inisiasi Adendum / Perpanjangan Masa Berlaku)</strong>
-                                        @else
-                                            <strong>Evaluasi Penghentian atau Perjanjian Baru</strong>
-                                        @endif
-                                    </div>
-                                    <div class="mt-3 d-flex flex-wrap gap-2">
-                                        <a href="{{ route('simkerma.index', ['menu' => 4, 'open_modal' => $wDoc->doc_id, 'intent' => 'renew', 'doc' => $wDoc->doc_id]) }}" class="btn btn-dark btn-sm py-1 px-3 fw-bold">
-                                            <i class="bi bi-arrow-repeat me-1"></i> Inisiasi Adendum di Menu 04
-                                        </a>
-                                        <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2" onclick="alert('Notifikasi surat pengingat resmi berhasil digenerate dan dikirimkan ke kontak mitra {{ addslashes($wDoc->partner_name) }}.')">
-                                            <i class="bi bi-envelope me-1"></i> Kirim Pengingat Mitra
-                                        </button>
-                                        <a href="{{ route('simkerma.index', ['menu' => 5]) }}" class="btn btn-outline-dark btn-sm py-1 px-2">
-                                            <i class="bi bi-calendar-check me-1"></i> Pantau Kegiatan
-                                        </a>
-                                    </div>
-                                </div>
-                            </div>
-                        @empty
-                            <div class="alert alert-light border small text-muted mb-3">
-                                <i class="bi bi-check-circle text-success me-1"></i> Seluruh dokumen kerja sama saat ini berada dalam periode masa aktif normal. Tidak ada naskah yang memasuki ambang peringatan (H-90/H-60) atau kedaluwarsa.
-                            </div>
-                        @endforelse
-
-                        <div class="border-top pt-3 mt-3">
-                            <div class="d-flex justify-content-between align-items-center mb-2">
-                                <label class="form-label fw-bold small text-dark mb-0">
-                                    <i class="bi bi-exclamation-circle text-danger me-1"></i> Daftar Kerja Sama Tanpa Realisasi Kegiatan:
-                                </label>
-                                <span class="badge bg-light text-danger border">{{ $noActivityDocs->count() }} Naskah</span>
-                            </div>
-
-                            @if ($noActivityDocs->isNotEmpty())
-                                <div class="alert alert-light border small text-muted mb-0">
-                                    <ul class="mb-2 ps-3">
-                                        @foreach ($noActivityDocs->take(5) as $nad)
-                                            <li class="mb-1">
-                                                <strong>{{ $nad->partner_name }}</strong> 
-                                                <span class="badge bg-light text-dark border">{{ $nad->doc_type }}</span>
-                                                <span class="text-secondary">({{ $nad->unit }})</span> &bull; 
-                                                Status: <span class="fw-semibold text-dark">{{ $nad->status }}</span>
-                                                <a href="{{ route('simkerma.index', ['menu' => 5]) }}" class="text-dark fw-bold ms-2 text-decoration-underline" title="Catat kegiatan untuk dokumen ini">
-                                                    [ + Catat Realisasi ]
-                                                </a>
-                                            </li>
-                                        @endforeach
-                                    </ul>
-                                    @if ($noActivityDocs->count() > 5)
-                                        <div class="small text-secondary mb-2 fst-italic">...dan {{ $noActivityDocs->count() - 5 }} dokumen kemitraan lainnya belum memiliki realisasi kegiatan tercatat.</div>
-                                    @endif
-                                    <div class="small text-danger border-top pt-2">
-                                        <i class="bi bi-info-circle me-1"></i> Rekomendasi Biro Kerja Sama UNIPAR: Naskah tanpa realisasi kegiatan dapat diterbitkan surat konfirmasi komitmen atau direkomendasikan untuk penghentian (terminasi).
-                                    </div>
-                                </div>
-                            @else
-                                <div class="alert alert-success border small mb-0">
-                                    <i class="bi bi-check2-all me-1"></i> Seluruh dokumen kerja sama telah memiliki catatan realisasi kegiatan pelaksanaan.
-                                </div>
-                            @endif
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Kolom Kanan: Evaluasi Capaian Terhadap Target & Rekomendasi Biro -->
-            <div class="col-lg-6">
-                <div class="card card-wireframe h-100 shadow-sm border">
-                    <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
-                        <div>
-                            <h6 class="card-title mb-0 fw-bold text-uppercase">Evaluasi Capaian Terhadap Target</h6>
-                            <small class="text-muted">Catatan Kendala, Rekomendasi &amp; Riwayat Evaluasi</small>
-                        </div>
-                        <span class="tag-wireframe"><i class="bi bi-pencil-square me-1"></i>FORM EVALUASI</span>
-                    </div>
-                    <div class="card-body">
-                        <form action="{{ route('simkerma.store-evaluation') }}" method="POST" class="small">
-                            @csrf
-                            <div class="mb-3">
-                                <label class="form-label fw-bold">Pilih Dokumen yang Dievaluasi: <span class="text-danger">*</span></label>
-                                <select name="document_id" class="form-select form-select-sm" required>
-                                    <option value="" disabled selected>-- Pilih Dokumen Kemitraan UNIPAR --</option>
-                                    @foreach ($documents as $doc)
-                                        <option value="{{ $doc->id }}" {{ (isset($currentDoc) && $currentDoc->id === $doc->id) ? 'selected' : '' }}>
-                                            {{ $doc->doc_id }} - {{ $doc->partner_name }} ({{ $doc->doc_type }} - {{ $doc->status }})
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label fw-bold">Evaluasi Capaian Terhadap Target: <span class="text-danger">*</span></label>
-                                <select name="evaluation_score" class="form-select form-select-sm" required>
-                                    <option value="Target Tercapai Penuh (Sangat Baik - Capaian > 90%)">Target Tercapai Penuh (Sangat Baik - Capaian > 90%)</option>
-                                    <option value="Target Tercapai Sebagian (Cukup - Capaian 50% - 90%)">Target Tercapai Sebagian (Cukup - Capaian 50% - 90%)</option>
-                                    <option value="Target Belum Tercapai (Kurang - Capaian < 50%)">Target Belum Tercapai (Kurang - Capaian < 50%)</option>
-                                    <option value="Belum Ada Realisasi Kegiatan (0%)">Belum Ada Realisasi Kegiatan (0%)</option>
-                                </select>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label fw-bold">Catatan Kendala &amp; Rencana Tindak Lanjut:</label>
-                                <textarea name="notes" class="form-control form-control-sm" rows="3" placeholder="Tuliskan kendala komunikasi, kendala pembiayaan, atau hambatan operasional lapangan..."></textarea>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label fw-bold">Rekomendasi Akhir Biro Kerja Sama: <span class="text-danger">*</span></label>
-                                <div class="d-flex flex-wrap gap-3 pt-1">
-                                    <div class="form-check">
-                                        <input class="form-check-input" type="radio" name="recommendation" id="rek1" value="Perpanjangan (Inisiasi Adendum)" checked>
-                                        <label class="form-check-label fw-semibold" for="rek1">Perpanjangan</label>
-                                    </div>
-                                    <div class="form-check">
-                                        <input class="form-check-input" type="radio" name="recommendation" id="rek2" value="Revisi Klausul (Penyesuaian MoA/IA)">
-                                        <label class="form-check-label fw-semibold" for="rek2">Revisi Klausul</label>
-                                    </div>
-                                    <div class="form-check">
-                                        <input class="form-check-input" type="radio" name="recommendation" id="rek3" value="Penghentian (Terminasi Kerja Sama)">
-                                        <label class="form-check-label fw-semibold" for="rek3">Penghentian</label>
-                                    </div>
-                                </div>
-                            </div>
-                            <button type="submit" class="btn btn-dark btn-sm w-100 fw-bold py-2">
-                                <i class="bi bi-save me-1"></i> Simpan Riwayat Evaluasi Dokumen
-                            </button>
-                        </form>
-
-                        <div class="border-top pt-3 mt-4">
-                            <div class="d-flex justify-content-between align-items-center mb-2">
-                                <label class="form-label fw-bold small text-dark mb-0">
-                                    <i class="bi bi-clock-history me-1"></i> Riwayat Evaluasi Tersimpan (Audit Trail):
-                                </label>
-                                <span class="badge bg-secondary">{{ $evaluationLogs->count() }} Catatan</span>
-                            </div>
-
-                            @if ($evaluationLogs->isNotEmpty())
-                                <div class="list-group list-group-flush border rounded small" style="max-height: 220px; overflow-y: auto;">
-                                    @foreach ($evaluationLogs as $evLog)
-                                        <div class="list-group-item p-2">
-                                            <div class="d-flex justify-content-between align-items-center">
-                                                <strong class="text-dark">{{ $evLog->document->partner_name ?? 'Dokumen #'.$evLog->document_id }}</strong>
-                                                <small class="text-muted">{{ $evLog->timestamp_wita }}</small>
-                                            </div>
-                                            <div class="text-secondary mt-1">{{ $evLog->notes }}</div>
-                                            <div class="text-muted small mt-1">Dicatat oleh: <em>{{ $evLog->actor }}</em></div>
-                                        </div>
-                                    @endforeach
-                                </div>
-                            @else
-                                <div class="alert alert-light border small text-muted mb-0">
-                                    <i class="bi bi-info-circle me-1"></i> Belum ada riwayat evaluasi berkala yang dicatat. Gunakan formulir di atas untuk menyimpan evaluasi resmi pertama.
-                                </div>
-                            @endif
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
 
     {{-- ===================================================================================== --}}
     {{-- 7. LAPORAN DAN ANALITIK (WF-07)                                                       --}}
@@ -5441,7 +6176,7 @@
             $doneActs = $activities->where('execution_status', 'SELESAI')->count();
             $runningActs = $activities->where('execution_status', 'SEDANG_BERJALAN')->count();
             $pendingActs = $activities->whereIn('execution_status', ['BELUM_DIMULAI', 'TERTUNDA'])->count();
-            $outputActs = $activities->whereNotNull('outputs')->where('outputs', '!=', '-')->count();
+            $outputActs = $activities->filter(fn($a) => trim((string)$a->outputs) !== '' && $a->outputs !== '-' && ($a->execution_status === 'SELESAI' || $a->hasValidEvidenceFile() || $a->hasValidPhotoFile()))->count();
 
             $allYears = $documents->map(function($d) {
                 return $d->date_signed ? \Carbon\Carbon::parse($d->date_signed)->format('Y') : ($d->created_at ? \Carbon\Carbon::parse($d->created_at)->format('Y') : '2026');
