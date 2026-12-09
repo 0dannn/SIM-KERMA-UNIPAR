@@ -6,6 +6,7 @@ use Tests\TestCase;
 use App\Models\AuditTrail;
 use App\Models\Document;
 use App\Models\DocumentEvaluation;
+use App\Models\Partner;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
 
@@ -155,5 +156,54 @@ class Menu6MonevTest extends TestCase
         if ($eval->evidence_file && file_exists(public_path($eval->evidence_file))) {
             @unlink(public_path($eval->evidence_file));
         }
+    }
+
+    public function test_reminder_falls_back_to_internal_unit_when_partner_contact_is_incomplete(): void
+    {
+        $partner = Partner::create([
+            'name' => 'Mitra Uji Kontak Kosong',
+            'category' => 'DUDI / Swasta',
+            'scope_coverage' => 'Dalam Negeri (Nasional/Lokal)',
+            'phone' => '(0431) 862504',
+            'email' => null,
+            'pic_name' => 'Pejabat Uji',
+            'pic_contact' => null,
+            'status_verification' => 'Perlu Pembaruan',
+        ]);
+
+        $doc = Document::create([
+            'doc_id' => 'UNIPAR-2026-904',
+            'reg_id' => 'REG-UNIPAR-2026-904',
+            'doc_number' => '100/UNIPAR/MoU/2026',
+            'partner_doc_number' => '-',
+            'track' => 'Jalur 1: Kemitraan Bertahap',
+            'title' => 'Pengujian Pengingat Kontak Tidak Lengkap',
+            'unit' => 'Fakultas Ilmu Komputer',
+            'partner_name' => $partner->name,
+            'partner_category' => $partner->category,
+            'doc_type' => 'MoU',
+            'parent_mou' => '-',
+            'scope' => 'Pengabdian Masyarakat',
+            'validity' => '2 Tahun',
+            'status' => 'WARNING',
+            'start_date' => now()->subYear()->format('Y-m-d'),
+            'end_date' => now()->addMonths(1)->format('Y-m-d'),
+        ]);
+
+        // Memilih saluran WhatsApp walau pic_contact kosong harus dialihkan aman ke Notifikasi Sistem & Unit Pelaksana
+        $res = $this->withSession(['active_role' => 'ADMIN'])
+            ->post(route('simkerma.send-reminder'), [
+                'document_id' => $doc->id,
+                'reminder_channel' => 'WhatsApp / Kontak PIC Mitra + Notifikasi Unit',
+                'custom_message' => 'Mohon tindak lanjut dokumen.',
+            ]);
+
+        $res->assertRedirect(route('simkerma.index', ['menu' => 6]));
+        $res->assertSessionHas('flash.type', 'success');
+
+        $audit = AuditTrail::where('document_id', $doc->id)->where('event', 'SEND_REMINDER')->first();
+        $this->assertNotNull($audit);
+        $this->assertStringContainsString('[Notifikasi Sistem & Unit Pelaksana]', $audit->notes);
+        $this->assertStringContainsString('nomor WA/HP PIC mitra belum tersedia', $audit->notes);
     }
 }

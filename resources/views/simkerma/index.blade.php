@@ -1554,8 +1554,31 @@
             }
 
             restorePartnerState();
+            const partnerUrlParams = new URLSearchParams(window.location.search);
+            const urlPartnerQuery = partnerUrlParams.get('partner_q');
+            const urlEditPartnerId = partnerUrlParams.get('edit_partner');
+            if (urlPartnerQuery) {
+                const sEl = document.getElementById('partnerSearchInput');
+                const cEl = document.getElementById('partnerCategoryFilter');
+                const stEl = document.getElementById('partnerStatusFilter');
+                if (sEl) sEl.value = urlPartnerQuery;
+                if (cEl) cEl.value = '';
+                if (stEl) stEl.value = '';
+                partnerPage = 1;
+            }
             updatePartnerSortUI();
-            window.renderPartnersTable(false);
+            window.renderPartnersTable(Boolean(urlPartnerQuery));
+            if (urlEditPartnerId && typeof window.openPartnerEditModal === 'function') {
+                setTimeout(function() {
+                    window.openPartnerEditModal(urlEditPartnerId);
+                }, 120);
+            }
+            if ((urlPartnerQuery || urlEditPartnerId) && window.history && typeof window.history.replaceState === 'function') {
+                partnerUrlParams.delete('partner_q');
+                partnerUrlParams.delete('edit_partner');
+                const nextQs = partnerUrlParams.toString();
+                window.history.replaceState({}, '', window.location.pathname + (nextQs ? ('?' + nextQs) : ''));
+            }
 
             // Pintasan keyboard '/' untuk langsung fokus ke kotak pencarian mitra
             document.addEventListener('keydown', function(e) {
@@ -5755,10 +5778,12 @@
                                             'id' => $wDoc->id,
                                             'doc_id' => $wDoc->doc_id,
                                             'partner' => $wDoc->partner_name,
+                                            'partner_id' => $partnerModel->id ?? null,
                                             'end_date' => $wDoc->end_date ? $wDoc->end_date->translatedFormat('d M Y') : '-',
                                             'pic_name' => $partnerModel->pic_name ?? ($wDoc->pic_second_party ?: '-'),
-                                            'pic_email' => $partnerModel->email ?? '',
-                                            'pic_phone' => $partnerModel->pic_contact ?? ($partnerModel->phone ?? ''),
+                                            'pic_email' => trim((string) ($partnerModel->email ?? '')),
+                                            'pic_wa' => trim((string) ($partnerModel->pic_contact ?? '')),
+                                            'office_phone' => trim((string) ($partnerModel->phone ?? '')),
                                         ];
                                     @endphp
                                     <div class="card {{ $isTerminatedDecision ? 'bg-white opacity-75' : 'bg-light' }} border mb-2.5 m6-triage-card" data-triage="{{ $triageCat }}">
@@ -6335,18 +6360,24 @@
                         <div class="modal-body p-4 small">
                             <div class="alert alert-light border py-2 px-3 mb-3">
                                 <div><strong>PIC Mitra (Master Menu 02):</strong> <span id="reminderPicName">-</span></div>
-                                <div class="d-flex flex-wrap gap-2 mt-1.5" id="reminderDirectLinks"></div>
+                                <div class="d-flex flex-wrap align-items-center gap-2 mt-1.5" id="reminderDirectLinks"></div>
                             </div>
                             <div class="mb-3">
-                                <label class="form-label fw-bold">Saluran Pengingat:</label>
-                                <select name="reminder_channel" class="form-select form-select-sm">
-                                    <option value="Notifikasi Sistem & Unit Pelaksana">Notifikasi Sistem &amp; Unit Pelaksana</option>
-                                    <option value="Email Resmi Mitra + Notifikasi Unit">Email Resmi Mitra + Notifikasi Unit</option>
-                                    <option value="WhatsApp / Kontak PIC Mitra + Notifikasi Unit">WhatsApp / Kontak PIC Mitra + Notifikasi Unit</option>
+                                <label class="form-label fw-bold" for="reminderChannelSelect">Saluran Pengingat:</label>
+                                <select name="reminder_channel" id="reminderChannelSelect" class="form-select form-select-sm">
+                                    <option value="Notifikasi Sistem & Unit Pelaksana" data-base-label="Notifikasi Sistem & Unit Pelaksana">Notifikasi Sistem &amp; Unit Pelaksana</option>
+                                    <option value="Email Resmi Mitra + Notifikasi Unit" data-base-label="Email Resmi Mitra + Notifikasi Unit">Email Resmi Mitra + Notifikasi Unit</option>
+                                    <option value="WhatsApp / Kontak PIC Mitra + Notifikasi Unit" data-base-label="WhatsApp / Kontak PIC Mitra + Notifikasi Unit">WhatsApp / Kontak PIC Mitra + Notifikasi Unit</option>
                                 </select>
+                                <div class="form-text text-muted" id="reminderChannelHint" style="font-size: 0.72rem;"></div>
                             </div>
                             <div>
-                                <label class="form-label fw-bold">Pesan Pengingat / Arahan Biro Kerja Sama:</label>
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <label class="form-label fw-bold mb-0" for="reminderCustomMessage">Pesan Pengingat / Arahan Biro Kerja Sama:</label>
+                                    <button type="button" id="btnCopyReminderMsg" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.72rem;" onclick="copyReminderMessage()">
+                                        <i class="bi bi-clipboard me-1"></i>Salin Pesan
+                                    </button>
+                                </div>
                                 <textarea name="custom_message" id="reminderCustomMessage" class="form-control form-control-sm" rows="3" oninput="syncReminderExternalLinks()"></textarea>
                             </div>
                         </div>
@@ -6423,6 +6454,74 @@
             }
         }
 
+        function extractDialableDigits(rawPhone, forWhatsApp) {
+            if (!rawPhone) return '';
+            // Pisahkan nomor ekstensi (mis. "ext. 7187") agar tidak tergabung ke nomor telepon / WA.
+            var mainPart = String(rawPhone).split(/\b(?:ext|eks|x)\.?\b/i)[0] || '';
+            var digits = mainPart.replace(/[^0-9]/g, '');
+            if (forWhatsApp && digits.startsWith('0')) {
+                digits = '62' + digits.slice(1);
+            }
+            return digits;
+        }
+
+        function updateReminderChannelOptions(hasMail, hasWa) {
+            var select = document.getElementById('reminderChannelSelect');
+            var hint = document.getElementById('reminderChannelHint');
+            if (!select) return;
+
+            Array.from(select.options).forEach(function(opt) {
+                var baseLabel = opt.getAttribute('data-base-label') || opt.textContent;
+                if (opt.value.indexOf('Email') !== -1) {
+                    opt.disabled = !hasMail;
+                    opt.textContent = hasMail ? baseLabel : baseLabel + ' (Email belum tersedia)';
+                } else if (opt.value.indexOf('WhatsApp') !== -1) {
+                    opt.disabled = !hasWa;
+                    opt.textContent = hasWa ? baseLabel : baseLabel + ' (No. WA/HP belum tersedia)';
+                }
+            });
+
+            if (select.options[select.selectedIndex] && select.options[select.selectedIndex].disabled) {
+                select.value = 'Notifikasi Sistem & Unit Pelaksana';
+            }
+            if (hint) {
+                hint.textContent = (!hasMail || !hasWa)
+                    ? 'Saluran tanpa kontak mitra dinonaktifkan otomatis. Anda tetap dapat mencatat & mengirim pengingat ke Unit internal.'
+                    : 'Gunakan tombol pintasan di atas untuk mengirim pesan langsung ke Email / WhatsApp mitra, lalu simpan pencatatan audit.';
+            }
+        }
+
+        function copyReminderMessage() {
+            var ta = document.getElementById('reminderCustomMessage');
+            var btn = document.getElementById('btnCopyReminderMsg');
+            if (!ta) return;
+            var text = ta.value || '';
+
+            function markCopied() {
+                if (!btn) return;
+                btn.innerHTML = '<i class="bi bi-check2 me-1"></i>Tersalin!';
+                btn.classList.remove('btn-outline-secondary');
+                btn.classList.add('btn-success');
+                setTimeout(function() {
+                    btn.innerHTML = '<i class="bi bi-clipboard me-1"></i>Salin Pesan';
+                    btn.classList.remove('btn-success');
+                    btn.classList.add('btn-outline-secondary');
+                }, 2000);
+            }
+
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(markCopied).catch(function() {
+                    ta.select();
+                    document.execCommand('copy');
+                    markCopied();
+                });
+            } else {
+                ta.select();
+                document.execCommand('copy');
+                markCopied();
+            }
+        }
+
         function syncReminderExternalLinks() {
             var linksWrap = document.getElementById('reminderDirectLinks');
             if (!linksWrap || !m6ActiveReminderMeta) return;
@@ -6430,7 +6529,13 @@
             var msgText = document.getElementById('reminderCustomMessage')?.value || '';
             linksWrap.innerHTML = '';
 
-            if (d.pic_email) {
+            var hasMail = Boolean(d.pic_email);
+            var cleanWa = extractDialableDigits(d.pic_wa, true);
+            var hasWa = cleanWa.length >= 9;
+            var cleanOffice = extractDialableDigits(d.office_phone, false);
+            var hasOfficePhone = cleanOffice.length >= 6 && String(d.office_phone || '') !== String(d.pic_wa || '');
+
+            if (hasMail) {
                 var aMail = document.createElement('a');
                 aMail.href = 'mailto:' + encodeURIComponent(d.pic_email)
                     + '?subject=' + encodeURIComponent('Pengingat Kerja Sama UNIPAR - ' + d.doc_id)
@@ -6443,30 +6548,58 @@
                 aMail.appendChild(document.createTextNode('Email: ' + d.pic_email));
                 linksWrap.appendChild(aMail);
             }
-            if (d.pic_phone) {
-                var cleanPhone = String(d.pic_phone).replace(/[^0-9]/g, '');
-                if (cleanPhone.startsWith('0')) cleanPhone = '62' + cleanPhone.slice(1);
-                if (cleanPhone.length >= 9) {
-                    var aWa = document.createElement('a');
-                    aWa.href = 'https://wa.me/' + cleanPhone + '?text=' + encodeURIComponent(msgText);
-                    aWa.target = '_blank';
-                    aWa.rel = 'noopener noreferrer';
-                    aWa.className = 'btn btn-outline-success btn-sm py-0.5 px-2';
-                    aWa.style.fontSize = '0.72rem';
-                    var waIcon = document.createElement('i');
-                    waIcon.className = 'bi bi-whatsapp me-1';
-                    aWa.appendChild(waIcon);
-                    aWa.appendChild(document.createTextNode('WhatsApp PIC (Bawa Pesan)'));
-                    linksWrap.appendChild(aWa);
-                }
+            if (hasWa) {
+                var aWa = document.createElement('a');
+                aWa.href = 'https://wa.me/' + cleanWa + '?text=' + encodeURIComponent(msgText);
+                aWa.target = '_blank';
+                aWa.rel = 'noopener noreferrer';
+                aWa.className = 'btn btn-outline-success btn-sm py-0.5 px-2';
+                aWa.style.fontSize = '0.72rem';
+                var waIcon = document.createElement('i');
+                waIcon.className = 'bi bi-whatsapp me-1';
+                aWa.appendChild(waIcon);
+                aWa.appendChild(document.createTextNode('WhatsApp PIC: ' + d.pic_wa));
+                linksWrap.appendChild(aWa);
             }
-            if (!linksWrap.children.length) {
+            if (hasOfficePhone) {
+                var aTel = document.createElement('a');
+                aTel.href = 'tel:' + cleanOffice;
+                aTel.className = 'btn btn-outline-secondary btn-sm py-0.5 px-2';
+                aTel.style.fontSize = '0.72rem';
+                var telIcon = document.createElement('i');
+                telIcon.className = 'bi bi-telephone me-1';
+                aTel.appendChild(telIcon);
+                aTel.appendChild(document.createTextNode('Telp. Kantor: ' + d.office_phone));
+                linksWrap.appendChild(aTel);
+            }
+
+            if (!hasMail || !hasWa) {
+                var missingParts = [];
+                if (!hasMail) missingParts.push('Email');
+                if (!hasWa) missingParts.push('No. WA/HP');
                 var noteSpan = document.createElement('span');
                 noteSpan.className = 'text-muted';
                 noteSpan.style.fontSize = '0.72rem';
-                noteSpan.textContent = 'Kontak email/WA mitra belum diisi di Menu 02. Pengingat tetap tercatat & dikirim ke notifikasi Unit internal.';
+                noteSpan.textContent = missingParts.join(' & ') + ' PIC belum dilengkapi di Menu 02.';
                 linksWrap.appendChild(noteSpan);
+
+                var menu2Url = @json(route('simkerma.index', ['menu' => 2]))
+                    + '&partner_q=' + encodeURIComponent(d.partner || '');
+                if (d.partner_id) {
+                    menu2Url += '&edit_partner=' + encodeURIComponent(d.partner_id);
+                }
+                var aEdit = document.createElement('a');
+                aEdit.href = menu2Url;
+                aEdit.className = 'btn btn-outline-warning btn-sm py-0.5 px-2 text-dark fw-semibold';
+                aEdit.style.fontSize = '0.72rem';
+                var editIcon = document.createElement('i');
+                editIcon.className = 'bi bi-pencil-square me-1';
+                aEdit.appendChild(editIcon);
+                aEdit.appendChild(document.createTextNode('Lengkapi Kontak di Menu 02'));
+                linksWrap.appendChild(aEdit);
             }
+
+            updateReminderChannelOptions(hasMail, hasWa);
         }
 
         function openReminderModal(btn) {
@@ -6478,6 +6611,8 @@
             document.getElementById('reminderDocSubtitle').textContent = (d.doc_id || '') + ' • ' + (d.partner || '');
             document.getElementById('reminderPicName').textContent = d.pic_name || '-';
             document.getElementById('reminderCustomMessage').value = 'Yth. Unit Pengusul & Mitra ' + d.partner + ', naskah ' + d.doc_id + ' jatuh tempo pada ' + d.end_date + '. Mohon koordinasi perpanjangan/adendum atau laporan realisasi kegiatan.';
+            var sel = document.getElementById('reminderChannelSelect');
+            if (sel) sel.value = 'Notifikasi Sistem & Unit Pelaksana';
             syncReminderExternalLinks();
             m6ShowModal(document.getElementById('modalSendReminder'));
         }

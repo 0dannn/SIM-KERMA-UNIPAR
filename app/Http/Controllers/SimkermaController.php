@@ -1745,10 +1745,29 @@ class SimkermaController extends Controller
         ]);
 
         $document = Document::with('partner')->findOrFail($request->input('document_id'));
-        $channel = trim((string) ($request->input('reminder_channel') ?: 'Sistem Internal & Kontak Mitra'));
+        $partner = $document->partner;
+        $hasEmail = $partner && trim((string) $partner->email) !== '';
+        $waBase = preg_split('/\b(?:ext|eks|x)\.?\b/i', (string) ($partner->pic_contact ?? ''))[0] ?? '';
+        $waDigits = preg_replace('/[^0-9]/', '', $waBase);
+        $hasWhatsapp = strlen((string) $waDigits) >= 9;
+
+        $requestedChannel = trim((string) ($request->input('reminder_channel') ?: 'Notifikasi Sistem & Unit Pelaksana'));
+        $fallbackReason = null;
+        if (str_contains($requestedChannel, 'Email') && !$hasEmail) {
+            $channel = 'Notifikasi Sistem & Unit Pelaksana';
+            $fallbackReason = 'email mitra belum tersedia di Menu 02';
+        } elseif (str_contains($requestedChannel, 'WhatsApp') && !$hasWhatsapp) {
+            $channel = 'Notifikasi Sistem & Unit Pelaksana';
+            $fallbackReason = 'nomor WA/HP PIC mitra belum tersedia di Menu 02';
+        } else {
+            $channel = $requestedChannel;
+        }
+
         $endTxt = $document->end_date ? $document->end_date->translatedFormat('d M Y') : 'akhir masa berlaku';
         $msgNote = trim((string) $request->input('custom_message'))
             ?: "Pengingat resmi masa berlaku & tindak lanjut kemitraan ({$channel}) untuk naskah {$document->doc_id} bersama {$document->partner_name} (berakhir {$endTxt}).";
+        $auditNotes = "[{$channel}] {$msgNote}"
+            . ($fallbackReason ? " (Catatan: dialihkan ke internal Unit karena {$fallbackReason}.)" : '');
 
         AuditTrail::create([
             'document_id' => $document->id,
@@ -1757,7 +1776,7 @@ class SimkermaController extends Controller
             'event' => 'SEND_REMINDER',
             'from_status' => $document->status,
             'to_status' => $document->status,
-            'notes' => "[{$channel}] {$msgNote}",
+            'notes' => $auditNotes,
             'timestamp_wita' => now()->format('Y-m-d H:i:s') . ' WITA',
         ]);
 
@@ -1770,10 +1789,14 @@ class SimkermaController extends Controller
             'UNIT'
         );
 
+        $flashMsg = $fallbackReason
+            ? "Pengingat untuk {$document->doc_id} ({$document->partner_name}) dialihkan ke {$channel}, dicatat ke jejak audit, dan dikirim ke notifikasi Unit Pelaksana karena {$fallbackReason}."
+            : "Pengingat resmi untuk {$document->doc_id} ({$document->partner_name}) melalui {$channel} telah dicatat ke jejak audit dan dikirimkan notifikasinya ke Unit Pelaksana.";
+
         return redirect()->route('simkerma.index', ['menu' => 6])
             ->with('flash', [
                 'type' => 'success',
-                'msg' => "Pengingat resmi untuk {$document->doc_id} ({$document->partner_name}) telah dicatat ke jejak audit dan dikirimkan notifikasinya ke Unit Pelaksana."
+                'msg' => $flashMsg,
             ]);
     }
 
