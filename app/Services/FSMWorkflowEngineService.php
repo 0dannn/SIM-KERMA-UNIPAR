@@ -181,6 +181,7 @@ class FSMWorkflowEngineService
             'CANCEL_ADDENDUM' => 'Batalkan Adendum & Pulihkan Status',
             'EXPIRE' => 'Tandai Kedaluwarsa',
             'EVALUATION_RECORDED' => 'Pencatatan Evaluasi Kinerja',
+            'EVALUATION_UPDATED' => 'Pembaruan Evaluasi Kinerja',
             'SEND_REMINDER' => 'Pengiriman Pengingat Masa Berlaku',
             'RECORD_ACTIVITY' => 'Pencatatan Kegiatan Pelaksanaan',
             'UPDATE_ACTIVITY' => 'Pembaruan Progres Kegiatan',

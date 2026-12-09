@@ -954,6 +954,9 @@ class SimkermaController extends Controller
             $this->createNotification($document, $notifTitle, $notifMsg, $notifType, $notifIcon);
 
             $routeParams = ['menu' => 4, 'doc' => $document->doc_id];
+            if ($event === 'RENEW') {
+                $routeParams['pin_doc'] = $document->doc_id;
+            }
             if ($request->filled('redirect_view')) {
                 $rv = $request->input('redirect_view');
                 $routeParams['view'] = $rv;
@@ -1437,29 +1440,65 @@ class SimkermaController extends Controller
     }
 
     /**
-     * Pencatatan Hasil Evaluasi 3 Dimensi (Skala Likert 5 Poin) & Rekomendasi Dokumen (Menu 6)
+     * Periksa otorisasi peran pengelola Menu 6 (Biro Kerja Sama / Admin / Pimpinan / Legal).
      */
-    public function storeEvaluation(Request $request)
+    private function currentMenu6Actor(): array
     {
-        $request->validate([
-            'document_id' => 'required|exists:documents,id',
+        $activeRole = session('active_role', auth()->check() ? auth()->user()->role : 'ADMIN');
+        $actorName = auth()->check() ? auth()->user()->name : FSMWorkflowEngineService::getRoleLabel($activeRole);
+        $allowed = in_array($activeRole, DocumentEvaluation::EVALUATOR_ROLES, true);
+
+        return [$activeRole, $actorName, $allowed];
+    }
+
+    /**
+     * Simpan berkas bukti kuesioner / Berita Acara Monev (Menu 6).
+     */
+    private function saveEvaluationEvidence($file, Document $document): string
+    {
+        $dest = public_path('uploads/evaluations');
+        if (!file_exists($dest)) {
+            mkdir($dest, 0777, true);
+        }
+        $ext = strtolower($file->getClientOriginalExtension());
+        $filename = 'monev_' . strtolower(str_replace([' ', '/', '-'], '_', $document->doc_id)) . '_' . time() . '_' . Str::random(4) . '.' . $ext;
+        $file->move($dest, $filename);
+
+        return 'uploads/evaluations/' . $filename;
+    }
+
+    /**
+     * Validasi & hitung payload evaluasi 3 dimensi Skala Likert + kepuasan mitra.
+     */
+    private function parseEvaluationPayload(Request $request, bool $requireDocumentId = true): array
+    {
+        $rules = [
+            'evaluation_period' => 'nullable|string|max:100',
             'score_realization' => 'required|integer|min:1|max:5',
             'score_benefit' => 'required|integer|min:1|max:5',
             'score_partner' => 'required|integer|min:1|max:5',
+            'partner_satisfaction_score' => 'nullable|integer|min:1|max:5',
+            'partner_feedback_notes' => 'nullable|string|max:2000',
             'recommendation' => 'required|string|max:191',
             'constraints_notes' => 'nullable|string|max:2000',
             'follow_up_plan' => 'nullable|string|max:2000',
-        ], [
+            'evidence_file' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:10240',
+        ];
+        if ($requireDocumentId) {
+            $rules['document_id'] = 'required|exists:documents,id';
+        } else {
+            $rules['evaluation_id'] = 'required|exists:document_evaluations,id';
+        }
+
+        $request->validate($rules, [
             'document_id.required' => 'Pilih dokumen kerja sama yang akan dievaluasi.',
             'score_realization.required' => 'Skor realisasi kegiatan (1-5) wajib dipilih.',
             'score_benefit.required' => 'Skor manfaat Tridharma/IKU 6 (1-5) wajib dipilih.',
             'score_partner.required' => 'Skor komitmen mitra (1-5) wajib dipilih.',
             'recommendation.required' => 'Keputusan rekomendasi tindak lanjut wajib dipilih.',
+            'evidence_file.mimes' => 'Berkas bukti Monev harus berformat PDF, JPG, atau PNG.',
+            'evidence_file.max' => 'Ukuran berkas bukti Monev maksimal 10 MB.',
         ]);
-
-        $document = Document::findOrFail($request->input('document_id'));
-        $activeRole = session('active_role', auth()->check() ? auth()->user()->role : 'ADMIN');
-        $actorName = auth()->check() ? auth()->user()->name : FSMWorkflowEngineService::getRoleLabel($activeRole);
 
         $s1 = (int) $request->input('score_realization');
         $s2 = (int) $request->input('score_benefit');
@@ -1467,31 +1506,72 @@ class SimkermaController extends Controller
         $avg = round(($s1 + $s2 + $s3) / 3, 2);
         $gradeMeta = DocumentEvaluation::resolveGradeMeta($avg);
 
+        $partnerScore = $request->filled('partner_satisfaction_score') ? (int) $request->input('partner_satisfaction_score') : null;
+        $partnerFeedback = trim((string) $request->input('partner_feedback_notes', ''));
+        $period = trim((string) $request->input('evaluation_period', '')) ?: DocumentEvaluation::evaluationPeriodOptions()[0];
         $constraints = trim((string) ($request->input('constraints_notes') ?? $request->input('notes', '')));
         $followUp = trim((string) $request->input('follow_up_plan', ''));
         $recommendation = trim((string) $request->input('recommendation'));
 
-        DB::transaction(function () use ($document, $s1, $s2, $s3, $avg, $gradeMeta, $constraints, $followUp, $recommendation, $actorName, $activeRole) {
-            DocumentEvaluation::create([
-                'document_id' => $document->id,
-                'score_realization' => $s1,
-                'score_benefit' => $s2,
-                'score_partner' => $s3,
-                'average_score' => $avg,
-                'grade_label' => $gradeMeta['label'],
-                'constraints_notes' => $constraints !== '' ? $constraints : null,
-                'follow_up_plan' => $followUp !== '' ? $followUp : null,
-                'recommendation' => $recommendation,
-                'evaluator_name' => $actorName,
-                'evaluator_role' => $activeRole,
-            ]);
+        return [
+            'evaluation_period' => $period,
+            'score_realization' => $s1,
+            'score_benefit' => $s2,
+            'score_partner' => $s3,
+            'average_score' => $avg,
+            'grade_label' => $gradeMeta['label'],
+            'partner_satisfaction_score' => $partnerScore,
+            'partner_feedback_notes' => $partnerFeedback !== '' ? $partnerFeedback : null,
+            'constraints_notes' => $constraints !== '' ? $constraints : null,
+            'follow_up_plan' => $followUp !== '' ? $followUp : null,
+            'recommendation' => $recommendation,
+        ];
+    }
 
-            $summary = "Skor Likert {$avg}/5 ({$gradeMeta['label']}) [Realisasi:{$s1}, Manfaat:{$s2}, Mitra:{$s3}]. Rekomendasi: {$recommendation}.";
-            if ($constraints !== '') {
-                $summary .= " Kendala: " . Str::limit($constraints, 140) . ".";
+    /**
+     * Pencatatan Hasil Evaluasi 3 Dimensi (Skala Likert 5 Poin), Kepuasan Mitra & Rekomendasi Dokumen (Menu 6)
+     */
+    public function storeEvaluation(Request $request)
+    {
+        [$activeRole, $actorName, $allowed] = $this->currentMenu6Actor();
+        if (!$allowed) {
+            return redirect()->route('simkerma.index', ['menu' => 6])
+                ->with('flash', [
+                    'type' => 'danger',
+                    'msg' => 'Akses dibatasi: Penilaian & keputusan evaluasi kinerja hanya dapat dicatat oleh Biro Kerja Sama / Admin, Tim Legal, atau Pimpinan Rektorat.'
+                ]);
+        }
+
+        $data = $this->parseEvaluationPayload($request, true);
+        $document = Document::findOrFail($request->input('document_id'));
+
+        if (!in_array($document->status, ['ACTIVE', 'WARNING', 'EXPIRED'], true)) {
+            return redirect()->route('simkerma.index', ['menu' => 6])
+                ->with('flash', [
+                    'type' => 'warning',
+                    'msg' => "Dokumen {$document->doc_id} masih berstatus " . FSMWorkflowEngineService::getStatusLabel($document->status) . " sehingga belum dapat dievaluasi kinerjanya."
+                ]);
+        }
+
+        if ($request->hasFile('evidence_file')) {
+            $data['evidence_file'] = $this->saveEvaluationEvidence($request->file('evidence_file'), $document);
+        }
+
+        $data['document_id'] = $document->id;
+        $data['evaluator_name'] = $actorName;
+        $data['evaluator_role'] = $activeRole;
+
+        DB::transaction(function () use ($document, $data, $actorName, $activeRole) {
+            DocumentEvaluation::create($data);
+
+            $summary = "[{$data['evaluation_period']}] Skor Likert {$data['average_score']}/5 ({$data['grade_label']}) [Realisasi:{$data['score_realization']}, Manfaat:{$data['score_benefit']}, Mitra:{$data['score_partner']}]"
+                . ($data['partner_satisfaction_score'] ? " | Kepuasan Mitra: {$data['partner_satisfaction_score']}/5" : '')
+                . ". Rekomendasi: {$data['recommendation']}.";
+            if (!empty($data['constraints_notes'])) {
+                $summary .= " Kendala: " . Str::limit($data['constraints_notes'], 140) . ".";
             }
-            if ($followUp !== '') {
-                $summary .= " Tindak Lanjut: " . Str::limit($followUp, 140) . ".";
+            if (!empty($data['follow_up_plan'])) {
+                $summary .= " Tindak Lanjut: " . Str::limit($data['follow_up_plan'], 140) . ".";
             }
 
             AuditTrail::create([
@@ -1506,13 +1586,15 @@ class SimkermaController extends Controller
             ]);
         });
 
-        if (str_contains($recommendation, 'Penghentian') || str_contains($recommendation, 'Pembinaan')) {
+        $rec = $data['recommendation'];
+        if (str_contains($rec, 'Penghentian') || str_contains($rec, 'Pembinaan') || str_contains($rec, 'Perpanjangan')) {
             $this->createNotification(
                 $document,
-                'Evaluasi Kinerja Memerlukan Tindak Lanjut',
-                "Evaluasi {$document->doc_id} ({$document->partner_name}) mencatat skor {$avg}/5 dengan rekomendasi: {$recommendation}.",
-                'warning',
-                'bi-clipboard-data'
+                'Hasil Evaluasi Kinerja Kemitraan',
+                "Evaluasi {$document->doc_id} ({$document->partner_name}) mencatat skor {$data['average_score']}/5 ({$data['grade_label']}) dengan rekomendasi: {$rec}.",
+                str_contains($rec, 'Perpanjangan') ? 'info' : 'warning',
+                'bi-clipboard-data',
+                'UNIT'
             );
         }
 
@@ -1520,15 +1602,126 @@ class SimkermaController extends Controller
             return redirect()->route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $document->doc_id])
                 ->with('flash', [
                     'type' => 'success',
-                    'msg' => "Evaluasi Skala Likert ({$avg}/5 — {$gradeMeta['label']}) untuk {$document->doc_id} berhasil disimpan."
+                    'msg' => "Evaluasi Skala Likert ({$data['average_score']}/5 — {$data['grade_label']}) untuk {$document->doc_id} berhasil disimpan."
                 ]);
         }
 
         return redirect()->route('simkerma.index', ['menu' => 6])
             ->with('flash', [
                 'type' => 'success',
-                'msg' => "Hasil evaluasi {$document->doc_id} ({$document->partner_name}) tersimpan dengan skor {$avg}/5 ({$gradeMeta['label']})."
+                'msg' => "Hasil evaluasi {$document->doc_id} ({$document->partner_name}) tersimpan dengan skor {$data['average_score']}/5 ({$data['grade_label']})."
             ]);
+    }
+
+    /**
+     * Pembaruan Catatan Evaluasi Kinerja Kemitraan (Menu 6 - Edit Riwayat Evaluasi)
+     */
+    public function updateEvaluation(Request $request)
+    {
+        [$activeRole, $actorName, $allowed] = $this->currentMenu6Actor();
+        if (!$allowed) {
+            return redirect()->route('simkerma.index', ['menu' => 6])
+                ->with('flash', [
+                    'type' => 'danger',
+                    'msg' => 'Akses dibatasi: Pembaruan evaluasi hanya dapat dilakukan oleh Biro Kerja Sama / Admin, Tim Legal, atau Pimpinan Rektorat.'
+                ]);
+        }
+
+        $data = $this->parseEvaluationPayload($request, false);
+        $evaluation = DocumentEvaluation::with('document')->findOrFail($request->input('evaluation_id'));
+        $document = $evaluation->document;
+
+        if ($request->hasFile('evidence_file') && $document) {
+            $data['evidence_file'] = $this->saveEvaluationEvidence($request->file('evidence_file'), $document);
+        }
+
+        $data['evaluator_name'] = $actorName;
+        $data['evaluator_role'] = $activeRole;
+
+        DB::transaction(function () use ($evaluation, $document, $data, $actorName, $activeRole) {
+            $evaluation->update($data);
+
+            if ($document) {
+                AuditTrail::create([
+                    'document_id' => $document->id,
+                    'actor' => $actorName . ' (' . FSMWorkflowEngineService::getRoleLabel($activeRole) . ')',
+                    'role' => $activeRole,
+                    'event' => 'EVALUATION_UPDATED',
+                    'from_status' => $document->status,
+                    'to_status' => $document->status,
+                    'notes' => "Pembaruan evaluasi [{$data['evaluation_period']}]: Skor Likert {$data['average_score']}/5 ({$data['grade_label']}). Rekomendasi: {$data['recommendation']}.",
+                    'timestamp_wita' => now()->format('Y-m-d H:i:s') . ' WITA',
+                ]);
+            }
+        });
+
+        $docCode = $document ? $document->doc_id : ('#' . $evaluation->document_id);
+
+        return redirect()->route('simkerma.index', ['menu' => 6])
+            ->with('flash', [
+                'type' => 'success',
+                'msg' => "Catatan evaluasi {$docCode} berhasil diperbarui ({$data['average_score']}/5 — {$data['grade_label']})."
+            ]);
+    }
+
+    /**
+     * Ekspor Rekapitulasi Evaluasi Kinerja (Monev) ke Format CSV (Menu 6)
+     */
+    public function exportEvaluationsCsv()
+    {
+        $rows = DocumentEvaluation::with('document')->orderBy('id', 'desc')->get();
+        $filename = 'Rekap_Evaluasi_Monev_SIMKERMA_' . date('Y-m-d') . '.csv';
+
+        return response()->streamDownload(function () use ($rows) {
+            $out = fopen('php://output', 'w');
+            // UTF-8 BOM agar Excel membaca karakter Indonesia dengan benar
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, [
+                'Tanggal Evaluasi',
+                'Periode',
+                'ID Dokumen',
+                'Nomor Naskah',
+                'Mitra Kerja Sama',
+                'Jenis Dokumen',
+                'Skor Realisasi (1-5)',
+                'Skor Manfaat IKU 6 (1-5)',
+                'Skor Komitmen Mitra (1-5)',
+                'Rata-Rata Likert',
+                'Predikat Mutu',
+                'Skor Kepuasan Mitra (1-5)',
+                'Umpan Balik Mitra',
+                'Kendala Lapangan',
+                'Rencana Tindak Lanjut',
+                'Rekomendasi Keputusan',
+                'Penilai',
+            ]);
+
+            foreach ($rows as $ev) {
+                $doc = $ev->document;
+                fputcsv($out, [
+                    $ev->created_at ? $ev->created_at->format('Y-m-d H:i') : '-',
+                    $ev->evaluation_period ?: '-',
+                    $doc->doc_id ?? ('#' . $ev->document_id),
+                    $doc->doc_number ?? '-',
+                    $doc->partner_name ?? '-',
+                    $doc->doc_type ?? '-',
+                    $ev->score_realization,
+                    $ev->score_benefit,
+                    $ev->score_partner,
+                    number_format((float) $ev->average_score, 2),
+                    $ev->grade_label,
+                    $ev->partner_satisfaction_score ?? '-',
+                    $ev->partner_feedback_notes ?? '-',
+                    $ev->constraints_notes ?? '-',
+                    $ev->follow_up_plan ?? '-',
+                    $ev->recommendation,
+                    $ev->evaluator_name . ' (' . FSMWorkflowEngineService::getRoleLabel($ev->evaluator_role) . ')',
+                ]);
+            }
+            fclose($out);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
     }
 
     /**
@@ -1536,6 +1729,15 @@ class SimkermaController extends Controller
      */
     public function sendPartnerReminder(Request $request)
     {
+        [$activeRole, $actorName, $allowed] = $this->currentMenu6Actor();
+        if (!$allowed) {
+            return redirect()->route('simkerma.index', ['menu' => 6])
+                ->with('flash', [
+                    'type' => 'danger',
+                    'msg' => 'Akses dibatasi: Pengiriman pengingat resmi hanya dapat dilakukan oleh Biro Kerja Sama / Admin, Tim Legal, atau Pimpinan.'
+                ]);
+        }
+
         $request->validate([
             'document_id' => 'required|exists:documents,id',
             'reminder_channel' => 'nullable|string|max:80',
@@ -1543,8 +1745,6 @@ class SimkermaController extends Controller
         ]);
 
         $document = Document::with('partner')->findOrFail($request->input('document_id'));
-        $activeRole = session('active_role', auth()->check() ? auth()->user()->role : 'ADMIN');
-        $actorName = auth()->check() ? auth()->user()->name : FSMWorkflowEngineService::getRoleLabel($activeRole);
         $channel = trim((string) ($request->input('reminder_channel') ?: 'Sistem Internal & Kontak Mitra'));
         $endTxt = $document->end_date ? $document->end_date->translatedFormat('d M Y') : 'akhir masa berlaku';
         $msgNote = trim((string) $request->input('custom_message'))
@@ -1557,7 +1757,7 @@ class SimkermaController extends Controller
             'event' => 'SEND_REMINDER',
             'from_status' => $document->status,
             'to_status' => $document->status,
-            'notes' => $msgNote,
+            'notes' => "[{$channel}] {$msgNote}",
             'timestamp_wita' => now()->format('Y-m-d H:i:s') . ' WITA',
         ]);
 

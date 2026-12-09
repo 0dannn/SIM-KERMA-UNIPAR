@@ -1128,38 +1128,61 @@
                                 </div>
 
                                 <!-- KARTU RINGKASAN EVALUASI TERBARU (INTEGRASI MENU 06) -->
+                                @php
+                                    $canEvalFromDetail = in_array($activeRole, \App\Models\DocumentEvaluation::EVALUATOR_ROLES, true)
+                                        && in_array($currentDoc->status, ['ACTIVE', 'WARNING', 'EXPIRED'], true);
+                                    $latestEvalDetail = $currentDoc->evaluations->first();
+                                @endphp
                                 <div class="card detail-card mb-0">
                                     <div class="card-header d-flex justify-content-between align-items-center">
                                         <div class="detail-card-title">
                                             <i class="bi bi-clipboard2-pulse text-primary"></i> Evaluasi Kinerja (Menu 06)
                                         </div>
-                                        <a href="{{ route('simkerma.index', ['menu' => 6, 'evaluate' => $currentDoc->doc_id]) }}" class="btn btn-outline-primary btn-sm py-1 px-2 fw-semibold" style="font-size: 0.75rem;">
-                                            <i class="bi bi-pencil-square me-1"></i>Evaluasi
-                                        </a>
+                                        @if ($canEvalFromDetail)
+                                            <a href="{{ route('simkerma.index', ['menu' => 6, 'evaluate' => $currentDoc->doc_id]) }}" class="btn btn-outline-primary btn-sm py-1 px-2 fw-semibold" style="font-size: 0.75rem;">
+                                                <i class="bi bi-pencil-square me-1"></i>Evaluasi
+                                            </a>
+                                        @endif
                                     </div>
                                     <div class="card-body">
-                                        @php
-                                            $latestEvalDetail = $currentDoc->evaluations->first();
-                                        @endphp
                                         @if ($latestEvalDetail)
-                                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-1 mb-2">
                                                 <span class="badge {{ $latestEvalDetail->grade_badge_class }} py-1 px-2.5 fw-bold" style="font-size: 0.78rem;">
                                                     Skor {{ number_format($latestEvalDetail->average_score, 2) }} / 5.00 &bull; {{ $latestEvalDetail->grade_label }}
                                                 </span>
-                                                <span class="text-muted" style="font-size: 0.72rem;">{{ $latestEvalDetail->created_at?->format('d M Y') }}</span>
+                                                <span class="text-muted" style="font-size: 0.72rem;">
+                                                    {{ $latestEvalDetail->evaluation_period ?: $latestEvalDetail->created_at?->format('d M Y') }}
+                                                </span>
                                             </div>
                                             <div class="small text-dark mb-1">
                                                 <strong>Rekomendasi:</strong> {{ $latestEvalDetail->recommendation }}
                                             </div>
+                                            @if ($latestEvalDetail->partner_satisfaction_score)
+                                                @php $psDetailMeta = $latestEvalDetail->partner_satisfaction_meta; @endphp
+                                                <div class="mb-1">
+                                                    <span class="badge {{ $psDetailMeta['badge_class'] }}" style="font-size: 0.72rem;">
+                                                        <i class="bi bi-chat-heart me-1"></i>Kepuasan Mitra: {{ $psDetailMeta['label'] }}
+                                                    </span>
+                                                </div>
+                                            @endif
                                             @if ($latestEvalDetail->follow_up_plan)
                                                 <div class="text-muted" style="font-size: 0.76rem;">
                                                     <strong>Tindak Lanjut:</strong> {{ Str::limit($latestEvalDetail->follow_up_plan, 120) }}
                                                 </div>
                                             @endif
+                                            @if ($latestEvalDetail->hasValidEvidenceFile())
+                                                <div class="mt-1.5">
+                                                    <a href="{{ asset($latestEvalDetail->evidence_file) }}" target="_blank" class="badge bg-info-subtle text-info-emphasis border border-info-subtle text-decoration-none">
+                                                        <i class="bi bi-paperclip me-1"></i>Lihat Bukti Monev
+                                                    </a>
+                                                </div>
+                                            @endif
                                         @else
                                             <div class="text-muted small py-1">
                                                 Belum ada penilaian kinerja Skala Likert tercatat.
-                                                <a href="{{ route('simkerma.index', ['menu' => 6, 'evaluate' => $currentDoc->doc_id]) }}" class="text-primary fw-semibold text-decoration-none">Nilai sekarang &rarr;</a>
+                                                @if ($canEvalFromDetail)
+                                                    <a href="{{ route('simkerma.index', ['menu' => 6, 'evaluate' => $currentDoc->doc_id]) }}" class="text-primary fw-semibold text-decoration-none">Nilai sekarang &rarr;</a>
+                                                @endif
                                             </div>
                                         @endif
                                     </div>

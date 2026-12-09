@@ -4306,6 +4306,17 @@
                 $cntProcessM4 = $documents->whereIn('status', ['DRAFT', 'REVIEW', 'LEGAL_REVIEW', 'VERIFIED', 'APPROVED'])->count();
                 $cntRenewM4 = $documents->whereIn('status', ['WARNING', 'WARNING_EXPIRY', 'EXPIRED'])->count();
                 $cntActiveM4 = $documents->where('status', 'ACTIVE')->count();
+
+                // Pin sementara dokumen target Adendum ke baris paling atas (No. 1) tanpa mengubah urutan permanen DB
+                $pinnedFocusDocId = trim((string) (
+                    request()->query('open_modal')
+                    ?: request()->query('pin_doc')
+                    ?: (request()->query('intent') === 'renew' ? request()->query('doc') : '')
+                ));
+                $pinnedDocModel = $pinnedFocusDocId !== '' ? $documents->firstWhere('doc_id', $pinnedFocusDocId) : null;
+                $tableDocuments = $pinnedDocModel
+                    ? $documents->reject(fn($d) => $d->id === $pinnedDocModel->id)->prepend($pinnedDocModel)->values()
+                    : $documents;
             @endphp
 
             <!-- HEADER TABEL & FILTER PENCARIAN -->
@@ -4379,6 +4390,20 @@
 
                 <!-- 2. TOOLBAR AKSI & TABEL DOKUMEN -->
                 <div class="card-body">
+                    @if ($pinnedDocModel)
+                        <div class="alert alert-primary border border-primary-subtle d-flex flex-wrap align-items-center justify-content-between gap-2 py-2 px-3 mb-3 small" id="m4PinnedBanner">
+                            <div class="d-flex align-items-center gap-2">
+                                <i class="bi bi-pin-angle-fill text-primary fs-6"></i>
+                                <div>
+                                    Menampilkan dokumen <strong class="text-dark">{{ $pinnedDocModel->doc_id }} &bull; {{ $pinnedDocModel->partner_name }}</strong> di baris paling atas (No. 1) untuk memudahkan proses Adendum.
+                                </div>
+                            </div>
+                            <a href="{{ route('simkerma.index', ['menu' => 4]) }}" class="btn btn-outline-primary btn-sm fw-semibold py-0.5 px-2.5 bg-white" id="btnResetPinnedOrderM4">
+                                <i class="bi bi-arrow-counterclockwise me-1"></i>Reset Urutan Normal
+                            </a>
+                        </div>
+                    @endif
+
                     <div class="mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
                         <div class="d-flex flex-wrap align-items-center gap-2">
                             <a href="{{ route('simkerma.index', ['menu' => 4, 'view' => 'new_mou']) }}" class="btn btn-primary waves-effect waves-light" id="tambahBtn">
@@ -4390,7 +4415,7 @@
                             <button type="button" class="btn btn-success waves-effect waves-light" id="export" onclick="exportTableToExcel('documentsTable', 'Data_Kerja_Sama')">
                                 <i class="bi bi-file-earmark-excel me-1"></i> Excel
                             </button>
-                            <button type="button" class="btn btn-info waves-effect waves-light text-white" onclick="resetFilters()">
+                            <button type="button" class="btn btn-info waves-effect waves-light text-white" onclick="reloadMenu4Table()">
                                 <i class="bi bi-arrow-clockwise me-1"></i> Reload
                             </button>
                         </div>
@@ -4415,8 +4440,9 @@
                                 </tr>
                             </thead>
                             <tbody id="documentsTableBody">
-                                @forelse ($documents as $doc)
+                                @forelse ($tableDocuments as $doc)
                                     @php
+                                        $isPinnedM4Row = $pinnedDocModel && $doc->id === $pinnedDocModel->id;
                                         $stMeta = match($doc->status) {
                                             'DRAFT' => ['bg-secondary text-white', 'Draf Usulan'],
                                             'REVIEW', 'LEGAL_REVIEW' => ['bg-info text-dark', 'Pemeriksaan Legal'],
@@ -4444,9 +4470,14 @@
                                             }
                                         }
                                     @endphp
-                                    <tr class="doc-row" data-doc-id="{{ $doc->doc_id }}" data-status="{{ $doc->status }}" data-type="{{ $doc->doc_type }}" data-unit="{{ $doc->unit }}" data-legacy="{{ $doc->is_legacy ? '1' : '0' }}" data-track="{{ $doc->track }}">
+                                    <tr class="doc-row {{ $isPinnedM4Row ? 'm4-pinned-row' : '' }}" @if($isPinnedM4Row) style="background-color: #eef0fb; box-shadow: inset 4px 0 0 #5156be;" @endif data-doc-id="{{ $doc->doc_id }}" data-status="{{ $doc->status }}" data-type="{{ $doc->doc_type }}" data-unit="{{ $doc->unit }}" data-legacy="{{ $doc->is_legacy ? '1' : '0' }}" data-track="{{ $doc->track }}">
                                         <!-- 1. No. -->
-                                        <td class="text-center">{{ $loop->iteration }}</td>
+                                        <td class="text-center">
+                                            {{ $loop->iteration }}
+                                            @if ($isPinnedM4Row)
+                                                <span class="badge d-block mt-1" style="background-color: #5156be; color: #fff; font-size: 0.64rem;">Fokus</span>
+                                            @endif
+                                        </td>
 
                                         <!-- 2. Judul -->
                                         <td>
@@ -4695,6 +4726,15 @@
             }
         }
 
+        function reloadMenu4Table() {
+            const p = new URLSearchParams(window.location.search);
+            if (p.has('open_modal') || p.has('pin_doc') || p.get('intent') === 'renew') {
+                window.location.href = '{{ route('simkerma.index', ['menu' => 4]) }}';
+                return;
+            }
+            resetFilters();
+        }
+
         function exportTableToExcel(tableID, filename = ''){
             const downloadLink = document.createElement("a");
             const dataType = 'application/vnd.ms-excel';
@@ -4741,7 +4781,7 @@
                     const renewCol = document.getElementById('renewCollapse_' + numericId);
                     if (renewCol) {
                         if (window.bootstrap && bootstrap.Collapse) {
-                            bootstrap.Collapse.getOrCreateInstance(renewCol).show();
+                            (bootstrap.Collapse.getInstance(renewCol) || new bootstrap.Collapse(renewCol, { toggle: false })).show();
                         } else {
                             renewCol.classList.add('show');
                         }
@@ -5408,7 +5448,7 @@
             }
             var modalEl = document.getElementById('modalCreateActivity');
             if (modalEl && window.bootstrap && bootstrap.Modal) {
-                bootstrap.Modal.getOrCreateInstance(modalEl).show();
+                (bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl)).show();
             }
         }
 
@@ -5477,6 +5517,7 @@
     {{-- ===================================================================================== --}}
     @elseif ($activeMenu === 6)
         @php
+            $canManageMenu6 = in_array($activeRole, \App\Models\DocumentEvaluation::EVALUATOR_ROLES, true);
             $todayDate = now()->startOfDay();
             $warningOnlyDocs = $documents->where('status', 'WARNING')->values();
             $expiredOnlyDocs = $documents->where('status', 'EXPIRED')->values();
@@ -5490,9 +5531,43 @@
 
             $triageDocs = $warningOnlyDocs->concat($expiredOnlyDocs)->concat($earlyWatchDocs)->values();
 
-            // Hanya hitung naskah sah (ACTIVE / WARNING) yang belum memiliki catatan kegiatan nyata
-            $noActivityDocs = $documents->filter(function ($d) {
-                return in_array($d->status, ['ACTIVE', 'WARNING'], true) && $d->activities->isEmpty();
+            // Helper: hitung kegiatan milik dokumen sendiri + kegiatan dari dokumen turunan (MoA/IA) untuk induk MoU
+            $getChildDocs = function ($d) use ($documents) {
+                return $documents->filter(function ($child) use ($d) {
+                    if ($child->id === $d->id || $child->status === 'CANCELLED') {
+                        return false;
+                    }
+                    $pm = trim((string) $child->parent_mou);
+                    if ($pm === '' || $pm === '-') {
+                        return false;
+                    }
+                    return $pm === $d->doc_id || (!empty($d->doc_number) && $d->doc_number !== '-' && $pm === $d->doc_number);
+                });
+            };
+
+            $getActivitySummary = function ($d) use ($getChildDocs) {
+                $children = $getChildDocs($d);
+                $directActs = $d->activities;
+                $childActs = $children->flatMap(fn($c) => $c->activities);
+                $allActs = $directActs->concat($childActs);
+
+                return [
+                    'direct_count' => $directActs->count(),
+                    'child_count' => $children->count(),
+                    'child_act_count' => $childActs->count(),
+                    'effective_count' => $allActs->count(),
+                    'done_count' => $allActs->where('execution_status', 'SELESAI')->count(),
+                    'running_count' => $allActs->where('execution_status', 'SEDANG_BERJALAN')->count(),
+                    'evidence_count' => $allActs->filter(fn($a) => $a->hasValidEvidenceFile() || $a->hasValidPhotoFile())->count(),
+                ];
+            };
+
+            // Naskah sah (ACTIVE / WARNING) yang benar-benar belum memiliki kegiatan baik langsung maupun lewat turunannya (MoA/IA)
+            $noActivityDocs = $documents->filter(function ($d) use ($getActivitySummary) {
+                if (!in_array($d->status, ['ACTIVE', 'WARNING'], true)) {
+                    return false;
+                }
+                return $getActivitySummary($d)['effective_count'] === 0;
             })->values();
 
             $allEvaluations = \App\Models\DocumentEvaluation::with('document')->orderBy('id', 'desc')->get();
@@ -5500,22 +5575,31 @@
             $evaluatedUrgentCount = $urgentDocIds->filter(fn($id) => $allEvaluations->contains('document_id', $id))->count();
             $triagePct = $urgentDocIds->count() > 0 ? (int) round(($evaluatedUrgentCount / $urgentDocIds->count()) * 100) : 100;
 
-            $evalPriorityDocs = $documents->filter(function ($d) use ($urgentDocIds) {
-                return $urgentDocIds->contains($d->id) && $d->status !== 'CANCELLED';
+            // Hanya dokumen yang pernah sah/berjalan (ACTIVE, WARNING, EXPIRED) yang boleh masuk evaluasi kinerja
+            $eligibleEvalStatuses = ['ACTIVE', 'WARNING', 'EXPIRED'];
+            $evalPriorityDocs = $documents->filter(function ($d) use ($urgentDocIds, $eligibleEvalStatuses) {
+                return in_array($d->status, $eligibleEvalStatuses, true) && $urgentDocIds->contains($d->id);
             })->values();
-            $evalOtherDocs = $documents->filter(function ($d) use ($urgentDocIds) {
-                return !$urgentDocIds->contains($d->id) && !in_array($d->status, ['DRAFT', 'CANCELLED'], true);
+            $evalOtherDocs = $documents->filter(function ($d) use ($urgentDocIds, $eligibleEvalStatuses) {
+                return in_array($d->status, $eligibleEvalStatuses, true) && !$urgentDocIds->contains($d->id);
             })->values();
 
-            $buildEvalPayload = function ($d) use ($todayDate, $documents) {
+            $periodOptions = \App\Models\DocumentEvaluation::evaluationPeriodOptions();
+
+            $buildEvalPayload = function ($d) use ($todayDate, $getActivitySummary) {
                 $endTxt = $d->end_date ? $d->end_date->translatedFormat('d M Y') : '-';
                 $daysLeft = $d->end_date ? $todayDate->diffInDays($d->end_date->copy()->startOfDay(), false) : null;
-                $doneCnt = $d->activities->where('execution_status', 'SELESAI')->count();
-                $runCnt = $d->activities->where('execution_status', 'SEDANG_BERJALAN')->count();
-                $evCnt = $d->activities->filter(fn($a) => $a->hasValidEvidenceFile() || $a->hasValidPhotoFile())->count();
-                $childCnt = $documents->where('parent_mou', $d->doc_id)->count()
-                    + (!empty($d->doc_number) && $d->doc_number !== '-' ? $documents->where('parent_mou', $d->doc_number)->where('id', '!=', $d->id)->count() : 0);
+                $sum = $getActivitySummary($d);
                 $latestEv = $d->evaluations->first();
+
+                if ($sum['effective_count'] === 0) {
+                    $hint = 'Belum ada kegiatan di Menu 05 (termasuk turunan MoA/IA). Pertimbangkan skor Realisasi rendah (1–2) & Pembinaan/Penghentian.';
+                } elseif ($sum['done_count'] > 0 && $sum['evidence_count'] > 0) {
+                    $hint = "Sudah ada {$sum['done_count']} agenda selesai & {$sum['evidence_count']} bukti dukung. Nilai sesuai capaian target.";
+                } else {
+                    $hint = "Terdapat {$sum['effective_count']} agenda tercatat ({$sum['running_count']} berjalan). Periksa kelengkapan bukti laporan.";
+                }
+
                 return [
                     'id' => $d->id,
                     'doc_id' => $d->doc_id,
@@ -5524,18 +5608,36 @@
                     'status_label' => \App\Services\FSMWorkflowEngineService::getStatusLabel($d->status),
                     'end_date_text' => $endTxt,
                     'days_left' => $daysLeft,
-                    'total_act' => $d->activities->count(),
-                    'done_act' => $doneCnt,
-                    'run_act' => $runCnt,
-                    'evidence_cnt' => $evCnt,
-                    'child_cnt' => $childCnt,
+                    'direct_act' => $sum['direct_count'],
+                    'child_act' => $sum['child_act_count'],
+                    'total_act' => $sum['effective_count'],
+                    'done_act' => $sum['done_count'],
+                    'evidence_cnt' => $sum['evidence_count'],
+                    'child_cnt' => $sum['child_count'],
                     'latest_eval' => $latestEv ? (number_format($latestEv->average_score, 2) . '/5 (' . $latestEv->grade_label . ')') : 'Belum Pernah Dievaluasi',
+                    'hint' => $hint,
                 ];
             };
         @endphp
 
+        <style>
+            @media print {
+                .vertical-menu, #page-topbar, .page-title-box, .m6-no-print {
+                    display: none !important;
+                }
+                .main-content {
+                    margin-left: 0 !important;
+                    padding: 0 !important;
+                }
+                .card {
+                    border: 1px solid #cbd5e1 !important;
+                    box-shadow: none !important;
+                }
+            }
+        </style>
+
         <!-- 4 KARTU KPI SCORECARD PENGAWASAN & EVALUASI -->
-        <div class="row g-3 mb-4 row-cols-2 row-cols-xl-4">
+        <div class="row g-3 mb-4 row-cols-2 row-cols-xl-4 m6-no-print">
             <div class="col">
                 <div class="card border shadow-sm p-3 bg-white h-100">
                     <div class="d-flex align-items-center gap-3">
@@ -5590,7 +5692,7 @@
             </div>
         </div>
 
-        <div class="row g-4 mb-4">
+        <div class="row g-4 mb-4 m6-no-print">
             <!-- KOLOM KIRI: PENGAWASAN MASA BERLAKU & SLEEPING AGREEMENTS -->
             <div class="col-lg-6">
                 <div class="card card-wireframe h-100 shadow-sm border">
@@ -5645,6 +5747,9 @@
                                             default => ['bg-info-subtle text-info-emphasis border border-info-subtle', 'Sisa ' . $daysLeft . ' Hari'],
                                         };
                                         $latestEvCard = $wDoc->evaluations->first();
+                                        $isTerminatedDecision = $latestEvCard && str_contains((string) $latestEvCard->recommendation, 'Penghentian');
+                                        $lastReminderAudit = $wDoc->auditTrails->firstWhere('event', 'SEND_REMINDER');
+                                        $actSummaryCard = $getActivitySummary($wDoc);
                                         $partnerModel = $wDoc->partner;
                                         $reminderData = [
                                             'id' => $wDoc->id,
@@ -5656,12 +5761,15 @@
                                             'pic_phone' => $partnerModel->pic_contact ?? ($partnerModel->phone ?? ''),
                                         ];
                                     @endphp
-                                    <div class="card bg-light border mb-2.5 m6-triage-card" data-triage="{{ $triageCat }}">
+                                    <div class="card {{ $isTerminatedDecision ? 'bg-white opacity-75' : 'bg-light' }} border mb-2.5 m6-triage-card" data-triage="{{ $triageCat }}">
                                         <div class="card-body p-3 small">
                                             <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
                                                 <div>
                                                     <strong class="text-dark fs-6">{{ $wDoc->partner_name }}</strong>
                                                     <span class="badge bg-white text-dark border ms-1">{{ $wDoc->doc_type }}</span>
+                                                    @if ($isTerminatedDecision)
+                                                        <span class="badge bg-dark text-white ms-1">Diputuskan: Tidak Diperpanjang</span>
+                                                    @endif
                                                 </div>
                                                 <span class="badge {{ $countdownBadge[0] }} py-1 px-2 text-nowrap">{{ $countdownBadge[1] }}</span>
                                             </div>
@@ -5669,8 +5777,13 @@
                                                 <strong>No. UNIPAR:</strong> <span class="font-monospace">{{ $wDoc->doc_number ?: $wDoc->doc_id }}</span>
                                                 &bull; <strong>Berakhir:</strong> {{ $wDoc->end_date ? $wDoc->end_date->translatedFormat('d M Y') : 'Belum Ditetapkan' }}
                                             </div>
-                                            <div class="d-flex flex-wrap align-items-center gap-2 mt-1.5" style="font-size: 0.74rem;">
-                                                <span class="badge bg-white text-dark border">Realisasi Menu 05: {{ $wDoc->activities->count() }} Kegiatan</span>
+                                            <div class="d-flex flex-wrap align-items-center gap-1.5 mt-1.5" style="font-size: 0.74rem;">
+                                                <span class="badge bg-white text-dark border">
+                                                    Realisasi Menu 05: {{ $actSummaryCard['effective_count'] }} Kegiatan
+                                                    @if ($actSummaryCard['child_act_count'] > 0 && $actSummaryCard['direct_count'] === 0)
+                                                        (via Turunan MoA/IA)
+                                                    @endif
+                                                </span>
                                                 @if ($latestEvCard)
                                                     <span class="badge {{ $latestEvCard->grade_badge_class }}">
                                                         Evaluasi: {{ number_format($latestEvCard->average_score, 2) }}/5 ({{ $latestEvCard->grade_label }})
@@ -5678,17 +5791,39 @@
                                                 @else
                                                     <span class="badge bg-light text-muted border">Belum Dievaluasi</span>
                                                 @endif
+                                                @if ($lastReminderAudit)
+                                                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">
+                                                        <i class="bi bi-bell-fill me-1"></i>Diingatkan: {{ $lastReminderAudit->created_at?->format('d M Y') }}
+                                                    </span>
+                                                @endif
                                             </div>
                                             <div class="mt-2.5 d-flex flex-wrap gap-1.5">
-                                                <button type="button" class="btn btn-primary btn-sm py-1 px-2.5 fw-semibold" style="font-size: 0.74rem;" onclick="selectDocForEvaluation('{{ $wDoc->id }}')">
-                                                    <i class="bi bi-clipboard2-pulse me-1"></i>Evaluasi
-                                                </button>
-                                                <a href="{{ route('simkerma.index', ['menu' => 4, 'open_modal' => $wDoc->doc_id, 'intent' => 'renew', 'doc' => $wDoc->doc_id]) }}" class="btn btn-dark btn-sm py-1 px-2.5 fw-semibold" style="font-size: 0.74rem;">
-                                                    <i class="bi bi-arrow-repeat me-1"></i>Adendum (Menu 04)
-                                                </a>
-                                                <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2" style="font-size: 0.74rem;" data-reminder='@json($reminderData)' onclick="openReminderModal(this)">
-                                                    <i class="bi bi-envelope-exclamation me-1"></i>Kirim Pengingat
-                                                </button>
+                                                @if ($canManageMenu6)
+                                                    <button type="button" class="btn btn-primary btn-sm py-1 px-2.5 fw-semibold" style="font-size: 0.74rem;" onclick="selectDocForEvaluation('{{ $wDoc->id }}')">
+                                                        <i class="bi bi-clipboard2-pulse me-1"></i>Evaluasi
+                                                    </button>
+                                                    @if (!$isTerminatedDecision)
+                                                        <a href="{{ route('simkerma.index', ['menu' => 4, 'open_modal' => $wDoc->doc_id, 'intent' => 'renew', 'doc' => $wDoc->doc_id]) }}" class="btn btn-dark btn-sm py-1 px-2.5 fw-semibold" style="font-size: 0.74rem;">
+                                                            <i class="bi bi-arrow-repeat me-1"></i>Adendum (Menu 04)
+                                                        </a>
+                                                    @else
+                                                        <a href="{{ route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $wDoc->doc_id]) }}" class="btn btn-outline-secondary btn-sm py-1 px-2.5 fw-semibold" style="font-size: 0.74rem;">
+                                                            <i class="bi bi-file-text me-1"></i>Lihat Arsip (Menu 03)
+                                                        </a>
+                                                    @endif
+                                                    <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2" style="font-size: 0.74rem;" data-reminder='@json($reminderData)' onclick="openReminderModal(this)">
+                                                        <i class="bi bi-envelope-exclamation me-1"></i>Kirim Pengingat
+                                                    </button>
+                                                @else
+                                                    <a href="{{ route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $wDoc->doc_id]) }}" class="btn btn-outline-primary btn-sm py-1 px-2.5 fw-semibold" style="font-size: 0.74rem;">
+                                                        <i class="bi bi-eye me-1"></i>Detail Naskah
+                                                    </a>
+                                                    @if (!$isTerminatedDecision)
+                                                        <a href="{{ route('simkerma.index', ['menu' => 4, 'open_modal' => $wDoc->doc_id, 'intent' => 'renew', 'doc' => $wDoc->doc_id]) }}" class="btn btn-dark btn-sm py-1 px-2.5 fw-semibold" style="font-size: 0.74rem;">
+                                                            <i class="bi bi-arrow-repeat me-1"></i>Ajukan Perpanjangan
+                                                        </a>
+                                                    @endif
+                                                @endif
                                             </div>
                                         </div>
                                     </div>
@@ -5723,9 +5858,11 @@
                                                         <a href="{{ route('simkerma.index', ['menu' => 5, 'create_for' => $nad->doc_id]) }}" class="btn btn-outline-primary btn-sm py-0.5 px-2 fw-semibold" style="font-size: 0.72rem;">
                                                             + Catat Realisasi
                                                         </a>
-                                                        <button type="button" class="btn btn-light border btn-sm py-0.5 px-2" style="font-size: 0.72rem;" onclick="selectDocForEvaluation('{{ $nad->id }}')" title="Evaluasi naskah ini">
-                                                            <i class="bi bi-clipboard2-pulse"></i>
-                                                        </button>
+                                                        @if ($canManageMenu6)
+                                                            <button type="button" class="btn btn-light border btn-sm py-0.5 px-2" style="font-size: 0.72rem;" onclick="selectDocForEvaluation('{{ $nad->id }}')" title="Evaluasi naskah ini">
+                                                                <i class="bi bi-clipboard2-pulse"></i>
+                                                            </button>
+                                                        @endif
                                                     </div>
                                                 </div>
                                             </li>
@@ -5734,7 +5871,7 @@
                                 </div>
                             @else
                                 <div class="alert alert-success border small mb-0">
-                                    <i class="bi bi-check2-all me-1"></i> Seluruh dokumen kerja sama aktif telah memiliki catatan realisasi kegiatan.
+                                    <i class="bi bi-check2-all me-1"></i> Seluruh dokumen kerja sama aktif (langsung maupun lewat MoA/IA turunannya) telah memiliki catatan realisasi kegiatan.
                                 </div>
                             @endif
                         </div>
@@ -5742,130 +5879,186 @@
                 </div>
             </div>
 
-            <!-- KOLOM KANAN: FORMULIR EVALUASI SKALA LIKERT 5 POIN + AUTO-PERFORMANCE FACT CARD -->
+            <!-- KOLOM KANAN: FORMULIR EVALUASI SKALA LIKERT 5 POIN + KEPUASAN MITRA + AUTO-PERFORMANCE FACT CARD -->
             <div class="col-lg-6">
                 <div class="card card-wireframe h-100 shadow-sm border" id="evalFormCard">
                     <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
                         <div>
                             <h6 class="card-title mb-0 fw-bold text-uppercase">Evaluasi Kinerja &amp; Rekomendasi (Likert 1–5)</h6>
-                            <small class="text-muted">Penilaian Berbasis Bukti Pelaksanaan &amp; Siklus SPMI</small>
+                            <small class="text-muted">Penilaian Berbasis Bukti Pelaksanaan, Kepuasan Mitra &amp; Siklus SPMI</small>
                         </div>
-                        <span class="badge bg-dark text-white py-1 px-2" style="font-size: 0.7rem;"><i class="bi bi-stars me-1"></i>3 DIMENSI</span>
+                        <span class="badge bg-dark text-white py-1 px-2" style="font-size: 0.7rem;"><i class="bi bi-stars me-1"></i>MONEV TERPADU</span>
                     </div>
                     <div class="card-body">
-                        <form action="{{ route('simkerma.store-evaluation') }}" method="POST" class="small">
-                            @csrf
-                            <div class="mb-3">
-                                <label class="form-label fw-bold">Pilih Dokumen yang Dievaluasi: <span class="text-danger">*</span></label>
-                                <select name="document_id" id="evalDocSelect" class="form-select form-select-sm" onchange="onEvalDocChange(this)" required>
-                                    <option value="" disabled selected>-- Pilih Dokumen Kemitraan UNIPAR --</option>
-                                    @if ($evalPriorityDocs->isNotEmpty())
-                                        <optgroup label="Prioritas Evaluasi (Warning / Kedaluwarsa / 0 Kegiatan)">
-                                            @foreach ($evalPriorityDocs as $doc)
-                                                @php $pData = $buildEvalPayload($doc); @endphp
-                                                <option value="{{ $doc->id }}" data-doc-id="{{ $doc->doc_id }}" data-eval='@json($pData)'>
-                                                    [{{ $doc->doc_id }}] {{ $doc->partner_name }} ({{ $doc->doc_type }} &bull; {{ $pData['status_label'] }})
-                                                </option>
+                        @if ($canManageMenu6)
+                            <form action="{{ route('simkerma.store-evaluation') }}" method="POST" enctype="multipart/form-data" class="small">
+                                @csrf
+                                <div class="row g-2 mb-3">
+                                    <div class="col-sm-8">
+                                        <label class="form-label fw-bold">Pilih Dokumen yang Dievaluasi: <span class="text-danger">*</span></label>
+                                        <select name="document_id" id="evalDocSelect" class="form-select form-select-sm" onchange="onEvalDocChange(this)" required>
+                                            <option value="" disabled selected>-- Pilih Dokumen Kemitraan UNIPAR --</option>
+                                            @if ($evalPriorityDocs->isNotEmpty())
+                                                <optgroup label="Prioritas Evaluasi (Warning / Kedaluwarsa / 0 Kegiatan)">
+                                                    @foreach ($evalPriorityDocs as $doc)
+                                                        @php $pData = $buildEvalPayload($doc); @endphp
+                                                        <option value="{{ $doc->id }}" data-doc-id="{{ $doc->doc_id }}" data-eval='@json($pData)'>
+                                                            [{{ $doc->doc_id }}] {{ $doc->partner_name }} ({{ $doc->doc_type }} &bull; {{ $pData['status_label'] }})
+                                                        </option>
+                                                    @endforeach
+                                                </optgroup>
+                                            @endif
+                                            @if ($evalOtherDocs->isNotEmpty())
+                                                <optgroup label="Kerja Sama Aktif Lainnya">
+                                                    @foreach ($evalOtherDocs as $doc)
+                                                        @php $pData = $buildEvalPayload($doc); @endphp
+                                                        <option value="{{ $doc->id }}" data-doc-id="{{ $doc->doc_id }}" data-eval='@json($pData)'>
+                                                            [{{ $doc->doc_id }}] {{ $doc->partner_name }} ({{ $doc->doc_type }} &bull; {{ $pData['status_label'] }})
+                                                        </option>
+                                                    @endforeach
+                                                </optgroup>
+                                            @endif
+                                        </select>
+                                    </div>
+                                    <div class="col-sm-4">
+                                        <label class="form-label fw-bold">Periode Evaluasi:</label>
+                                        <select name="evaluation_period" class="form-select form-select-sm">
+                                            @foreach ($periodOptions as $perOpt)
+                                                <option value="{{ $perOpt }}">{{ $perOpt }}</option>
                                             @endforeach
-                                        </optgroup>
-                                    @endif
-                                    @if ($evalOtherDocs->isNotEmpty())
-                                        <optgroup label="Kerja Sama Aktif Lainnya">
-                                            @foreach ($evalOtherDocs as $doc)
-                                                @php $pData = $buildEvalPayload($doc); @endphp
-                                                <option value="{{ $doc->id }}" data-doc-id="{{ $doc->doc_id }}" data-eval='@json($pData)'>
-                                                    [{{ $doc->doc_id }}] {{ $doc->partner_name }} ({{ $doc->doc_type }} &bull; {{ $pData['status_label'] }})
-                                                </option>
-                                            @endforeach
-                                        </optgroup>
-                                    @endif
-                                </select>
+                                        </select>
+                                    </div>
+                                </div>
 
                                 <!-- AUTO-PERFORMANCE FACT CARD -->
-                                <div id="evalFactCard" class="d-none mt-2 p-2.5 rounded border bg-light" style="font-size: 0.75rem;">
+                                <div id="evalFactCard" class="d-none mb-3 p-2.5 rounded border bg-light" style="font-size: 0.75rem;">
                                     <div class="d-flex justify-content-between align-items-center mb-1">
                                         <strong class="text-primary" id="evalFactTitle"></strong>
                                         <span class="badge bg-white text-dark border" id="evalFactEnd"></span>
                                     </div>
-                                    <div class="d-flex flex-wrap gap-2 text-secondary">
+                                    <div class="d-flex flex-wrap gap-2 text-secondary mb-1">
                                         <span id="evalFactActs"></span>
                                         <span>&bull;</span>
                                         <span id="evalFactChild"></span>
                                         <span>&bull;</span>
                                         <span id="evalFactPrev"></span>
                                     </div>
-                                </div>
-                            </div>
-
-                            <!-- 3 DIMENSI SKALA LIKERT 1-5 -->
-                            <div class="border rounded p-3 bg-light mb-3">
-                                <div class="d-flex justify-content-between align-items-center mb-2">
-                                    <span class="fw-bold text-dark">Instrumen Penilaian Mutu (Skala Likert 1–5):</span>
-                                    <span id="likertAvgBadge" class="badge bg-primary text-white py-1 px-2">Rata-rata: 4.00 / 5.00 (Baik)</span>
+                                    <div class="text-dark fw-medium bg-white border rounded px-2 py-1 mt-1" id="evalFactHint" style="font-size: 0.72rem;"></div>
                                 </div>
 
-                                <div class="row g-2">
-                                    <div class="col-12">
-                                        <label class="form-label fw-semibold mb-0.5" style="font-size: 0.75rem;">1. Ketercapaian Kegiatan &amp; Target Lapangan <span class="text-danger">*</span></label>
-                                        <select name="score_realization" id="scoreRealization" class="form-select form-select-sm likert-select" onchange="recalcLikertAvg()" required>
-                                            <option value="5">5 - Sangat Baik (&gt; 90% Target Tercapai)</option>
-                                            <option value="4" selected>4 - Baik (70% - 90% Target Tercapai)</option>
-                                            <option value="3">3 - Cukup (50% - 69% Target Tercapai)</option>
-                                            <option value="2">2 - Kurang (&lt; 50% Target Tercapai)</option>
-                                            <option value="1">1 - Sangat Kurang (0% / Belum Ada Realisasi)</option>
-                                        </select>
+                                <!-- 3 DIMENSI SKALA LIKERT 1-5 (TANPA BIAS DEFAULT) -->
+                                <div class="border rounded p-3 bg-light mb-3">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <span class="fw-bold text-dark">Instrumen Penilaian Internal (Skala Likert 1–5):</span>
+                                        <span id="likertAvgBadge" class="badge bg-secondary text-white py-1 px-2">Belum Lengkap</span>
                                     </div>
-                                    <div class="col-sm-6">
-                                        <label class="form-label fw-semibold mb-0.5" style="font-size: 0.75rem;">2. Dampak Tridharma &amp; IKU 6 <span class="text-danger">*</span></label>
-                                        <select name="score_benefit" id="scoreBenefit" class="form-select form-select-sm likert-select" onchange="recalcLikertAvg()" required>
-                                            <option value="5">5 - Sangat Berdampak</option>
-                                            <option value="4" selected>4 - Berdampak Baik</option>
-                                            <option value="3">3 - Cukup Berdampak</option>
-                                            <option value="2">2 - Kurang Berdampak</option>
-                                            <option value="1">1 - Tidak Berdampak</option>
-                                        </select>
-                                    </div>
-                                    <div class="col-sm-6">
-                                        <label class="form-label fw-semibold mb-0.5" style="font-size: 0.75rem;">3. Komitmen &amp; Komunikasi Mitra <span class="text-danger">*</span></label>
-                                        <select name="score_partner" id="scorePartner" class="form-select form-select-sm likert-select" onchange="recalcLikertAvg()" required>
-                                            <option value="5">5 - Sangat Responsif</option>
-                                            <option value="4" selected>4 - Responsif / Kooperatif</option>
-                                            <option value="3">3 - Cukup Kooperatif</option>
-                                            <option value="2">2 - Kurang Responsif</option>
-                                            <option value="1">1 - Tidak Aktif / Sulit Dihubungi</option>
-                                        </select>
-                                    </div>
-                                </div>
-                            </div>
 
-                            <div class="row g-2 mb-3">
-                                <div class="col-sm-6">
-                                    <label class="form-label fw-bold">Catatan Kendala Lapangan:</label>
-                                    <textarea name="constraints_notes" class="form-control form-control-sm" rows="2" placeholder="Kendala komunikasi, biaya, jadwal, atau PIC..."></textarea>
-                                </div>
-                                <div class="col-sm-6">
-                                    <label class="form-label fw-bold">Rencana Tindak Lanjut:</label>
-                                    <textarea name="follow_up_plan" class="form-control form-control-sm" rows="2" placeholder="Langkah korektif atau jadwal rapat tindak lanjut..."></textarea>
-                                </div>
-                            </div>
-
-                            <div class="mb-3">
-                                <label class="form-label fw-bold">Keputusan Rekomendasi Biro Kerja Sama: <span class="text-danger">*</span></label>
-                                <div class="row g-1.5 pt-0.5">
-                                    @foreach (\App\Models\DocumentEvaluation::RECOMMENDATIONS as $rIdx => $recOpt)
-                                        <div class="col-sm-6">
-                                            <label class="border rounded p-2 d-flex align-items-center gap-2 bg-light-subtle w-100" style="cursor: pointer; font-size: 0.76rem;">
-                                                <input class="form-check-input mt-0" type="radio" name="recommendation" value="{{ $recOpt }}" {{ $rIdx === 0 ? 'checked' : '' }}>
-                                                <span class="fw-semibold text-dark">{{ $recOpt }}</span>
-                                            </label>
+                                    <div class="row g-2">
+                                        <div class="col-12">
+                                            <label class="form-label fw-semibold mb-0.5" style="font-size: 0.75rem;">1. Ketercapaian Kegiatan &amp; Target Lapangan <span class="text-danger">*</span></label>
+                                            <select name="score_realization" id="scoreRealization" class="form-select form-select-sm likert-select" onchange="recalcLikertAvg()" required>
+                                                <option value="" disabled selected>-- Pilih Skor Ketercapaian (1–5) --</option>
+                                                <option value="5">5 - Sangat Baik (&gt; 90% Target Tercapai)</option>
+                                                <option value="4">4 - Baik (70% - 90% Target Tercapai)</option>
+                                                <option value="3">3 - Cukup (50% - 69% Target Tercapai)</option>
+                                                <option value="2">2 - Kurang (&lt; 50% Target Tercapai)</option>
+                                                <option value="1">1 - Sangat Kurang (0% / Belum Ada Realisasi)</option>
+                                            </select>
                                         </div>
-                                    @endforeach
+                                        <div class="col-sm-6">
+                                            <label class="form-label fw-semibold mb-0.5" style="font-size: 0.75rem;">2. Dampak Tridharma &amp; IKU 6 <span class="text-danger">*</span></label>
+                                            <select name="score_benefit" id="scoreBenefit" class="form-select form-select-sm likert-select" onchange="recalcLikertAvg()" required>
+                                                <option value="" disabled selected>-- Pilih Skor Manfaat --</option>
+                                                <option value="5">5 - Sangat Berdampak</option>
+                                                <option value="4">4 - Berdampak Baik</option>
+                                                <option value="3">3 - Cukup Berdampak</option>
+                                                <option value="2">2 - Kurang Berdampak</option>
+                                                <option value="1">1 - Tidak Berdampak</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-sm-6">
+                                            <label class="form-label fw-semibold mb-0.5" style="font-size: 0.75rem;">3. Komitmen &amp; Komunikasi Mitra <span class="text-danger">*</span></label>
+                                            <select name="score_partner" id="scorePartner" class="form-select form-select-sm likert-select" onchange="recalcLikertAvg()" required>
+                                                <option value="" disabled selected>-- Pilih Skor Komitmen --</option>
+                                                <option value="5">5 - Sangat Responsif</option>
+                                                <option value="4">4 - Responsif / Kooperatif</option>
+                                                <option value="3">3 - Cukup Kooperatif</option>
+                                                <option value="2">2 - Kurang Responsif</option>
+                                                <option value="1">1 - Tidak Aktif / Sulit Dihubungi</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- SURVEI KEPUASAN MITRA & BUKTI FISIK MONEV (STANDAR AKREDITASI / SPMI) -->
+                                <div class="border rounded p-2.5 bg-white mb-3">
+                                    <div class="fw-bold text-dark mb-1.5" style="font-size: 0.76rem;">
+                                        <i class="bi bi-chat-square-heart text-primary me-1"></i>Umpan Balik Kepuasan Mitra &amp; Bukti Monev <span class="text-muted fw-normal">(Opsional)</span>
+                                    </div>
+                                    <div class="row g-2">
+                                        <div class="col-sm-5">
+                                            <label class="form-label fw-semibold mb-0.5" style="font-size: 0.73rem;">Skor Survei Kepuasan Mitra:</label>
+                                            <select name="partner_satisfaction_score" class="form-select form-select-sm">
+                                                <option value="">-- Belum Ada Survei --</option>
+                                                <option value="5">5 - Sangat Puas</option>
+                                                <option value="4">4 - Puas</option>
+                                                <option value="3">3 - Cukup Puas</option>
+                                                <option value="2">2 - Kurang Puas</option>
+                                                <option value="1">1 - Tidak Puas</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-sm-7">
+                                            <label class="form-label fw-semibold mb-0.5" style="font-size: 0.73rem;">Unggah Bukti Kuesioner / Berita Acara (PDF/JPG/PNG):</label>
+                                            <input type="file" name="evidence_file" class="form-control form-control-sm" accept=".pdf,.jpg,.jpeg,.png">
+                                        </div>
+                                        <div class="col-12">
+                                            <input type="text" name="partner_feedback_notes" class="form-control form-control-sm" placeholder="Ringkasan masukan/testimoni dari pihak mitra terhadap pelayanan &amp; pelaksanaan...">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="row g-2 mb-3">
+                                    <div class="col-sm-6">
+                                        <label class="form-label fw-bold">Catatan Kendala Lapangan:</label>
+                                        <textarea name="constraints_notes" class="form-control form-control-sm" rows="2" placeholder="Kendala komunikasi, biaya, jadwal, atau PIC..."></textarea>
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label class="form-label fw-bold">Rencana Tindak Lanjut:</label>
+                                        <textarea name="follow_up_plan" class="form-control form-control-sm" rows="2" placeholder="Langkah korektif atau jadwal rapat tindak lanjut..."></textarea>
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label fw-bold">Keputusan Rekomendasi Biro Kerja Sama: <span class="text-danger">*</span></label>
+                                    <div class="row g-1.5 pt-0.5">
+                                        @foreach (\App\Models\DocumentEvaluation::RECOMMENDATIONS as $rIdx => $recOpt)
+                                            <div class="col-sm-6">
+                                                <label class="border rounded p-2 d-flex align-items-center gap-2 bg-light-subtle w-100" style="cursor: pointer; font-size: 0.76rem;">
+                                                    <input class="form-check-input mt-0" type="radio" name="recommendation" value="{{ $recOpt }}" {{ $rIdx === 0 ? 'required' : '' }}>
+                                                    <span class="fw-semibold text-dark">{{ $recOpt }}</span>
+                                                </label>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                </div>
+                                <button type="submit" class="btn btn-dark btn-sm w-100 fw-bold py-2">
+                                    <i class="bi bi-save me-1"></i> Simpan Evaluasi Kinerja (Skala Likert)
+                                </button>
+                            </form>
+                        @else
+                            <div class="alert alert-info border small mb-0">
+                                <div class="d-flex align-items-start gap-2">
+                                    <i class="bi bi-shield-lock-fill fs-5 text-primary mt-0.5"></i>
+                                    <div>
+                                        <strong class="d-block mb-1">Mode Tinjauan Khusus Unit Pengusul</strong>
+                                        Penilaian rapor Skala Likert &amp; keputusan rekomendasi keberlanjutan kerja sama dicatat oleh <strong>Biro Kerja Sama / Admin</strong>, <strong>Tim Legal</strong>, atau <strong>Pimpinan Rektorat</strong> untuk menjaga objektivitas audit mutu internal (SPMI).
+                                        <div class="mt-2">
+                                            Silakan lengkapi catatan agenda kegiatan di <strong>Menu 05 (Pemantauan Kegiatan)</strong> atau ajukan perpanjangan dokumen melalui <strong>Menu 04</strong>, serta pantau hasil evaluasi Anda pada tabel riwayat di bawah ini.
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
-                            <button type="submit" class="btn btn-dark btn-sm w-100 fw-bold py-2">
-                                <i class="bi bi-save me-1"></i> Simpan Evaluasi Kinerja (Skala Likert)
-                            </button>
-                        </form>
+                        @endif
                     </div>
                 </div>
             </div>
@@ -5873,25 +6066,33 @@
 
         <!-- TABEL RIWAYAT EVALUASI LENGKAP & TOMBOL TINDAK LANJUT 1-KLIK -->
         <div class="card card-wireframe shadow-sm border mb-4">
-            <div class="card-header bg-white py-3 border-bottom d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
+            <div class="card-header bg-white py-3 border-bottom d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
                 <div>
                     <h6 class="mb-0 fw-bold text-uppercase"><i class="bi bi-journal-check text-primary me-1"></i> Riwayat Evaluasi Kinerja &amp; Tindak Lanjut</h6>
                     <small class="text-muted">Dokumentasi resmi hasil evaluasi berkala untuk Audit Mutu Internal (AMI) &amp; Keputusan Rektorat</small>
                 </div>
-                <div class="input-group input-group-sm" style="max-width: 280px;">
-                    <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
-                    <input type="text" id="evalHistorySearch" class="form-control border-start-0" placeholder="Cari mitra, skor, atau rekomendasi...">
+                <div class="d-flex flex-wrap align-items-center gap-2 m6-no-print">
+                    <div class="input-group input-group-sm" style="max-width: 240px;">
+                        <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
+                        <input type="text" id="evalHistorySearch" class="form-control border-start-0" placeholder="Cari mitra, skor, periode...">
+                    </div>
+                    <a href="{{ route('simkerma.export-evaluations') }}" class="btn btn-outline-success btn-sm fw-semibold py-1 px-2.5" title="Unduh Rekap Excel / CSV">
+                        <i class="bi bi-file-earmark-spreadsheet me-1"></i>Ekspor CSV
+                    </a>
+                    <button type="button" class="btn btn-outline-secondary btn-sm fw-semibold py-1 px-2.5" onclick="window.print()" title="Cetak Rekap Monev">
+                        <i class="bi bi-printer me-1"></i>Cetak Rekap
+                    </button>
                 </div>
             </div>
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0 small" id="evalHistoryTable">
                     <thead class="bg-light">
                         <tr>
-                            <th>Dokumen &amp; Mitra</th>
-                            <th>Skor Likert (1–5)</th>
+                            <th>Dokumen, Mitra &amp; Periode</th>
+                            <th>Skor Likert &amp; Kepuasan Mitra</th>
                             <th>Kendala &amp; Rencana Tindak Lanjut</th>
                             <th>Rekomendasi &amp; Penilai</th>
-                            <th class="text-center">Aksi Tindak Lanjut</th>
+                            <th class="text-center m6-no-print">Aksi Tindak Lanjut</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -5899,6 +6100,20 @@
                             @php
                                 $evDoc = $ev->document;
                                 $recMeta = $ev->recommendation_meta;
+                                $psMeta = $ev->partner_satisfaction_meta;
+                                $editPayload = [
+                                    'id' => $ev->id,
+                                    'doc_label' => ($evDoc->doc_id ?? '#' . $ev->document_id) . ' • ' . ($evDoc->partner_name ?? '-'),
+                                    'evaluation_period' => $ev->evaluation_period ?: $periodOptions[0],
+                                    'score_realization' => $ev->score_realization,
+                                    'score_benefit' => $ev->score_benefit,
+                                    'score_partner' => $ev->score_partner,
+                                    'partner_satisfaction_score' => $ev->partner_satisfaction_score ?? '',
+                                    'partner_feedback_notes' => $ev->partner_feedback_notes ?? '',
+                                    'constraints_notes' => $ev->constraints_notes ?? '',
+                                    'follow_up_plan' => $ev->follow_up_plan ?? '',
+                                    'recommendation' => $ev->recommendation,
+                                ];
                             @endphp
                             <tr class="eval-history-row">
                                 <td>
@@ -5912,6 +6127,9 @@
                                     @else
                                         <span class="text-muted">Dokumen #{{ $ev->document_id }}</span>
                                     @endif
+                                    @if ($ev->evaluation_period)
+                                        <span class="badge bg-light text-secondary border mt-1" style="font-size: 0.68rem;">{{ $ev->evaluation_period }}</span>
+                                    @endif
                                 </td>
                                 <td>
                                     <span class="badge {{ $ev->grade_badge_class }} py-1 px-2 fw-bold">
@@ -5920,11 +6138,26 @@
                                     <div class="text-muted mt-1" style="font-size: 0.7rem;">
                                         Realisasi: {{ $ev->score_realization }} &bull; Manfaat: {{ $ev->score_benefit }} &bull; Mitra: {{ $ev->score_partner }}
                                     </div>
+                                    <div class="mt-1">
+                                        <span class="badge {{ $psMeta['badge_class'] }}" style="font-size: 0.68rem;">
+                                            <i class="bi bi-chat-heart me-1"></i>Survei Mitra: {{ $psMeta['label'] }}
+                                        </span>
+                                    </div>
                                 </td>
                                 <td style="max-width: 280px;">
                                     <div style="font-size: 0.74rem;"><strong>Kendala:</strong> {{ $ev->constraints_notes ?: 'Tidak ada kendala berarti' }}</div>
                                     @if ($ev->follow_up_plan)
                                         <div class="text-primary mt-0.5" style="font-size: 0.74rem;"><strong>Tindak Lanjut:</strong> {{ $ev->follow_up_plan }}</div>
+                                    @endif
+                                    @if ($ev->partner_feedback_notes)
+                                        <div class="text-secondary mt-0.5" style="font-size: 0.72rem;"><strong>Masukan Mitra:</strong> {{ $ev->partner_feedback_notes }}</div>
+                                    @endif
+                                    @if ($ev->hasValidEvidenceFile())
+                                        <div class="mt-1 m6-no-print">
+                                            <a href="{{ asset($ev->evidence_file) }}" target="_blank" class="badge bg-info-subtle text-info-emphasis border border-info-subtle text-decoration-none">
+                                                <i class="bi bi-paperclip me-1"></i>Lihat Bukti Monev
+                                            </a>
+                                        </div>
                                     @endif
                                 </td>
                                 <td>
@@ -5935,7 +6168,7 @@
                                         {{ $ev->evaluator_name }} ({{ \App\Services\FSMWorkflowEngineService::getRoleLabel($ev->evaluator_role) }}) &bull; {{ $ev->created_at?->format('d M Y H:i') }}
                                     </div>
                                 </td>
-                                <td class="text-center text-nowrap">
+                                <td class="text-center text-nowrap m6-no-print">
                                     @if ($evDoc)
                                         @if ($recMeta['action'] === 'renew' && in_array($evDoc->status, ['ACTIVE', 'WARNING', 'EXPIRED'], true))
                                             <a href="{{ route('simkerma.index', ['menu' => 4, 'open_modal' => $evDoc->doc_id, 'intent' => 'renew', 'doc' => $evDoc->doc_id]) }}" class="btn btn-dark btn-sm py-0.5 px-2 fw-semibold" style="font-size: 0.72rem;">
@@ -5950,6 +6183,11 @@
                                                 Detail Naskah
                                             </a>
                                         @endif
+                                    @endif
+                                    @if ($canManageMenu6)
+                                        <button type="button" class="btn btn-outline-secondary btn-sm py-0.5 px-1.5" style="font-size: 0.72rem;" data-eval-edit='@json($editPayload)' onclick="openEditEvaluationModal(this)" title="Ubah Evaluasi">
+                                            <i class="bi bi-pencil-square"></i>
+                                        </button>
                                     @endif
                                     @if (in_array($activeRole, ['MASTER', 'ADMIN'], true))
                                         <form method="POST" action="{{ route('simkerma.delete-evaluation') }}" class="d-inline" onsubmit="return confirm('Hapus catatan evaluasi ini?');">
@@ -5972,6 +6210,108 @@
                         @endforelse
                     </tbody>
                 </table>
+            </div>
+        </div>
+
+        <!-- MODAL EDIT EVALUASI MONEV -->
+        <div class="modal fade" id="modalEditEvaluation" tabindex="-1" aria-labelledby="modalEditEvalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered modal-lg">
+                <div class="modal-content border-0 shadow-lg">
+                    <form action="{{ route('simkerma.update-evaluation') }}" method="POST" enctype="multipart/form-data">
+                        @csrf
+                        <input type="hidden" name="evaluation_id" id="editEvalIdInput">
+                        <div class="modal-header bg-dark text-white py-3">
+                            <div>
+                                <h6 class="modal-title fw-bold mb-0" id="modalEditEvalLabel">Perbarui Catatan Evaluasi Kinerja</h6>
+                                <div class="small text-white-50" id="editEvalDocSubtitle" style="font-size: 0.74rem;"></div>
+                            </div>
+                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body p-4 small">
+                            <div class="row g-2 mb-3">
+                                <div class="col-sm-6">
+                                    <label class="form-label fw-bold">Periode Evaluasi:</label>
+                                    <select name="evaluation_period" id="editEvalPeriod" class="form-select form-select-sm">
+                                        @foreach ($periodOptions as $perOpt)
+                                            <option value="{{ $perOpt }}">{{ $perOpt }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="col-sm-6">
+                                    <label class="form-label fw-bold">Skor Survei Kepuasan Mitra (Opsional):</label>
+                                    <select name="partner_satisfaction_score" id="editEvalPartnerSatisfaction" class="form-select form-select-sm">
+                                        <option value="">-- Belum Ada Survei --</option>
+                                        <option value="5">5 - Sangat Puas</option>
+                                        <option value="4">4 - Puas</option>
+                                        <option value="3">3 - Cukup Puas</option>
+                                        <option value="2">2 - Kurang Puas</option>
+                                        <option value="1">1 - Tidak Puas</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="row g-2 mb-3">
+                                <div class="col-sm-4">
+                                    <label class="form-label fw-semibold">Realisasi Kegiatan (1–5):</label>
+                                    <select name="score_realization" id="editEvalScoreReal" class="form-select form-select-sm" required>
+                                        @foreach (\App\Models\DocumentEvaluation::LIKERT_LABELS as $k => $lbl)
+                                            <option value="{{ $k }}">{{ $k }} - {{ $lbl }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="col-sm-4">
+                                    <label class="form-label fw-semibold">Dampak IKU 6 (1–5):</label>
+                                    <select name="score_benefit" id="editEvalScoreBen" class="form-select form-select-sm" required>
+                                        @foreach (\App\Models\DocumentEvaluation::LIKERT_LABELS as $k => $lbl)
+                                            <option value="{{ $k }}">{{ $k }} - {{ $lbl }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="col-sm-4">
+                                    <label class="form-label fw-semibold">Komitmen Mitra (1–5):</label>
+                                    <select name="score_partner" id="editEvalScorePart" class="form-select form-select-sm" required>
+                                        @foreach (\App\Models\DocumentEvaluation::LIKERT_LABELS as $k => $lbl)
+                                            <option value="{{ $k }}">{{ $k }} - {{ $lbl }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="row g-2 mb-3">
+                                <div class="col-sm-6">
+                                    <label class="form-label fw-bold">Catatan Kendala Lapangan:</label>
+                                    <textarea name="constraints_notes" id="editEvalConstraints" class="form-control form-control-sm" rows="2"></textarea>
+                                </div>
+                                <div class="col-sm-6">
+                                    <label class="form-label fw-bold">Rencana Tindak Lanjut:</label>
+                                    <textarea name="follow_up_plan" id="editEvalFollowUp" class="form-control form-control-sm" rows="2"></textarea>
+                                </div>
+                            </div>
+                            <div class="row g-2 mb-3">
+                                <div class="col-sm-6">
+                                    <label class="form-label fw-bold">Masukan / Umpan Balik Mitra:</label>
+                                    <input type="text" name="partner_feedback_notes" id="editEvalPartnerFeedback" class="form-control form-control-sm">
+                                </div>
+                                <div class="col-sm-6">
+                                    <label class="form-label fw-bold">Ganti Bukti Monev (PDF/Gambar, Opsional):</label>
+                                    <input type="file" name="evidence_file" class="form-control form-control-sm" accept=".pdf,.jpg,.jpeg,.png">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="form-label fw-bold">Keputusan Rekomendasi:</label>
+                                <select name="recommendation" id="editEvalRecommendation" class="form-select form-select-sm" required>
+                                    @foreach (\App\Models\DocumentEvaluation::RECOMMENDATIONS as $recOpt)
+                                        <option value="{{ $recOpt }}">{{ $recOpt }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                        <div class="modal-footer bg-light py-2 px-4">
+                            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                            <button type="submit" class="btn btn-primary btn-sm fw-bold px-3">
+                                <i class="bi bi-check2-circle me-1"></i> Simpan Perubahan Evaluasi
+                            </button>
+                        </div>
+                    </form>
+                </div>
             </div>
         </div>
 
@@ -6007,7 +6347,7 @@
                             </div>
                             <div>
                                 <label class="form-label fw-bold">Pesan Pengingat / Arahan Biro Kerja Sama:</label>
-                                <textarea name="custom_message" id="reminderCustomMessage" class="form-control form-control-sm" rows="3"></textarea>
+                                <textarea name="custom_message" id="reminderCustomMessage" class="form-control form-control-sm" rows="3" oninput="syncReminderExternalLinks()"></textarea>
                             </div>
                         </div>
                         <div class="modal-footer bg-light py-2 px-4">
@@ -6023,18 +6363,30 @@
 
         @push('scripts')
         <script>
+        var m6ActiveReminderMeta = null;
+
+        function m6ShowModal(el) {
+            if (!el || !window.bootstrap || !bootstrap.Modal) return;
+            (bootstrap.Modal.getInstance(el) || new bootstrap.Modal(el)).show();
+        }
+
         function recalcLikertAvg() {
-            var s1 = parseInt(document.getElementById('scoreRealization')?.value || '4', 10);
-            var s2 = parseInt(document.getElementById('scoreBenefit')?.value || '4', 10);
-            var s3 = parseInt(document.getElementById('scorePartner')?.value || '4', 10);
-            var avg = ((s1 + s2 + s3) / 3).toFixed(2);
-            var grade = avg >= 4.2 ? 'Sangat Baik' : (avg >= 3.4 ? 'Baik' : (avg >= 2.6 ? 'Cukup' : (avg >= 1.8 ? 'Kurang' : 'Sangat Kurang')));
-            var cls = avg >= 4.2 ? 'bg-success text-white' : (avg >= 3.4 ? 'bg-primary text-white' : (avg >= 2.6 ? 'bg-warning text-dark' : 'bg-danger text-white'));
+            var v1 = document.getElementById('scoreRealization')?.value || '';
+            var v2 = document.getElementById('scoreBenefit')?.value || '';
+            var v3 = document.getElementById('scorePartner')?.value || '';
             var badge = document.getElementById('likertAvgBadge');
-            if (badge) {
-                badge.className = 'badge py-1 px-2 ' + cls;
-                badge.textContent = 'Rata-rata: ' + avg + ' / 5.00 (' + grade + ')';
+            if (!badge) return;
+            if (!v1 || !v2 || !v3) {
+                badge.className = 'badge bg-secondary text-white py-1 px-2';
+                badge.textContent = 'Belum Lengkap';
+                return;
             }
+            var avgNum = (parseInt(v1, 10) + parseInt(v2, 10) + parseInt(v3, 10)) / 3;
+            var avg = avgNum.toFixed(2);
+            var grade = avgNum >= 4.2 ? 'Sangat Baik' : (avgNum >= 3.4 ? 'Baik' : (avgNum >= 2.6 ? 'Cukup' : (avgNum >= 1.8 ? 'Kurang' : 'Sangat Kurang')));
+            var cls = avgNum >= 4.2 ? 'bg-success text-white' : (avgNum >= 3.4 ? 'bg-primary text-white' : (avgNum >= 2.6 ? 'bg-warning text-dark' : 'bg-danger text-white'));
+            badge.className = 'badge py-1 px-2 ' + cls;
+            badge.textContent = 'Rata-rata: ' + avg + ' / 5.00 (' + grade + ')';
         }
 
         function onEvalDocChange(sel) {
@@ -6047,11 +6399,13 @@
             var raw = opt.getAttribute('data-eval');
             if (!raw || !card) return;
             var d = JSON.parse(raw);
+
             document.getElementById('evalFactTitle').textContent = d.type + ' • ' + d.partner + ' (' + d.status_label + ')';
             document.getElementById('evalFactEnd').textContent = d.days_left === null ? ('Berakhir: ' + d.end_date_text) : (d.days_left < 0 ? ('Lewat ' + Math.abs(d.days_left) + ' hari') : ('Sisa ' + d.days_left + ' hari'));
-            document.getElementById('evalFactActs').innerHTML = '<strong>Realisasi Menu 05:</strong> ' + d.total_act + ' Agenda (' + d.done_act + ' Selesai, ' + d.evidence_cnt + ' Bukti)';
-            document.getElementById('evalFactChild').innerHTML = '<strong>Turunan:</strong> ' + d.child_cnt + ' Naskah';
-            document.getElementById('evalFactPrev').innerHTML = '<strong>Evaluasi Sebelumnya:</strong> ' + d.latest_eval;
+            document.getElementById('evalFactActs').textContent = 'Realisasi Menu 05: ' + d.total_act + ' Agenda (' + d.done_act + ' Selesai, ' + d.evidence_cnt + ' Bukti)';
+            document.getElementById('evalFactChild').textContent = 'Turunan MoA/IA: ' + d.child_cnt + ' Naskah';
+            document.getElementById('evalFactPrev').textContent = 'Evaluasi Terakhir: ' + d.latest_eval;
+            document.getElementById('evalFactHint').textContent = 'Saran Indikator: ' + (d.hint || '-');
             card.classList.remove('d-none');
         }
 
@@ -6069,48 +6423,81 @@
             }
         }
 
+        function syncReminderExternalLinks() {
+            var linksWrap = document.getElementById('reminderDirectLinks');
+            if (!linksWrap || !m6ActiveReminderMeta) return;
+            var d = m6ActiveReminderMeta;
+            var msgText = document.getElementById('reminderCustomMessage')?.value || '';
+            linksWrap.innerHTML = '';
+
+            if (d.pic_email) {
+                var aMail = document.createElement('a');
+                aMail.href = 'mailto:' + encodeURIComponent(d.pic_email)
+                    + '?subject=' + encodeURIComponent('Pengingat Kerja Sama UNIPAR - ' + d.doc_id)
+                    + '&body=' + encodeURIComponent(msgText);
+                aMail.className = 'btn btn-outline-primary btn-sm py-0.5 px-2';
+                aMail.style.fontSize = '0.72rem';
+                var mailIcon = document.createElement('i');
+                mailIcon.className = 'bi bi-envelope me-1';
+                aMail.appendChild(mailIcon);
+                aMail.appendChild(document.createTextNode('Email: ' + d.pic_email));
+                linksWrap.appendChild(aMail);
+            }
+            if (d.pic_phone) {
+                var cleanPhone = String(d.pic_phone).replace(/[^0-9]/g, '');
+                if (cleanPhone.startsWith('0')) cleanPhone = '62' + cleanPhone.slice(1);
+                if (cleanPhone.length >= 9) {
+                    var aWa = document.createElement('a');
+                    aWa.href = 'https://wa.me/' + cleanPhone + '?text=' + encodeURIComponent(msgText);
+                    aWa.target = '_blank';
+                    aWa.rel = 'noopener noreferrer';
+                    aWa.className = 'btn btn-outline-success btn-sm py-0.5 px-2';
+                    aWa.style.fontSize = '0.72rem';
+                    var waIcon = document.createElement('i');
+                    waIcon.className = 'bi bi-whatsapp me-1';
+                    aWa.appendChild(waIcon);
+                    aWa.appendChild(document.createTextNode('WhatsApp PIC (Bawa Pesan)'));
+                    linksWrap.appendChild(aWa);
+                }
+            }
+            if (!linksWrap.children.length) {
+                var noteSpan = document.createElement('span');
+                noteSpan.className = 'text-muted';
+                noteSpan.style.fontSize = '0.72rem';
+                noteSpan.textContent = 'Kontak email/WA mitra belum diisi di Menu 02. Pengingat tetap tercatat & dikirim ke notifikasi Unit internal.';
+                linksWrap.appendChild(noteSpan);
+            }
+        }
+
         function openReminderModal(btn) {
             var raw = btn.getAttribute('data-reminder');
             if (!raw) return;
             var d = JSON.parse(raw);
+            m6ActiveReminderMeta = d;
             document.getElementById('reminderDocIdInput').value = d.id || '';
             document.getElementById('reminderDocSubtitle').textContent = (d.doc_id || '') + ' • ' + (d.partner || '');
             document.getElementById('reminderPicName').textContent = d.pic_name || '-';
             document.getElementById('reminderCustomMessage').value = 'Yth. Unit Pengusul & Mitra ' + d.partner + ', naskah ' + d.doc_id + ' jatuh tempo pada ' + d.end_date + '. Mohon koordinasi perpanjangan/adendum atau laporan realisasi kegiatan.';
+            syncReminderExternalLinks();
+            m6ShowModal(document.getElementById('modalSendReminder'));
+        }
 
-            var linksWrap = document.getElementById('reminderDirectLinks');
-            if (linksWrap) {
-                linksWrap.innerHTML = '';
-                if (d.pic_email) {
-                    var aMail = document.createElement('a');
-                    aMail.href = 'mailto:' + encodeURIComponent(d.pic_email) + '?subject=' + encodeURIComponent('Pengingat Kerja Sama UNIPAR - ' + d.doc_id);
-                    aMail.className = 'btn btn-outline-primary btn-sm py-0.5 px-2';
-                    aMail.style.fontSize = '0.72rem';
-                    aMail.innerHTML = '<i class="bi bi-envelope me-1"></i>Email: ' + d.pic_email;
-                    linksWrap.appendChild(aMail);
-                }
-                if (d.pic_phone) {
-                    var cleanPhone = d.pic_phone.replace(/[^0-9]/g, '');
-                    if (cleanPhone.startsWith('0')) cleanPhone = '62' + cleanPhone.slice(1);
-                    if (cleanPhone.length >= 9) {
-                        var aWa = document.createElement('a');
-                        aWa.href = 'https://wa.me/' + cleanPhone;
-                        aWa.target = '_blank';
-                        aWa.className = 'btn btn-outline-success btn-sm py-0.5 px-2';
-                        aWa.style.fontSize = '0.72rem';
-                        aWa.innerHTML = '<i class="bi bi-whatsapp me-1"></i>WhatsApp PIC';
-                        linksWrap.appendChild(aWa);
-                    }
-                }
-                if (!linksWrap.children.length) {
-                    linksWrap.innerHTML = '<span class="text-muted" style="font-size:0.72rem;">Kontak email/WA mitra belum diisi di Menu 02. Pengingat tetap tercatat &amp; dikirim ke notifikasi Unit internal.</span>';
-                }
-            }
-
-            var mEl = document.getElementById('modalSendReminder');
-            if (mEl && window.bootstrap && bootstrap.Modal) {
-                bootstrap.Modal.getOrCreateInstance(mEl).show();
-            }
+        function openEditEvaluationModal(btn) {
+            var raw = btn.getAttribute('data-eval-edit');
+            if (!raw) return;
+            var d = JSON.parse(raw);
+            document.getElementById('editEvalIdInput').value = d.id || '';
+            document.getElementById('editEvalDocSubtitle').textContent = d.doc_label || '';
+            document.getElementById('editEvalPeriod').value = d.evaluation_period || '';
+            document.getElementById('editEvalScoreReal').value = d.score_realization || '3';
+            document.getElementById('editEvalScoreBen').value = d.score_benefit || '3';
+            document.getElementById('editEvalScorePart').value = d.score_partner || '3';
+            document.getElementById('editEvalPartnerSatisfaction').value = d.partner_satisfaction_score || '';
+            document.getElementById('editEvalPartnerFeedback').value = d.partner_feedback_notes || '';
+            document.getElementById('editEvalConstraints').value = d.constraints_notes || '';
+            document.getElementById('editEvalFollowUp').value = d.follow_up_plan || '';
+            document.getElementById('editEvalRecommendation').value = d.recommendation || '';
+            m6ShowModal(document.getElementById('modalEditEvaluation'));
         }
 
         document.addEventListener('DOMContentLoaded', function() {

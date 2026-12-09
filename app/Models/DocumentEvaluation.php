@@ -17,6 +17,7 @@ class DocumentEvaluation extends Model
         'score_benefit' => 'integer',
         'score_partner' => 'integer',
         'average_score' => 'float',
+        'partner_satisfaction_score' => 'integer',
     ];
 
     public const LIKERT_LABELS = [
@@ -33,6 +34,59 @@ class DocumentEvaluation extends Model
         'Pembinaan & Konfirmasi Komitmen Mitra',
         'Penghentian (Terminasi Kerja Sama)',
     ];
+
+    public const EVALUATOR_ROLES = ['MASTER', 'ADMIN', 'LEADER', 'LEGAL'];
+
+    /**
+     * Daftar pilihan periode evaluasi kerja sama (dapat dipilih di form Monev).
+     */
+    public static function evaluationPeriodOptions(): array
+    {
+        $yr = (int) date('Y');
+        $prevYr = $yr - 1;
+        $nextYr = $yr + 1;
+
+        return [
+            "Evaluasi Akhir Masa Berlaku ({$yr})",
+            "Semester Ganjil {$yr}/{$nextYr}",
+            "Semester Genap {$prevYr}/{$yr}",
+            "Evaluasi Tahunan {$yr}",
+            "Evaluasi Berkala / Insidental",
+        ];
+    }
+
+    /**
+     * Cek apakah dokumen bukti Monev / kuesioner mitra benar-benar tersedia di disk.
+     */
+    public function hasValidEvidenceFile(): bool
+    {
+        $path = trim((string) $this->evidence_file);
+        if ($path === '') {
+            return false;
+        }
+        $fullPath = public_path($path);
+        return file_exists($fullPath) && is_file($fullPath);
+    }
+
+    /**
+     * Metadata badge tingkat kepuasan mitra (opsional).
+     */
+    public function getPartnerSatisfactionMetaAttribute(): array
+    {
+        if (empty($this->partner_satisfaction_score)) {
+            return [
+                'label' => 'Belum Ada Survei Mitra',
+                'badge_class' => 'bg-light text-muted border',
+            ];
+        }
+        $s = (int) $this->partner_satisfaction_score;
+        return match (true) {
+            $s >= 5 => ['label' => "{$s}/5 Sangat Puas", 'badge_class' => 'bg-success-subtle text-success border border-success-subtle'],
+            $s === 4 => ['label' => "{$s}/5 Puas", 'badge_class' => 'bg-primary-subtle text-primary border border-primary-subtle'],
+            $s === 3 => ['label' => "{$s}/5 Cukup Puas", 'badge_class' => 'bg-warning-subtle text-warning-emphasis border border-warning-subtle'],
+            default => ['label' => "{$s}/5 Kurang Puas", 'badge_class' => 'bg-danger-subtle text-danger border border-danger-subtle'],
+        };
+    }
 
     /**
      * Dokumen kerja sama yang dievaluasi.
