@@ -445,6 +445,11 @@
         .btn-outline-secondary { color: #525768 !important; border-color: #94a3b8 !important; }
         .btn-outline-secondary:hover { background-color: #525768 !important; border-color: #525768 !important; color: #ffffff !important; }
         .modal-header.bg-dark .text-white-50 { color: rgba(255, 255, 255, 0.80) !important; }
+        .modal-header.bg-dark .modal-title,
+        .modal-header.bg-primary .modal-title,
+        .modal-header.text-white .modal-title {
+            color: #ffffff !important;
+        }
         .border-primary { border-color: #5156be !important; }
         .bg-soft-primary { background-color: rgba(81, 86, 190, 0.1) !important; }
         .bg-soft-success { background-color: rgba(42, 181, 125, 0.1) !important; }
@@ -831,11 +836,90 @@
             background-color: #eef1fb !important;
         }
         #partnerTable tbody td {
-            padding: 11px 8px !important;
+            padding: 10px 8px !important;
             font-size: 0.78rem !important;
-            line-height: 1.4;
+            line-height: 1.38;
             word-wrap: break-word;
-            overflow-wrap: anywhere;
+            overflow-wrap: break-word;
+        }
+        .partner-sector-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            border: 1px solid #cbd5e1;
+            background-color: #ffffff;
+            color: #334155;
+            font-size: 0.72rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.14s ease;
+            white-space: nowrap;
+        }
+        .partner-sector-chip:hover {
+            background-color: #eef2ff;
+            border-color: #a5b4fc;
+            color: #3730a3;
+        }
+        .partner-sector-chip.active {
+            background-color: #373ca1;
+            border-color: #373ca1;
+            color: #ffffff;
+        }
+        .partner-sector-chip.active .partner-chip-count {
+            background-color: rgba(255, 255, 255, 0.22);
+            color: #ffffff;
+        }
+        .partner-chip-count {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1px 6px;
+            border-radius: 999px;
+            background-color: #f1f5f9;
+            color: #475569;
+            font-size: 0.67rem;
+            font-weight: 700;
+        }
+        .partner-type-wrap {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            gap: 5px;
+        }
+        .partner-type-pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 3px 9px;
+            border-radius: 7px;
+            font-size: 0.73rem;
+            font-weight: 600;
+            line-height: 1.25;
+            white-space: nowrap;
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .partner-comp-line {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            font-size: 0.7rem;
+            line-height: 1.2;
+            flex-wrap: wrap;
+        }
+        .partner-comp-track {
+            width: 46px;
+            height: 5px;
+            border-radius: 999px;
+            background-color: #e2e8f0;
+            overflow: hidden;
+            flex-shrink: 0;
         }
         #partnerTable .partner-action-btn {
             height: 32px !important;
@@ -896,6 +980,380 @@
         .badge-scope-local { background-color: #f8fafc !important; color: #475569 !important; border: 1px solid #cbd5e1 !important; }
         .badge-naskah-soft { background-color: #eef0f7 !important; color: #373ca1 !important; border: 1px solid #c7cbf2 !important; }
         .badge-comp-neutral { background-color: #f8fafc !important; color: #334155 !important; border: 1px solid #cbd5e1 !important; }
+
+        /* Menu 5 Pemantauan Pelaksanaan Kerja Sama — Estetika Calm SaaS (Stripe / Linear / Refactoring UI) */
+        .act-hero-strip {
+            background: linear-gradient(135deg, #ffffff 0%, #f5f7ff 100%);
+            border: 1px solid #e2e8f0 !important;
+            border-left: 4px solid #5156be !important;
+            border-radius: 12px !important;
+        }
+        .act-progress-track {
+            height: 6px;
+            border-radius: 999px;
+            background-color: #e2e8f0;
+            overflow: hidden;
+        }
+        .act-kpi-card {
+            width: 100%;
+            text-align: left;
+            background-color: #ffffff;
+            border: 1px solid #e5e7eb !important;
+            border-radius: 10px !important;
+            padding: 13px 15px !important;
+            transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+            cursor: pointer;
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+        }
+        .act-kpi-card:hover,
+        .act-kpi-card:focus-visible {
+            transform: translateY(-2px);
+            border-color: #c7d2fe !important;
+            box-shadow: 0 8px 18px rgba(15, 23, 42, 0.06);
+            outline: none;
+        }
+        .act-kpi-card.active {
+            background-color: #f5f7ff !important;
+            border: 1.5px solid #5156be !important;
+            box-shadow: 0 4px 14px rgba(81, 86, 190, 0.12);
+        }
+        .act-kpi-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 9px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            font-size: 1.1rem;
+            transition: background-color 0.15s ease, color 0.15s ease;
+        }
+        .act-kpi-label {
+            font-size: 0.76rem;
+            font-weight: 600;
+            color: #475569;
+            line-height: 1.25;
+        }
+        .act-kpi-value {
+            font-size: 1.45rem;
+            font-weight: 700;
+            color: #0f172a;
+            line-height: 1.15;
+            margin-top: 3px;
+            font-variant-numeric: tabular-nums;
+        }
+        .act-kpi-sub {
+            font-size: 0.73rem;
+            color: #64748b;
+            line-height: 1.25;
+            margin-top: 3px;
+        }
+        /* Redam penekanan visual pada kartu bernilai 0 agar mata fokus pada data aktif */
+        .act-kpi-card.is-zero:not(.active) .act-kpi-value {
+            color: #94a3b8;
+            font-weight: 600;
+        }
+        .act-kpi-card.is-zero:not(.active) .act-kpi-icon {
+            background-color: #f8fafc !important;
+            color: #94a3b8 !important;
+            border: 1px solid #e2e8f0;
+        }
+        .act-shell-header {
+            background-color: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 12px 18px;
+        }
+        .act-nav-tabs {
+            border-bottom: none;
+            gap: 6px;
+        }
+        .act-nav-tabs .nav-link {
+            border: 1px solid transparent !important;
+            border-radius: 8px !important;
+            padding: 7px 13px !important;
+            color: #475569 !important;
+            font-size: 0.81rem !important;
+            font-weight: 600;
+            background-color: transparent !important;
+            transition: all 0.14s ease;
+        }
+        .act-nav-tabs .nav-link:hover {
+            background-color: #f8fafc !important;
+            color: #0f172a !important;
+        }
+        .act-nav-tabs .nav-link.active {
+            background-color: #eef2ff !important;
+            border-color: #c7d2fe !important;
+            color: #373ca1 !important;
+        }
+        .act-toolbar-strip {
+            background-color: #fafbfe;
+            border-bottom: 1px solid #eef2f6;
+            padding: 12px 18px;
+        }
+        .act-callout-strip {
+            background-color: #fffbeb;
+            border: 1px solid #fde68a;
+            border-left: 3.5px solid #d97706;
+            border-radius: 8px;
+            padding: 10px 14px;
+            font-size: 0.78rem;
+            color: #78350f;
+            line-height: 1.45;
+        }
+        @media (max-width: 575.98px) {
+            .act-kpi-card {
+                padding: 10px !important;
+                gap: 9px;
+            }
+            .act-kpi-icon {
+                width: 32px;
+                height: 32px;
+                font-size: 0.95rem;
+                border-radius: 8px;
+            }
+            .act-kpi-label {
+                font-size: 0.72rem;
+            }
+            .act-kpi-value {
+                font-size: 1.25rem;
+            }
+            .act-kpi-sub {
+                display: none !important;
+            }
+        }
+        #activityTable,
+        #uncoveredDocsTable {
+            table-layout: fixed;
+            width: 100%;
+            min-width: 860px;
+            border: none !important;
+        }
+        #activityTable th,
+        #activityTable td,
+        #uncoveredDocsTable th,
+        #uncoveredDocsTable td {
+            border-left: none !important;
+            border-right: none !important;
+            border-top: none !important;
+            border-bottom: 1px solid #eef2f6 !important;
+        }
+        #activityTable thead th,
+        #uncoveredDocsTable thead th {
+            background-color: #f8fafc !important;
+            color: #475569 !important;
+            padding: 11px 12px !important;
+            font-size: 0.74rem !important;
+            font-weight: 600 !important;
+            letter-spacing: 0.03em;
+            white-space: nowrap;
+            border-bottom: 1px solid #e2e8f0 !important;
+        }
+        #activityTable tbody tr,
+        #uncoveredDocsTable tbody tr {
+            background-color: #ffffff !important;
+            transition: background-color 0.14s ease;
+        }
+        #activityTable tbody tr:hover,
+        #uncoveredDocsTable tbody tr:hover {
+            background-color: #f8faff !important;
+        }
+        #activityTable tbody td,
+        #uncoveredDocsTable tbody td {
+            padding: 15px 12px !important;
+            font-size: 0.78rem !important;
+            line-height: 1.45;
+            vertical-align: top !important;
+            color: #475569;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+        }
+        .act-title {
+            font-size: 0.845rem;
+            font-weight: 600;
+            color: #0f172a;
+            line-height: 1.42;
+            margin-bottom: 5px;
+        }
+        .act-partner {
+            font-size: 0.835rem;
+            font-weight: 600;
+            color: #0f172a;
+            line-height: 1.38;
+            margin-bottom: 4px;
+        }
+        .act-meta {
+            font-size: 0.775rem;
+            color: #475569;
+            line-height: 1.45;
+        }
+        .act-doc-ref {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            margin-top: 7px;
+            font-size: 0.75rem;
+        }
+        .act-doc-num {
+            font-size: 0.74rem;
+            font-variant-numeric: tabular-nums;
+            color: #475569;
+            font-weight: 500;
+        }
+        .act-micro-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 600;
+            line-height: 1.3;
+        }
+        .act-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            display: inline-block;
+            flex-shrink: 0;
+        }
+        /* Linear-style dot pill status */
+        .act-dot-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 0.74rem;
+            font-weight: 600;
+            line-height: 1.25;
+        }
+        .act-dot-pill.is-done { background-color: #eef2ff; color: #3730a3; }
+        .act-dot-pill.is-done .act-dot { background-color: #4f46e5; }
+        .act-dot-pill.is-running { background-color: #ecfdf5; color: #047857; }
+        .act-dot-pill.is-running .act-dot { background-color: #10b981; }
+        .act-dot-pill.is-pending { background-color: #fffbeb; color: #92400e; }
+        .act-dot-pill.is-pending .act-dot { background-color: #f59e0b; }
+        .act-dot-pill.is-delayed { background-color: #fef2f2; color: #b91c1c; }
+        .act-dot-pill.is-delayed .act-dot { background-color: #ef4444; }
+        .act-dot-pill.is-doc-active { background-color: #ecfdf5; color: #047857; }
+        .act-dot-pill.is-doc-active .act-dot { background-color: #10b981; }
+        .act-dot-pill.is-doc-warning { background-color: #fffbeb; color: #92400e; }
+        .act-dot-pill.is-doc-warning .act-dot { background-color: #f59e0b; }
+        .act-dot-pill.is-doc-expired { background-color: #f1f5f9; color: #64748b; }
+        .act-dot-pill.is-doc-expired .act-dot { background-color: #94a3b8; }
+
+        /* Quiet clickable cue menggantikan kotak kuning berulang di setiap baris */
+        .act-quiet-cue {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 3px 0;
+            border: none;
+            background: transparent;
+            color: #64748b;
+            font-size: 0.76rem;
+            font-weight: 500;
+            cursor: pointer;
+            text-align: left;
+            transition: color 0.14s ease;
+        }
+        .act-quiet-cue .act-cue-action {
+            color: #5156be;
+            font-weight: 600;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        .act-quiet-cue:hover,
+        .act-quiet-cue:hover .act-cue-action {
+            color: #312e81;
+        }
+        /* Minimal file chips ala Notion / Linear */
+        .act-file-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 7px;
+            border: 1px solid #e2e8f0;
+            background-color: #f8fafc;
+            color: #334155 !important;
+            font-size: 0.74rem;
+            font-weight: 500;
+            text-decoration: none !important;
+            transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+            white-space: nowrap;
+        }
+        .act-file-chip:hover {
+            background-color: #eef2ff;
+            border-color: #c7d2fe;
+            color: #3730a3 !important;
+        }
+        /* Soft Primary CTA + Ghost Icon Actions */
+        .act-btn-soft-edit {
+            height: 28px;
+            padding: 0 9px;
+            border-radius: 7px;
+            background-color: #f3f4fb;
+            color: #3c409c;
+            border: 1px solid #c7cbf2;
+            font-size: 0.74rem;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            cursor: pointer;
+            transition: all 0.14s ease;
+            white-space: nowrap;
+        }
+        .act-btn-soft-edit:hover {
+            background-color: #5156be;
+            border-color: #5156be;
+            color: #ffffff;
+        }
+        .act-btn-ghost {
+            width: 26px;
+            height: 28px;
+            border-radius: 7px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: #64748b;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            text-decoration: none !important;
+            transition: all 0.14s ease;
+        }
+        .act-btn-ghost:hover {
+            background-color: #f1f5f9;
+            color: #0f172a;
+        }
+        .act-btn-ghost.is-danger:hover {
+            background-color: #fef2f2;
+            color: #dc2626;
+        }
+        #activityPaginationWrapper .btn,
+        #activityPerPage,
+        #uncoveredPaginationWrapper .btn,
+        #uncoveredPerPage {
+            min-height: 30px !important;
+            min-width: 30px !important;
+            font-size: 0.76rem !important;
+        }
+        .act-modal-section {
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #4f46e5;
+            border-bottom: 1px solid #e2e8f0;
+            padding-bottom: 4px;
+            margin-top: 4px;
+        }
 
         .tag-wireframe {
             font-size: 0.72rem;
@@ -1869,7 +2327,7 @@
                             <h4 class="mb-sm-0 font-size-18 text-uppercase">{{ $current['title'] }}</h4>
 
                             <div class="page-title-right d-flex align-items-center gap-2">
-                                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 {{ (($isViewingDetail ?? false) || in_array($activeMenu ?? 0, [1, 2, 3, 4], true)) ? '' : 'd-none' }}" id="btnToggleSpecAlert" onclick="toggleSpecAlert('{{ $activeMenu ?? '' }}')" title="Tampilkan Poin Spesifikasi">
+                                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 {{ (($isViewingDetail ?? false) || in_array($activeMenu ?? 0, [1, 2, 3, 4, 5], true)) ? '' : 'd-none' }}" id="btnToggleSpecAlert" onclick="toggleSpecAlert('{{ $activeMenu ?? '' }}')" title="Tampilkan Poin Spesifikasi">
                                     <i class="mdi mdi-information-outline me-1"></i> Spesifikasi
                                 </button>
                             </div>
@@ -1879,7 +2337,7 @@
                 <!-- end page title -->
 
                 <!-- Kotak Informasi Spesifikasi Dokumen Resmi -->
-                <div class="alert alert-secondary alert-dismissible fade {{ (($isViewingDetail ?? false) || in_array($activeMenu ?? 0, [1, 2, 3, 4], true)) ? 'd-none' : 'show' }} border-0 bg-soft-secondary mb-4" id="specDocAlert" role="alert">
+                <div class="alert alert-secondary alert-dismissible fade {{ (($isViewingDetail ?? false) || in_array($activeMenu ?? 0, [1, 2, 3, 4, 5], true)) ? 'd-none' : 'show' }} border-0 bg-soft-secondary mb-4" id="specDocAlert" role="alert">
                     <div class="d-flex align-items-start gap-2">
                         <i class="mdi mdi-information-outline font-size-18 text-secondary mt-1"></i>
                         <div class="small">
@@ -2190,7 +2648,7 @@ function toggleSpecAlert(curMenu) {
         alertEl.classList.add('show');
         if (curMenu) {
             try {
-                if (['1', '2', '3', '4'].includes(curMenu)) localStorage.setItem('hide_spec_alert_' + curMenu, 'false');
+                if (['1', '2', '3', '4', '5'].includes(curMenu)) localStorage.setItem('hide_spec_alert_' + curMenu, 'false');
                 else localStorage.removeItem('hide_spec_alert_' + curMenu);
             } catch(e) {}
         }
@@ -2210,7 +2668,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const toggleBtn = document.getElementById('btnToggleSpecAlert');
     if (curMenu && alertEl && toggleBtn) {
         try {
-            if (['1', '2', '3', '4'].includes(curMenu)) {
+            if (['1', '2', '3', '4', '5'].includes(curMenu)) {
                 if (localStorage.getItem('hide_spec_alert_' + curMenu) === 'false') {
                     alertEl.classList.remove('d-none');
                     alertEl.classList.add('show');

@@ -162,9 +162,14 @@ class SimkermaController extends Controller
 
         $features = self::getFeatures();
         $current = $features[$activeMenu];
-        $menu7Dataset = $activeMenu === 7
+        $analyticsDataset = in_array($activeMenu, [1, 7], true)
             ? $this->reportService->buildMenu7Dataset($documents, $activities, $partners)
             : null;
+        $menu7Dataset = $activeMenu === 7 ? $analyticsDataset : null;
+        $menu1Summary = $activeMenu === 1 ? ($analyticsDataset['summary'] ?? []) : [];
+        $recentAudits = $activeMenu === 1
+            ? AuditTrail::with('document')->orderByDesc('id')->limit(5)->get()
+            : collect();
 
         return view('simkerma.index', compact(
             'features',
@@ -192,7 +197,9 @@ class SimkermaController extends Controller
             'childDocs',
             'availEvents',
             'fullFsmMatrix',
-            'menu7Dataset'
+            'menu7Dataset',
+            'menu1Summary',
+            'recentAudits'
         ));
     }
 

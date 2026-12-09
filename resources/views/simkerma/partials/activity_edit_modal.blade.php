@@ -10,9 +10,9 @@
                 @endif
                 <div class="modal-header bg-primary text-white py-3">
                     <div class="d-flex align-items-center gap-2">
-                        <i class="bi bi-pencil-square fs-5"></i>
+                        <i class="bi bi-pencil-square text-white fs-5"></i>
                         <div>
-                            <h6 class="modal-title fw-bold mb-0 text-uppercase" id="modalEditActivityLabel">Perbarui Progres &amp; Bukti Kegiatan</h6>
+                            <h6 class="modal-title text-white fw-bold mb-0 text-uppercase" id="modalEditActivityLabel">Perbarui Progres &amp; Bukti Kegiatan</h6>
                             <div class="small text-white-50" id="editActDocContext" style="font-size: 0.74rem;">Memuat informasi dokumen...</div>
                         </div>
                     </div>
@@ -20,6 +20,9 @@
                 </div>
                 <div class="modal-body p-4">
                     <div class="row g-3 small">
+                        <div class="col-12">
+                            <div class="act-modal-section">1. Identitas &amp; Status Pelaksanaan</div>
+                        </div>
                         <div class="col-md-8">
                             <label class="form-label fw-bold text-dark">Nama Kegiatan Pelaksanaan <span class="text-danger">*</span></label>
                             <input type="text" name="activity_name" id="editActName" class="form-control form-control-sm" required>
@@ -48,6 +51,9 @@
                             <input type="text" name="pic_unit" id="editActPicUnit" class="form-control form-control-sm" placeholder="Contoh: Prodi Teknik Informatika">
                         </div>
 
+                        <div class="col-12">
+                            <div class="act-modal-section">2. Jadwal, Target &amp; Realisasi Lapangan</div>
+                        </div>
                         <div class="col-sm-6">
                             <label class="form-label fw-bold text-dark">Jadwal Mulai</label>
                             <input type="date" name="schedule_start" id="editActStart" class="form-control form-control-sm">
@@ -67,18 +73,28 @@
                         </div>
 
                         <div class="col-12">
+                            <div class="act-modal-section">3. Pihak Terlibat, Luaran IKU 6 &amp; Bukti Pelaksanaan</div>
+                        </div>
+                        <div class="col-12">
                             <label class="form-label fw-bold text-dark">Pihak / Peserta Terlibat</label>
                             <textarea name="parties_involved" id="editActParties" class="form-control form-control-sm" rows="2"></textarea>
                         </div>
 
                         <div class="col-12">
-                            <label class="form-label fw-bold text-dark">Luaran &amp; Manfaat Riil (IKU 6)</label>
-                            <textarea name="outputs" id="editActOutputs" class="form-control form-control-sm" rows="2"></textarea>
+                            <label class="form-label fw-bold text-dark d-flex flex-wrap justify-content-between align-items-center gap-1">
+                                <span>Luaran &amp; Manfaat Riil (IKU 6)</span>
+                                <span class="d-flex flex-wrap gap-1 fw-normal">
+                                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-1.5" style="font-size: 0.68rem;" onclick="appendEditOutput('Laporan Pelaksanaan &amp; Sertifikat Peserta')">+ Laporan &amp; Sertifikat</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-1.5" style="font-size: 0.68rem;" onclick="appendEditOutput('Dokumen Penyelarasan Kurikulum &amp; RPS')">+ Kurikulum / RPS</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-1.5" style="font-size: 0.68rem;" onclick="appendEditOutput('Publikasi Riset / Prototype Bersama')">+ Riset / Prototype</button>
+                                </span>
+                            </label>
+                            <textarea name="outputs" id="editActOutputs" class="form-control form-control-sm" rows="2" placeholder="Contoh: Laporan Magang, 2 Sertifikat Kompetensi, 1 Prototype Sistem Informasi"></textarea>
                         </div>
 
                         <div class="col-12">
                             <label class="form-label fw-bold text-dark">Anggaran / Kontribusi Mitra</label>
-                            <input type="text" name="budget_info" id="editActBudget" class="form-control form-control-sm">
+                            <input type="text" name="budget_info" id="editActBudget" class="form-control form-control-sm" placeholder="Contoh: Dana Hibah Rp 25.000.000 (atau '-' jika non-dana)">
                         </div>
 
                         <div class="col-sm-6">
@@ -110,10 +126,19 @@
 </div>
 
 <script>
+function appendEditOutput(text) {
+    var el = document.getElementById('editActOutputs');
+    if (!el) return;
+    var cur = el.value.trim();
+    el.value = (cur && cur !== '-') ? (cur + '; ' + text) : text;
+}
+
 function openEditActivityModal(btn) {
     var raw = btn.getAttribute('data-activity');
     if (!raw) return;
     var data = JSON.parse(raw);
+    var cleanDash = function(v) { return (v && String(v).trim() !== '-') ? String(v) : ''; };
+
     document.getElementById('editActId').value = data.id || '';
     document.getElementById('editActDocContext').textContent = data.doc_context || '';
     document.getElementById('editActName').value = data.activity_name || '';
@@ -122,11 +147,11 @@ function openEditActivityModal(btn) {
     document.getElementById('editActPicUnit').value = data.pic_unit || '';
     document.getElementById('editActStart').value = data.schedule_start_input || '';
     document.getElementById('editActEnd').value = data.schedule_end_input || '';
-    document.getElementById('editActTarget').value = data.target_qty || '';
-    document.getElementById('editActRealized').value = data.realized_qty || '';
-    document.getElementById('editActParties').value = data.parties_involved || '';
-    document.getElementById('editActOutputs').value = data.outputs || '';
-    document.getElementById('editActBudget').value = data.budget_info || '';
+    document.getElementById('editActTarget').value = cleanDash(data.target_qty);
+    document.getElementById('editActRealized').value = cleanDash(data.realized_qty);
+    document.getElementById('editActParties').value = cleanDash(data.parties_involved);
+    document.getElementById('editActOutputs').value = cleanDash(data.outputs);
+    document.getElementById('editActBudget').value = cleanDash(data.budget_info);
     document.getElementById('editActNotes').value = data.notes || '';
 
     var evEl = document.getElementById('editActCurrentEv');
@@ -144,7 +169,7 @@ function openEditActivityModal(btn) {
 
     var modalEl = document.getElementById('modalEditActivity');
     if (modalEl && window.bootstrap && bootstrap.Modal) {
-        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+        (bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl)).show();
     }
 }
 </script>
