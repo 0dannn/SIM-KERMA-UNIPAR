@@ -4664,6 +4664,7 @@
     {{-- ===================================================================================== --}}
     @elseif ($activeMenu === 5)
         @php
+            $canManageMenu5 = auth()->check() && in_array($activeRole, ['MASTER', 'ADMIN', 'LEGAL', 'LEADERSHIP', 'UNIT'], true);
             $activeCovDocs = $documents->filter(fn($d) => in_array($d->status, ['ACTIVE', 'WARNING'], true) || (method_exists($d, 'hasActiveParentCoverage') && $d->hasActiveParentCoverage()));
             $totalActiveDocs = $activeCovDocs->count();
             $coveredActiveDocsCount = $activeCovDocs->filter(fn($d) => $d->activities->isNotEmpty())->count();
@@ -4805,9 +4806,9 @@
             </div>
         </div>
 
-        <div class="card card-wireframe shadow-sm border mb-4" style="border-radius: 12px !important; overflow: hidden;">
+        <div class="card card-wireframe shadow-sm border mb-4" style="border-radius: 12px !important;">
             <!-- HEADER GABUNGAN SUB-TAB & AKSI UTAMA (TANPA DUPLIKASI JUDUL) -->
-            <div class="act-shell-header d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2">
+            <div class="act-shell-header d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2" style="border-top-left-radius: 12px; border-top-right-radius: 12px;">
                 <ul class="nav act-nav-tabs" id="menu5SubTabs" role="tablist">
                     <li class="nav-item" role="presentation">
                         <button class="nav-link active" id="tab-activities-btn" data-bs-toggle="tab" data-bs-target="#tab-activities-pane" type="button" role="tab">
@@ -4826,9 +4827,11 @@
                     <a href="{{ route('simkerma.index', ['menu' => 3]) }}" class="btn btn-outline-secondary btn-sm fw-semibold text-nowrap">
                         <i class="bi bi-folder2-open me-1"></i> Arsip Menu 03
                     </a>
-                    <button type="button" class="btn btn-primary btn-sm fw-semibold shadow-sm text-nowrap" data-bs-toggle="modal" data-bs-target="#modalCreateActivity">
-                        <i class="bi bi-plus-lg me-1"></i> Tambah Kegiatan
-                    </button>
+                    @if ($canManageMenu5)
+                        <button type="button" class="btn btn-primary btn-sm fw-semibold shadow-sm text-nowrap" data-bs-toggle="modal" data-bs-target="#modalCreateActivity">
+                            <i class="bi bi-plus-lg me-1"></i> Tambah Kegiatan
+                        </button>
+                    @endif
                 </div>
             </div>
 
@@ -4900,7 +4903,7 @@
                         </div>
                     </div>
 
-                    <div class="table-responsive">
+                    <div class="table-responsive act-table-wrap">
                         <table class="table align-middle mb-0" id="activityTable">
                             <colgroup>
                                 <col style="width: 5%;">
@@ -4981,7 +4984,7 @@
 
                                         <!-- 2. KEGIATAN & NASKAH RUJUKAN (TANPA GARIS PUTUS-PUTUS) -->
                                         <td>
-                                            <div class="act-title">{{ $act->activity_name }}</div>
+                                            <div class="act-title" title="{{ $act->activity_name }}">{{ $act->activity_name }}</div>
                                             @if ($hasCat)
                                                 <div class="mb-1.5">
                                                     <span class="act-micro-pill bg-info-subtle text-info-emphasis border border-info-subtle">
@@ -5055,10 +5058,16 @@
 
                                             @if ($needsData)
                                                 <div class="mb-1">
-                                                    <button type="button" class="act-quiet-cue" data-activity='@json($actPayload)' onclick="openEditActivityModal(this)" title="Klik untuk melengkapi Bentuk IKU 6, Target, Realisasi, atau Luaran">
-                                                        <span class="act-dot" style="background-color: #f59e0b;"></span>
-                                                        <span>{{ !$hasCat ? 'IKU 6 & target' : 'Target/luaran' }} kosong &mdash; <span class="act-cue-action">Lengkapi</span></span>
-                                                    </button>
+                                                    @if ($canManageMenu5)
+                                                        <button type="button" class="act-quiet-cue" data-activity='@json($actPayload)' onclick="openEditActivityModal(this)" title="Klik untuk melengkapi Bentuk IKU 6, Target, Realisasi, atau Luaran">
+                                                            <span class="act-dot" style="background-color: #f59e0b;"></span>
+                                                            <span>{{ !$hasCat ? 'IKU 6 & target' : 'Target/luaran' }} kosong &mdash; <span class="act-cue-action">Lengkapi</span></span>
+                                                        </button>
+                                                    @else
+                                                        <span class="act-meta" style="color: #64748b;">
+                                                            <span class="act-dot me-1" style="background-color: #94a3b8;"></span>Data IKU 6 &amp; target belum dilengkapi
+                                                        </span>
+                                                    @endif
                                                 </div>
                                             @endif
 
@@ -5093,10 +5102,14 @@
                                                     @endif
                                                 </div>
                                             @else
-                                                <button type="button" class="act-quiet-cue justify-content-center" data-activity='@json($actPayload)' onclick="openEditActivityModal(this)" title="Klik untuk mengunggah laporan atau foto bukti">
-                                                    <i class="bi bi-upload text-primary"></i>
-                                                    <span class="act-cue-action">Unggah Bukti</span>
-                                                </button>
+                                                @if ($canManageMenu5)
+                                                    <button type="button" class="act-quiet-cue justify-content-center" data-activity='@json($actPayload)' onclick="openEditActivityModal(this)" title="Klik untuk mengunggah laporan atau foto bukti">
+                                                        <i class="bi bi-upload text-primary"></i>
+                                                        <span class="act-cue-action">Unggah Bukti</span>
+                                                    </button>
+                                                @else
+                                                    <span class="act-meta" style="color: #64748b;">Belum ada bukti</span>
+                                                @endif
                                             @endif
                                         </td>
 
@@ -5108,15 +5121,17 @@
                                                 </span>
                                             </div>
                                             <div class="d-inline-flex justify-content-center align-items-center gap-1">
-                                                <button type="button" class="act-btn-soft-edit" title="Update Progres, Status &amp; Bukti" data-activity='@json($actPayload)' onclick="openEditActivityModal(this)">
-                                                    <i class="bi bi-pencil-square"></i>Update
-                                                </button>
+                                                @if ($canManageMenu5)
+                                                    <button type="button" class="act-btn-soft-edit" title="Update Progres, Status &amp; Bukti" data-activity='@json($actPayload)' onclick="openEditActivityModal(this)">
+                                                        <i class="bi bi-pencil-square"></i>Update
+                                                    </button>
+                                                @endif
                                                 @if ($doc)
                                                     <a href="{{ route('simkerma.verify', ['reg_id' => $doc->reg_id]) }}" target="_blank" class="act-btn-ghost" title="Lembar Verifikasi Publik">
                                                         <i class="bi bi-shield-check"></i>
                                                     </a>
                                                 @endif
-                                                @if (in_array($activeRole, ['MASTER', 'ADMIN', 'UNIT'], true))
+                                                @if ($canManageMenu5 && in_array($activeRole, ['MASTER', 'ADMIN', 'UNIT'], true))
                                                     <form method="POST" action="{{ route('simkerma.delete-activity') }}" class="d-inline m-0" onsubmit="return confirm('Hapus catatan kegiatan \'{{ addslashes($act->activity_name) }}\'?');">
                                                         @csrf
                                                         <input type="hidden" name="activity_id" value="{{ $act->id }}">
@@ -5224,7 +5239,7 @@
                                 </div>
                             </div>
 
-                            <div class="table-responsive border rounded">
+                            <div class="table-responsive act-table-wrap border rounded">
                                 <table class="table align-middle mb-0" id="uncoveredDocsTable">
                                     <colgroup>
                                         <col style="width: 5%;">
@@ -5269,9 +5284,15 @@
                                                     @endif
                                                 </td>
                                                 <td class="text-center">
-                                                    <button type="button" class="act-btn-soft-edit" onclick="openCreateActivityForDoc('{{ $uDoc->doc_id }}')">
-                                                        <i class="bi bi-plus-lg"></i> Catat
-                                                    </button>
+                                                    @if ($canManageMenu5)
+                                                        <button type="button" class="act-btn-soft-edit" onclick="openCreateActivityForDoc('{{ $uDoc->doc_id }}')">
+                                                            <i class="bi bi-plus-lg"></i> Catat
+                                                        </button>
+                                                    @else
+                                                        <a href="{{ route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $uDoc->doc_id]) }}" class="act-btn-ghost" title="Lihat Detail Naskah">
+                                                            <i class="bi bi-eye"></i>
+                                                        </a>
+                                                    @endif
                                                 </td>
                                             </tr>
                                         @endforeach
@@ -5644,10 +5665,13 @@
                 var startIdx = (actPage - 1) * perPage;
                 var endIdx = startIdx + perPage;
 
-                rows.forEach(function(r) { r.style.display = 'none'; });
+                rows.forEach(function(r) { r.style.display = 'none'; r.classList.remove('is-zebra'); });
+                var visIdx = 0;
                 matched.forEach(function(r, idx) {
                     if (idx >= startIdx && idx < endIdx) {
                         r.style.display = '';
+                        if (visIdx % 2 === 1) r.classList.add('is-zebra');
+                        visIdx++;
                         var noCell = r.querySelector('.act-row-no');
                         if (noCell) noCell.textContent = String(idx + 1);
                     }
@@ -5751,10 +5775,13 @@
                     var startIdx = (uncovPage - 1) * perPage;
                     var endIdx = startIdx + perPage;
 
-                    uncovRows.forEach(function(r) { r.style.display = 'none'; });
+                    uncovRows.forEach(function(r) { r.style.display = 'none'; r.classList.remove('is-zebra'); });
+                    var uncovVisIdx = 0;
                     matched.forEach(function(r, idx) {
                         if (idx >= startIdx && idx < endIdx) {
                             r.style.display = '';
+                            if (uncovVisIdx % 2 === 1) r.classList.add('is-zebra');
+                            uncovVisIdx++;
                             var noCell = r.querySelector('.uncov-row-no');
                             if (noCell) noCell.textContent = String(idx + 1);
                         }

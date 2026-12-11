@@ -1047,19 +1047,19 @@
         }
         .act-kpi-sub {
             font-size: 0.73rem;
-            color: #64748b;
+            color: #475569;
             line-height: 1.25;
             margin-top: 3px;
         }
-        /* Redam penekanan visual pada kartu bernilai 0 agar mata fokus pada data aktif */
+        /* Redam penekanan visual pada kartu bernilai 0 agar mata fokus pada data aktif (tetap lolos WCAG 2.2 AA >= 4.5:1) */
         .act-kpi-card.is-zero:not(.active) .act-kpi-value {
-            color: #94a3b8;
+            color: #64748b;
             font-weight: 600;
         }
         .act-kpi-card.is-zero:not(.active) .act-kpi-icon {
             background-color: #f8fafc !important;
-            color: #94a3b8 !important;
-            border: 1px solid #e2e8f0;
+            color: #64748b !important;
+            border: 1px solid #cbd5e1;
         }
         .act-shell-header {
             background-color: #ffffff;
@@ -1094,6 +1094,21 @@
             border-bottom: 1px solid #eef2f6;
             padding: 12px 18px;
         }
+        /* Batas input/dropdown jelas memenuhi WCAG 2.2 SC 1.4.11 (>= 3.0:1) */
+        .act-toolbar-strip .form-control,
+        .act-toolbar-strip .form-select,
+        .act-toolbar-strip .input-group-text,
+        #tab-uncovered-pane .form-control,
+        #tab-uncovered-pane .form-select,
+        #tab-uncovered-pane .input-group-text {
+            border-color: #8292a8 !important;
+        }
+        .act-toolbar-strip .form-control:focus,
+        .act-toolbar-strip .form-select:focus,
+        #tab-uncovered-pane .form-control:focus,
+        #tab-uncovered-pane .form-select:focus {
+            border-color: #5156be !important;
+        }
         .act-callout-strip {
             background-color: #fffbeb;
             border: 1px solid #fde68a;
@@ -1123,6 +1138,18 @@
             }
             .act-kpi-sub {
                 display: none !important;
+            }
+        }
+        @media (min-width: 992px) {
+            .act-table-wrap {
+                overflow: visible !important;
+            }
+            #activityTable thead th,
+            #uncoveredDocsTable thead th {
+                position: sticky;
+                top: 70px;
+                z-index: 5;
+                box-shadow: inset 0 -1px 0 #cbd5e1;
             }
         }
         #activityTable,
@@ -1157,9 +1184,13 @@
             background-color: #ffffff !important;
             transition: background-color 0.14s ease;
         }
+        #activityTable tbody tr.is-zebra,
+        #uncoveredDocsTable tbody tr.is-zebra {
+            background-color: #f8faff !important;
+        }
         #activityTable tbody tr:hover,
         #uncoveredDocsTable tbody tr:hover {
-            background-color: #f8faff !important;
+            background-color: #eef2ff !important;
         }
         #activityTable tbody td,
         #uncoveredDocsTable tbody td {
@@ -1177,6 +1208,80 @@
             color: #0f172a;
             line-height: 1.42;
             margin-bottom: 5px;
+        }
+        @media (min-width: 768px) {
+            #activityTable .act-title {
+                display: -webkit-box;
+                -webkit-line-clamp: 3;
+                -webkit-box-orient: vertical;
+                overflow: hidden;
+            }
+        }
+        @media (max-width: 767.98px) {
+            .act-table-wrap {
+                overflow-x: visible !important;
+                padding: 6px 10px !important;
+                background-color: #f8fafc;
+            }
+            #activityTable,
+            #uncoveredDocsTable {
+                min-width: 0 !important;
+                width: 100% !important;
+                display: block !important;
+            }
+            #activityTable thead,
+            #uncoveredDocsTable thead {
+                display: none !important;
+            }
+            #activityTable tbody,
+            #uncoveredDocsTable tbody {
+                display: flex;
+                flex-direction: column;
+                gap: 10px;
+                width: 100%;
+            }
+            #activityTable tbody tr.activity-row,
+            #uncoveredDocsTable tbody tr.uncovered-doc-row {
+                display: block !important;
+                width: 100%;
+                background-color: #ffffff !important;
+                border: 1px solid #e2e8f0 !important;
+                border-radius: 10px !important;
+                padding: 12px 14px !important;
+                box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+            }
+            #activityTable tbody td,
+            #uncoveredDocsTable tbody td {
+                display: block !important;
+                width: 100% !important;
+                padding: 4px 0 !important;
+                border-bottom: none !important;
+                text-align: left !important;
+            }
+            #activityTable tbody td:first-child,
+            #uncoveredDocsTable tbody td:first-child {
+                font-size: 0.72rem !important;
+                color: #64748b !important;
+                margin-bottom: 2px;
+            }
+            #activityTable tbody td:first-child::before,
+            #uncoveredDocsTable tbody td:first-child::before {
+                content: "Agenda #";
+            }
+            #activityTable tbody td:last-child,
+            #uncoveredDocsTable tbody td:last-child {
+                display: flex !important;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                margin-top: 8px;
+                padding-top: 10px !important;
+                border-top: 1px solid #eef2f6 !important;
+            }
+            #activityTable tbody td:last-child > .mb-2 {
+                margin-bottom: 0 !important;
+            }
         }
         .act-partner {
             font-size: 0.835rem;
@@ -1243,8 +1348,8 @@
         .act-dot-pill.is-doc-active .act-dot { background-color: #10b981; }
         .act-dot-pill.is-doc-warning { background-color: #fffbeb; color: #92400e; }
         .act-dot-pill.is-doc-warning .act-dot { background-color: #f59e0b; }
-        .act-dot-pill.is-doc-expired { background-color: #f1f5f9; color: #64748b; }
-        .act-dot-pill.is-doc-expired .act-dot { background-color: #94a3b8; }
+        .act-dot-pill.is-doc-expired { background-color: #f1f5f9; color: #475569; }
+        .act-dot-pill.is-doc-expired .act-dot { background-color: #64748b; }
 
         /* Quiet clickable cue menggantikan kotak kuning berulang di setiap baris */
         .act-quiet-cue {
