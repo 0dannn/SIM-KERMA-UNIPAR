@@ -48,6 +48,20 @@ Route::post('/simkerma/delete-attachment', [SimkermaController::class, 'deleteDo
 Route::post('/simkerma/notifications/mark-read/{id?}', [SimkermaController::class, 'markNotificationAsRead'])->name('simkerma.notifications.mark-read');
 Route::post('/simkerma/notifications/mark-all-read', [SimkermaController::class, 'markAllNotificationsAsRead'])->name('simkerma.notifications.mark-all-read');
 
+// Rute Menu 8 (Pusat Template Naskah & Panduan SOP)
+Route::post('/simkerma/templates/store', [SimkermaController::class, 'storeTemplate'])->name('simkerma.templates.store');
+Route::get('/simkerma/templates/{id}/download', [SimkermaController::class, 'downloadTemplate'])->name('simkerma.templates.download');
+Route::post('/simkerma/templates/delete', [SimkermaController::class, 'deleteTemplate'])->name('simkerma.templates.delete');
+
+// Rute Menu 9 (Pengelolaan Pengguna, Master Unit & Konfigurasi Sistem)
+Route::post('/simkerma/users/store', [SimkermaController::class, 'storeUser'])->name('simkerma.users.store');
+Route::post('/simkerma/users/update', [SimkermaController::class, 'updateUser'])->name('simkerma.users.update');
+Route::post('/simkerma/users/delete', [SimkermaController::class, 'deleteUser'])->name('simkerma.users.delete');
+Route::post('/simkerma/units/store', [SimkermaController::class, 'storeUnit'])->name('simkerma.units.store');
+Route::post('/simkerma/units/toggle', [SimkermaController::class, 'toggleUnit'])->name('simkerma.units.toggle');
+Route::post('/simkerma/units/delete', [SimkermaController::class, 'deleteUnit'])->name('simkerma.units.delete');
+Route::post('/simkerma/settings/save', [SimkermaController::class, 'saveSystemSettings'])->name('simkerma.settings.save');
+
 // Rute API Helper & Direktori PDDikti / Master Data Mitra
 Route::get('/simkerma/api/universities', [SimkermaController::class, 'searchUniversities'])->name('simkerma.api.universities');
 Route::get('/simkerma/api/partners', [SimkermaController::class, 'searchPartners'])->name('simkerma.api.partners');

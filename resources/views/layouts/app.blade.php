@@ -2316,7 +2316,7 @@
                                     <div class="text-muted font-size-12 mt-1">Unit: {{ auth()->user()->unit }}</div>
                                 @endif
                             </div>
-                            <a class="dropdown-item" href="{{ route('simkerma.index', ['menu' => 7]) }}">
+                            <a class="dropdown-item" href="{{ route('simkerma.index', ['menu' => 9]) }}">
                                 <i class="mdi mdi-cog font-size-16 align-middle me-1"></i> Konfigurasi Sistem
                             </a>
                             <div class="dropdown-divider"></div>
@@ -2407,6 +2407,22 @@
                         <a href="{{ route('simkerma.index', ['menu' => 7]) }}" class="{{ $activeMenu === 7 ? 'active' : '' }}">
                             <i class="bx bx-bar-chart-alt-2"></i>
                             <span data-key="t-laporan">Laporan &amp; Analitik</span>
+                        </a>
+                    </li>
+
+                    <!-- 8. Pusat Template & Panduan SOP -->
+                    <li class="{{ $activeMenu === 8 ? 'mm-active' : '' }}">
+                        <a href="{{ route('simkerma.index', ['menu' => 8]) }}" class="{{ $activeMenu === 8 ? 'active' : '' }}">
+                            <i class="bx bx-book-open"></i>
+                            <span data-key="t-template">Template &amp; Panduan</span>
+                        </a>
+                    </li>
+
+                    <!-- 9. Konfigurasi & Tata Kelola -->
+                    <li class="{{ $activeMenu === 9 ? 'mm-active' : '' }}">
+                        <a href="{{ route('simkerma.index', ['menu' => 9]) }}" class="{{ $activeMenu === 9 ? 'active' : '' }}">
+                            <i class="bx bx-cog"></i>
+                            <span data-key="t-konfigurasi">Konfigurasi &amp; Pengguna</span>
                         </a>
                     </li>
                 </ul>

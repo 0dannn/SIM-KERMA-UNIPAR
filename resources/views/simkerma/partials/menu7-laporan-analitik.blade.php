@@ -227,11 +227,12 @@
             <div class="d-flex flex-wrap align-items-center gap-2">
                 <div class="input-group input-group-sm" style="width: auto;">
                     <span class="input-group-text bg-light fw-semibold text-secondary" style="font-size: 0.74rem;">Pengesah PDF:</span>
+                    @php $defSigM7 = $systemSettings['default_print_signatory'] ?? 'BOTH'; @endphp
                     <select id="m7SignatorySelect" class="form-select form-select-sm" style="max-width: 195px; font-size: 0.74rem;">
-                        <option value="BOTH" selected>Kepala BKUI &amp; Rektor</option>
-                        <option value="BKUI">Kepala BKUI Saja</option>
-                        <option value="REKTOR">Rektor UNIPAR</option>
-                        <option value="UNIT">Dekan / Ketua Unit</option>
+                        <option value="BOTH" {{ $defSigM7 === 'BOTH' ? 'selected' : '' }}>Kepala BKUI &amp; Rektor</option>
+                        <option value="BKUI" {{ $defSigM7 === 'BKUI' ? 'selected' : '' }}>Kepala BKUI Saja</option>
+                        <option value="REKTOR" {{ $defSigM7 === 'REKTOR' ? 'selected' : '' }}>Rektor UNIPAR</option>
+                        <option value="UNIT" {{ $defSigM7 === 'UNIT' ? 'selected' : '' }}>Dekan / Ketua Unit</option>
                     </select>
                 </div>
 

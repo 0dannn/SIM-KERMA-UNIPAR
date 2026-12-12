@@ -3200,18 +3200,21 @@
                                     </label>
                                     <div class="col-md-9">
                                         <select name="unit" class="form-select" required>
-                                            <option>Biro Kerja Sama &amp; Urusan Internasional (BKUI)</option>
-                                            <option>Program Studi Teknik Informatika</option>
-                                            <option>Program Studi Sistem Informasi</option>
-                                            <option>Program Studi Sistem Komputer</option>
-                                            <option>Program Studi Bisnis Digital</option>
-                                            <option>Program Studi Kewirausahaan</option>
-                                            <option>Program Studi Hukum Bisnis</option>
-                                            <option>Fakultas Ilmu Komputer</option>
-                                            <option>Fakultas Ekonomi dan Bisnis</option>
-                                            <option>LPPM</option>
-                                            <option>Biro Administrasi Akademik &amp; Kemahasiswaan</option>
-                                            <option>Rektorat</option>
+                                            @if (isset($campusUnits) && $campusUnits->isNotEmpty())
+                                                @foreach ($campusUnits as $cu)
+                                                    <option value="{{ $cu->name }}">{{ $cu->name }}</option>
+                                                @endforeach
+                                            @else
+                                                <option>Biro Kerja Sama &amp; Urusan Internasional (BKUI)</option>
+                                                <option>Program Studi Teknik Informatika</option>
+                                                <option>Program Studi Sistem Informasi</option>
+                                                <option>Program Studi Sistem Komputer</option>
+                                                <option>Program Studi Bisnis Digital</option>
+                                                <option>Program Studi Kewirausahaan</option>
+                                                <option>Program Studi Hukum Bisnis</option>
+                                                <option>Fakultas Ilmu Komputer</option>
+                                                <option>Fakultas Ekonomi dan Bisnis</option>
+                                            @endif
                                         </select>
                                     </div>
                                 </div>
@@ -3676,18 +3679,21 @@
                             </label>
                             <div class="col-md-9">
                                 <select name="unit" class="form-select" required>
-                                    <option>Biro Kerja Sama &amp; Urusan Internasional (BKUI)</option>
-                                    <option>Program Studi Teknik Informatika</option>
-                                    <option>Program Studi Sistem Informasi</option>
-                                    <option>Program Studi Sistem Komputer</option>
-                                    <option>Program Studi Bisnis Digital</option>
-                                    <option>Program Studi Kewirausahaan</option>
-                                    <option>Program Studi Hukum Bisnis</option>
-                                    <option>Fakultas Ilmu Komputer</option>
-                                    <option>Fakultas Ekonomi dan Bisnis</option>
-                                    <option>LPPM</option>
-                                    <option>Biro Administrasi Akademik &amp; Kemahasiswaan</option>
-                                    <option>Rektorat</option>
+                                    @if (isset($campusUnits) && $campusUnits->isNotEmpty())
+                                        @foreach ($campusUnits as $cu)
+                                            <option value="{{ $cu->name }}">{{ $cu->name }}</option>
+                                        @endforeach
+                                    @else
+                                        <option>Biro Kerja Sama &amp; Urusan Internasional (BKUI)</option>
+                                        <option>Program Studi Teknik Informatika</option>
+                                        <option>Program Studi Sistem Informasi</option>
+                                        <option>Program Studi Sistem Komputer</option>
+                                        <option>Program Studi Bisnis Digital</option>
+                                        <option>Program Studi Kewirausahaan</option>
+                                        <option>Program Studi Hukum Bisnis</option>
+                                        <option>Fakultas Ilmu Komputer</option>
+                                        <option>Fakultas Ekonomi dan Bisnis</option>
+                                    @endif
                                 </select>
                             </div>
                         </div>
@@ -3880,18 +3886,21 @@
                             </label>
                             <div class="col-md-4">
                                 <select name="unit" class="form-select" required>
-                                    <option>Biro Kerja Sama &amp; Urusan Internasional (BKUI)</option>
-                                    <option>Program Studi Teknik Informatika</option>
-                                    <option>Program Studi Sistem Informasi</option>
-                                    <option>Program Studi Sistem Komputer</option>
-                                    <option>Program Studi Bisnis Digital</option>
-                                    <option>Program Studi Kewirausahaan</option>
-                                    <option>Program Studi Hukum Bisnis</option>
-                                    <option>Fakultas Ilmu Komputer</option>
-                                    <option>Fakultas Ekonomi dan Bisnis</option>
-                                    <option>LPPM</option>
-                                    <option>Biro Administrasi Akademik &amp; Kemahasiswaan</option>
-                                    <option>Rektorat</option>
+                                    @if (isset($campusUnits) && $campusUnits->isNotEmpty())
+                                        @foreach ($campusUnits as $cu)
+                                            <option value="{{ $cu->name }}">{{ $cu->name }}</option>
+                                        @endforeach
+                                    @else
+                                        <option>Biro Kerja Sama &amp; Urusan Internasional (BKUI)</option>
+                                        <option>Program Studi Teknik Informatika</option>
+                                        <option>Program Studi Sistem Informasi</option>
+                                        <option>Program Studi Sistem Komputer</option>
+                                        <option>Program Studi Bisnis Digital</option>
+                                        <option>Program Studi Kewirausahaan</option>
+                                        <option>Program Studi Hukum Bisnis</option>
+                                        <option>Fakultas Ilmu Komputer</option>
+                                        <option>Fakultas Ekonomi dan Bisnis</option>
+                                    @endif
                                 </select>
                             </div>
                             <label class="col-md-2 col-form-label fw-bold text-dark text-md-end">
@@ -7030,6 +7039,18 @@
     {{-- ===================================================================================== --}}
     @elseif ($activeMenu === 7)
         @include('simkerma.partials.menu7-laporan-analitik')
+
+    {{-- ===================================================================================== --}}
+    {{-- 8. PUSAT TEMPLATE NASKAH & PANDUAN SOP (WF-08)                                        --}}
+    {{-- ===================================================================================== --}}
+    @elseif ($activeMenu === 8)
+        @include('simkerma.partials.menu8-templates-panduan')
+
+    {{-- ===================================================================================== --}}
+    {{-- 9. KONFIGURASI SISTEM, PENGGUNA & MASTER UNIT (WF-09)                                 --}}
+    {{-- ===================================================================================== --}}
+    @elseif ($activeMenu === 9)
+        @include('simkerma.partials.menu9-konfigurasi-sistem')
 
     @endif
 

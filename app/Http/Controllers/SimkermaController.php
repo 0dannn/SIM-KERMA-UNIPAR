@@ -10,11 +10,17 @@ use App\Models\AuditTrail;
 use App\Models\Activity;
 use App\Models\Partner;
 use App\Models\AppNotification;
+use App\Models\User;
+use App\Models\CampusUnit;
+use App\Models\DocumentTemplate;
+use App\Models\SystemSetting;
 use App\Services\FSMWorkflowEngineService;
 use App\Services\DocxQrStampService;
 use App\Services\ReportAnalyticsService;
+use App\Services\TemplateDocxBuilderService;
 use App\Exceptions\IllegalTransitionException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 class SimkermaController extends Controller
@@ -34,12 +40,12 @@ class SimkermaController extends Controller
     }
 
     /**
-     * Halaman Utama SIMKERMA (Mendukung Menu 1 s.d. 7)
+     * Halaman Utama SIMKERMA (Mendukung Menu 1 s.d. 9)
      */
     public function index(Request $request)
     {
         $activeMenu = (int)$request->query('menu', 1);
-        if ($activeMenu < 1 || $activeMenu > 7) {
+        if ($activeMenu < 1 || $activeMenu > 9) {
             $activeMenu = 1;
         }
 
@@ -171,6 +177,39 @@ class SimkermaController extends Controller
             ? AuditTrail::with('document')->orderByDesc('id')->limit(5)->get()
             : collect();
 
+        $systemSettings = SystemSetting::getAllKeyed();
+        $campusUnits = collect();
+        try {
+            CampusUnit::ensureDefaultsPopulated();
+            $campusUnits = CampusUnit::where('is_active', true)->orderBy('name')->get();
+        } catch (\Throwable $e) {
+            // fallback aman bila tabel belum ada
+        }
+
+        $templates = collect();
+        if ($activeMenu === 8) {
+            try {
+                DocumentTemplate::ensureDefaultsPopulated();
+                $templates = DocumentTemplate::orderBy('id', 'asc')->get();
+            } catch (\Throwable $e) {
+                $templates = collect();
+            }
+        }
+
+        $menu9Users = collect();
+        $menu9Units = collect();
+        $globalAudits = collect();
+        if ($activeMenu === 9) {
+            $menu9Users = User::orderBy('id', 'asc')->get();
+            try {
+                CampusUnit::ensureDefaultsPopulated();
+                $menu9Units = CampusUnit::orderBy('level')->orderBy('name')->get();
+            } catch (\Throwable $e) {
+                $menu9Units = collect();
+            }
+            $globalAudits = AuditTrail::with('document')->orderByDesc('id')->limit(250)->get();
+        }
+
         return view('simkerma.index', compact(
             'features',
             'current',
@@ -199,7 +238,13 @@ class SimkermaController extends Controller
             'fullFsmMatrix',
             'menu7Dataset',
             'menu1Summary',
-            'recentAudits'
+            'recentAudits',
+            'systemSettings',
+            'campusUnits',
+            'templates',
+            'menu9Users',
+            'menu9Units',
+            'globalAudits'
         ));
     }
 
@@ -314,6 +359,31 @@ class SimkermaController extends Controller
                     'Laporan luaran kerja sama.',
                     'Ekspor laporan ke Excel atau PDF.',
                     'Rekapitulasi data.'
+                ]
+            ],
+            8 => [
+                'id'          => 8,
+                'title'       => 'Template & Panduan SOP',
+                'subtitle'    => 'Pusat unduhan draf standar naskah UNIPAR (MoU, MoA/PKS, IA, Adendum) dan panduan pengajuan kerja sama internal.',
+                'tag'         => 'WF-08',
+                'icon'        => 'bi-file-earmark-richtext',
+                'subfeatures' => [
+                    'Bank template baku MoU Dalam/Luar Negeri, MoA/PKS, IA, dan Adendum.',
+                    'Pengelolaan versi template oleh Biro Kerja Sama & Tim Legal.',
+                    'Panduan alur pengusulan hingga pelaporan IKU 6.'
+                ]
+            ],
+            9 => [
+                'id'          => 9,
+                'title'       => 'Konfigurasi & Tata Kelola',
+                'subtitle'    => 'Pengelolaan akun pengguna internal, master unit pengusul, parameter tata kelola BKUI, dan log audit global.',
+                'tag'         => 'WF-09',
+                'icon'        => 'bi-gear-wide-connected',
+                'subfeatures' => [
+                    'Manajemen akun pengguna internal dan peran akses (RBAC).',
+                    'Master data Unit, Fakultas, dan Program Studi terpadu.',
+                    'Konfigurasi parameter institusi dan pengesah laporan.',
+                    'Log jejak audit aktivitas sistem lintas dokumen.'
                 ]
             ]
         ];
@@ -2886,6 +2956,320 @@ class SimkermaController extends Controller
         return back()->with('flash', [
             'type' => 'success',
             'msg' => 'Seluruh pemberitahuan sistem telah ditandai sebagai dibaca.'
+        ]);
+    }
+
+    // =========================================================================
+    // 8. PUSAT TEMPLATE NASKAH & PANDUAN SOP (WF-08)
+    // =========================================================================
+
+    public function storeTemplate(Request $request)
+    {
+        $activeRole = session('active_role', auth()->check() ? auth()->user()->role : 'ADMIN');
+        if (!in_array($activeRole, ['MASTER', 'ADMIN', 'LEGAL'], true)) {
+            return redirect()->route('simkerma.index', ['menu' => 8])->with('flash', [
+                'type' => 'danger',
+                'msg' => 'Akses dibatasi: Hanya Admin/BKUI atau Tim Legal yang dapat menambah template resmi.'
+            ]);
+        }
+
+        $request->validate([
+            'title' => 'required|string|max:255',
+            'doc_type' => 'required|string|max:40',
+            'scope_tier' => 'required|string|max:40',
+            'version' => 'nullable|string|max:40',
+            'description' => 'nullable|string|max:1000',
+            'template_file' => 'nullable|file|mimes:docx,doc,pdf|max:15360',
+        ]);
+
+        $filePath = null;
+        $origName = null;
+        if ($request->hasFile('template_file')) {
+            $file = $request->file('template_file');
+            $dest = public_path('uploads/templates');
+            if (!file_exists($dest)) {
+                mkdir($dest, 0777, true);
+            }
+            $ext = strtolower($file->getClientOriginalExtension());
+            $fname = 'tpl_' . Str::slug($request->input('title'), '_') . '_' . time() . '.' . $ext;
+            $file->move($dest, $fname);
+            $filePath = 'uploads/templates/' . $fname;
+            $origName = $file->getClientOriginalName();
+        }
+
+        $actorName = auth()->check() ? auth()->user()->name : FSMWorkflowEngineService::getRoleLabel($activeRole);
+        DocumentTemplate::create([
+            'title' => trim((string) $request->input('title')),
+            'doc_type' => $request->input('doc_type'),
+            'scope_tier' => $request->input('scope_tier'),
+            'version' => trim((string) $request->input('version')) ?: 'v1.0 Resmi',
+            'description' => trim((string) $request->input('description')) ?: null,
+            'file_path' => $filePath,
+            'original_name' => $origName,
+            'uploaded_by' => $actorName,
+            'is_active' => true,
+        ]);
+
+        return redirect()->route('simkerma.index', ['menu' => 8])->with('flash', [
+            'type' => 'success',
+            'msg' => 'Template naskah "' . $request->input('title') . '" berhasil ditambahkan ke Pusat Template.'
+        ]);
+    }
+
+    public function downloadTemplate(int $id, TemplateDocxBuilderService $builder)
+    {
+        $template = DocumentTemplate::findOrFail($id);
+        $template->increment('download_count');
+
+        if ($template->hasUploadedFile()) {
+            $downloadName = $template->original_name ?: basename((string) $template->file_path);
+            return response()->download(public_path($template->file_path), $downloadName);
+        }
+
+        $binary = $builder->buildDocxBinary($template, SystemSetting::getAllKeyed());
+        $filename = TemplateDocxBuilderService::cleanDownloadName($template);
+
+        return response($binary, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            'Cache-Control' => 'no-store, no-cache, must-revalidate',
+        ]);
+    }
+
+    public function deleteTemplate(Request $request)
+    {
+        $activeRole = session('active_role', auth()->check() ? auth()->user()->role : 'ADMIN');
+        if (!in_array($activeRole, ['MASTER', 'ADMIN'], true)) {
+            return redirect()->route('simkerma.index', ['menu' => 8])->with('flash', [
+                'type' => 'danger',
+                'msg' => 'Akses dibatasi: Hanya Administrator yang dapat menghapus template naskah.'
+            ]);
+        }
+
+        $request->validate(['template_id' => 'required|exists:document_templates,id']);
+        $tpl = DocumentTemplate::findOrFail($request->input('template_id'));
+        $title = $tpl->title;
+        if ($tpl->hasUploadedFile()) {
+            @unlink(public_path($tpl->file_path));
+        }
+        $tpl->delete();
+
+        return redirect()->route('simkerma.index', ['menu' => 8])->with('flash', [
+            'type' => 'warning',
+            'msg' => "Template '{$title}' telah dihapus dari repositori."
+        ]);
+    }
+
+    // =========================================================================
+    // 9. KONFIGURASI SISTEM, PENGGUNA & MASTER UNIT (WF-09)
+    // =========================================================================
+
+    private function guardMenu9Admin(): ?\Illuminate\Http\RedirectResponse
+    {
+        $activeRole = session('active_role', auth()->check() ? auth()->user()->role : 'ADMIN');
+        if (!in_array($activeRole, ['MASTER', 'ADMIN'], true)) {
+            return redirect()->route('simkerma.index', ['menu' => 9])->with('flash', [
+                'type' => 'danger',
+                'msg' => 'Akses dibatasi: Pengelolaan akun, unit, dan parameter sistem hanya diizinkan untuk Administrator / BKUI.'
+            ]);
+        }
+        return null;
+    }
+
+    public function storeUser(Request $request)
+    {
+        if ($resp = $this->guardMenu9Admin()) {
+            return $resp;
+        }
+
+        $request->validate([
+            'name' => 'required|string|max:191',
+            'email' => 'required|email|max:191|unique:users,email',
+            'role' => 'required|in:ADMIN,UNIT,LEGAL,LEADER',
+            'unit' => 'nullable|string|max:191',
+            'phone' => 'nullable|string|max:40',
+            'password' => 'required|string|min:6|max:100',
+        ]);
+
+        User::create([
+            'name' => trim((string) $request->input('name')),
+            'email' => strtolower(trim((string) $request->input('email'))),
+            'role' => $request->input('role'),
+            'unit' => trim((string) $request->input('unit')) ?: null,
+            'phone' => trim((string) $request->input('phone')) ?: null,
+            'password' => Hash::make($request->input('password')),
+        ]);
+
+        return redirect()->route('simkerma.index', ['menu' => 9, 'tab' => 'users'])->with('flash', [
+            'type' => 'success',
+            'msg' => 'Akun pengguna internal "' . $request->input('name') . '" berhasil dibuat.'
+        ]);
+    }
+
+    public function updateUser(Request $request)
+    {
+        if ($resp = $this->guardMenu9Admin()) {
+            return $resp;
+        }
+
+        $userId = (int) $request->input('user_id');
+        $request->validate([
+            'user_id' => 'required|exists:users,id',
+            'name' => 'required|string|max:191',
+            'email' => 'required|email|max:191|unique:users,email,' . $userId,
+            'role' => 'required|in:ADMIN,UNIT,LEGAL,LEADER',
+            'unit' => 'nullable|string|max:191',
+            'phone' => 'nullable|string|max:40',
+            'password' => 'nullable|string|min:6|max:100',
+        ]);
+
+        $user = User::findOrFail($userId);
+        if ($user->role === 'ADMIN' && $request->input('role') !== 'ADMIN' && User::where('role', 'ADMIN')->count() <= 1) {
+            return redirect()->route('simkerma.index', ['menu' => 9, 'tab' => 'users'])->with('flash', [
+                'type' => 'danger',
+                'msg' => 'Penolakan sistem: Minimal 1 akun Administrator harus tetap aktif.'
+            ]);
+        }
+
+        $payload = [
+            'name' => trim((string) $request->input('name')),
+            'email' => strtolower(trim((string) $request->input('email'))),
+            'role' => $request->input('role'),
+            'unit' => trim((string) $request->input('unit')) ?: null,
+            'phone' => trim((string) $request->input('phone')) ?: null,
+        ];
+        if ($request->filled('password')) {
+            $payload['password'] = Hash::make($request->input('password'));
+        }
+        $user->update($payload);
+
+        return redirect()->route('simkerma.index', ['menu' => 9, 'tab' => 'users'])->with('flash', [
+            'type' => 'success',
+            'msg' => 'Data pengguna "' . $user->name . '" berhasil diperbarui.'
+        ]);
+    }
+
+    public function deleteUser(Request $request)
+    {
+        if ($resp = $this->guardMenu9Admin()) {
+            return $resp;
+        }
+
+        $request->validate(['user_id' => 'required|exists:users,id']);
+        $user = User::findOrFail($request->input('user_id'));
+
+        if (auth()->check() && (int) auth()->id() === (int) $user->id) {
+            return redirect()->route('simkerma.index', ['menu' => 9, 'tab' => 'users'])->with('flash', [
+                'type' => 'danger',
+                'msg' => 'Akun yang sedang aktif login tidak dapat dihapus sendiri.'
+            ]);
+        }
+        if ($user->role === 'ADMIN' && User::where('role', 'ADMIN')->count() <= 1) {
+            return redirect()->route('simkerma.index', ['menu' => 9, 'tab' => 'users'])->with('flash', [
+                'type' => 'danger',
+                'msg' => 'Penolakan sistem: Minimal 1 akun Administrator harus tetap tersedia.'
+            ]);
+        }
+
+        $name = $user->name;
+        $user->delete();
+
+        return redirect()->route('simkerma.index', ['menu' => 9, 'tab' => 'users'])->with('flash', [
+            'type' => 'warning',
+            'msg' => "Akun pengguna '{$name}' telah dihapus."
+        ]);
+    }
+
+    public function storeUnit(Request $request)
+    {
+        if ($resp = $this->guardMenu9Admin()) {
+            return $resp;
+        }
+
+        $request->validate([
+            'code' => 'nullable|string|max:30',
+            'name' => 'required|string|max:191|unique:campus_units,name',
+            'level' => 'required|string|max:60',
+        ], [
+            'name.unique' => 'Nama unit tersebut sudah terdaftar dalam Master Unit.',
+        ]);
+
+        CampusUnit::create([
+            'code' => strtoupper(trim((string) $request->input('code'))) ?: null,
+            'name' => trim((string) $request->input('name')),
+            'level' => $request->input('level'),
+            'is_active' => true,
+        ]);
+
+        return redirect()->route('simkerma.index', ['menu' => 9, 'tab' => 'units'])->with('flash', [
+            'type' => 'success',
+            'msg' => 'Unit "' . $request->input('name') . '" berhasil ditambahkan dan tersedia di seluruh form pengajuan.'
+        ]);
+    }
+
+    public function toggleUnit(Request $request)
+    {
+        if ($resp = $this->guardMenu9Admin()) {
+            return $resp;
+        }
+
+        $request->validate(['unit_id' => 'required|exists:campus_units,id']);
+        $unit = CampusUnit::findOrFail($request->input('unit_id'));
+        $unit->update(['is_active' => !$unit->is_active]);
+
+        return redirect()->route('simkerma.index', ['menu' => 9, 'tab' => 'units'])->with('flash', [
+            'type' => 'info',
+            'msg' => "Status unit '{$unit->name}' diubah menjadi " . ($unit->is_active ? 'Aktif' : 'Nonaktif') . '.'
+        ]);
+    }
+
+    public function deleteUnit(Request $request)
+    {
+        if ($resp = $this->guardMenu9Admin()) {
+            return $resp;
+        }
+
+        $request->validate(['unit_id' => 'required|exists:campus_units,id']);
+        $unit = CampusUnit::findOrFail($request->input('unit_id'));
+        $usedCount = Document::where('unit', $unit->name)->count();
+        if ($usedCount > 0) {
+            return redirect()->route('simkerma.index', ['menu' => 9, 'tab' => 'units'])->with('flash', [
+                'type' => 'danger',
+                'msg' => "Unit '{$unit->name}' terhubung ke {$usedCount} dokumen kerja sama sehingga tidak dapat dihapus (gunakan tombol Nonaktifkan bila sudah tidak dipakai)."
+            ]);
+        }
+
+        $name = $unit->name;
+        $unit->delete();
+
+        return redirect()->route('simkerma.index', ['menu' => 9, 'tab' => 'units'])->with('flash', [
+            'type' => 'warning',
+            'msg' => "Master unit '{$name}' telah dihapus."
+        ]);
+    }
+
+    public function saveSystemSettings(Request $request)
+    {
+        if ($resp = $this->guardMenu9Admin()) {
+            return $resp;
+        }
+
+        $request->validate([
+            'institution_name' => 'required|string|max:191',
+            'bureau_name' => 'required|string|max:191',
+            'bureau_email' => 'required|email|max:191',
+            'doc_number_prefix' => 'required|string|max:30',
+            'warning_days_threshold' => 'required|integer|min:7|max:365',
+            'default_print_signatory' => 'required|in:BOTH,BKUI,REKTOR,UNIT',
+        ]);
+
+        foreach (array_keys(SystemSetting::defaults()) as $key) {
+            SystemSetting::setValue($key, trim((string) $request->input($key)));
+        }
+
+        return redirect()->route('simkerma.index', ['menu' => 9, 'tab' => 'settings'])->with('flash', [
+            'type' => 'success',
+            'msg' => 'Konfigurasi parameter sistem SIM-KERMA berhasil disimpan.'
         ]);
     }
 }
