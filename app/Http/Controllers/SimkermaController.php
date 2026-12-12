@@ -1212,13 +1212,24 @@ class SimkermaController extends Controller
             'activity_name' => 'required|string|max:255',
             'activity_category' => 'nullable|string|max:120',
             'pic_unit' => 'nullable|string|max:191',
+            'schedule_start' => 'nullable|date',
+            'schedule_end' => 'nullable|date|after_or_equal:schedule_start',
             'execution_status' => 'required|in:BELUM_DIMULAI,SEDANG_BERJALAN,SELESAI,TERTUNDA',
             'evidence_file_upload' => 'nullable|file|mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png|max:15360',
             'evidence_photos_upload' => 'nullable|file|mimes:jpg,jpeg,png,pdf,zip|max:15360',
+        ], [
+            'schedule_end.after_or_equal' => 'Jadwal selesai tidak boleh lebih awal dari jadwal mulai.',
         ]);
 
         $document = Document::findOrFail($request->input('document_id'));
         $activeRole = session('active_role', auth()->check() ? auth()->user()->role : 'ADMIN');
+
+        if (!in_array($activeRole, ['MASTER', 'ADMIN', 'LEGAL', 'LEADER', 'UNIT'], true)) {
+            return redirect()->back()->with('flash', [
+                'type' => 'danger',
+                'msg' => 'Akses dibatasi: Peran aktif tidak memiliki izin mencatat pelaksanaan kegiatan.'
+            ]);
+        }
 
         if ($document->status === 'CANCELLED') {
             return redirect()->back()->with('flash', [
@@ -1236,8 +1247,8 @@ class SimkermaController extends Controller
             'schedule_end' => $request->input('schedule_end') ?: null,
             'target_qty' => $request->input('target_qty'),
             'realized_qty' => $request->input('realized_qty'),
-            'parties_involved' => $request->input('parties_involved') ?: 'Mahasiswa & Mitra ' . $document->partner_name,
-            'outputs' => $request->input('outputs') ?: 'Laporan Pelaksanaan Kegiatan',
+            'parties_involved' => $request->input('parties_involved') ?: '-',
+            'outputs' => $request->input('outputs') ?: '-',
             'budget_info' => $request->input('budget_info') ?: '-',
             'evidence_file' => null,
             'evidence_photos' => null,
@@ -1284,18 +1295,31 @@ class SimkermaController extends Controller
             'activity_name' => 'required|string|max:255',
             'activity_category' => 'nullable|string|max:120',
             'pic_unit' => 'nullable|string|max:191',
+            'schedule_start' => 'nullable|date',
+            'schedule_end' => 'nullable|date|after_or_equal:schedule_start',
             'execution_status' => 'required|in:BELUM_DIMULAI,SEDANG_BERJALAN,SELESAI,TERTUNDA',
             'evidence_file_upload' => 'nullable|file|mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png|max:15360',
             'evidence_photos_upload' => 'nullable|file|mimes:jpg,jpeg,png,pdf,zip|max:15360',
+        ], [
+            'schedule_end.after_or_equal' => 'Jadwal selesai tidak boleh lebih awal dari jadwal mulai.',
         ]);
 
         $activity = Activity::with('document')->findOrFail($request->input('activity_id'));
         $document = $activity->document;
         $activeRole = session('active_role', auth()->check() ? auth()->user()->role : 'ADMIN');
 
+        if (!in_array($activeRole, ['MASTER', 'ADMIN', 'LEGAL', 'LEADER', 'UNIT'], true)) {
+            return redirect()->back()->with('flash', [
+                'type' => 'danger',
+                'msg' => 'Akses dibatasi: Peran aktif tidak memiliki izin memperbarui catatan kegiatan.'
+            ]);
+        }
+
         $oldStatus = $activity->execution_status;
         $activity->activity_name = trim((string) $request->input('activity_name'));
-        $activity->activity_category = $request->input('activity_category') ?: $activity->activity_category;
+        $activity->activity_category = $request->has('activity_category')
+            ? ($request->input('activity_category') ?: null)
+            : $activity->activity_category;
         $activity->pic_unit = trim((string) $request->input('pic_unit')) ?: ($document ? $document->unit : $activity->pic_unit);
         $activity->schedule_start = $request->input('schedule_start') ?: $activity->schedule_start;
         $activity->schedule_end = $request->input('schedule_end') ?: null;

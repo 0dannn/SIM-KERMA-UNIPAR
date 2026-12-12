@@ -84,9 +84,9 @@
                             <label class="form-label fw-bold text-dark d-flex flex-wrap justify-content-between align-items-center gap-1">
                                 <span>Luaran &amp; Manfaat Riil (IKU 6)</span>
                                 <span class="d-flex flex-wrap gap-1 fw-normal">
-                                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-1.5" style="font-size: 0.68rem;" onclick="appendEditOutput('Laporan Pelaksanaan &amp; Sertifikat Peserta')">+ Laporan &amp; Sertifikat</button>
-                                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-1.5" style="font-size: 0.68rem;" onclick="appendEditOutput('Dokumen Penyelarasan Kurikulum &amp; RPS')">+ Kurikulum / RPS</button>
-                                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-1.5" style="font-size: 0.68rem;" onclick="appendEditOutput('Publikasi Riset / Prototype Bersama')">+ Riset / Prototype</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.68rem;" onclick="appendEditOutput('Laporan Pelaksanaan &amp; Sertifikat Peserta')">+ Laporan &amp; Sertifikat</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.68rem;" onclick="appendEditOutput('Dokumen Penyelarasan Kurikulum &amp; RPS')">+ Kurikulum / RPS</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.68rem;" onclick="appendEditOutput('Publikasi Riset / Prototype Bersama')">+ Riset / Prototype</button>
                                 </span>
                             </label>
                             <textarea name="outputs" id="editActOutputs" class="form-control form-control-sm" rows="2" placeholder="Contoh: Laporan Magang, 2 Sertifikat Kompetensi, 1 Prototype Sistem Informasi"></textarea>
@@ -114,7 +114,7 @@
                         </div>
                     </div>
                 </div>
-                <div class="modal-footer bg-light py-2.5 px-4 border-top">
+                <div class="modal-footer bg-light py-2 px-4 border-top">
                     <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
                     <button type="submit" class="btn btn-primary btn-sm fw-bold px-3">
                         <i class="bi bi-check-circle me-1"></i> Simpan Perubahan Progres
@@ -156,15 +156,29 @@ function openEditActivityModal(btn) {
 
     var evEl = document.getElementById('editActCurrentEv');
     if (evEl) {
-        evEl.innerHTML = data.has_evidence
-            ? '<span class="text-success"><i class="bi bi-check-circle-fill me-1"></i>Berkas saat ini tersedia: ' + (data.evidence_name || 'Laporan') + '</span>'
-            : '<span class="text-muted">Belum ada laporan diunggah.</span>';
+        evEl.innerHTML = '';
+        if (data.has_evidence) {
+            var evSpan = document.createElement('span');
+            evSpan.className = 'text-success';
+            evSpan.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>';
+            evSpan.appendChild(document.createTextNode('Berkas saat ini tersedia: ' + (data.evidence_name || 'Laporan')));
+            evEl.appendChild(evSpan);
+        } else {
+            evEl.innerHTML = '<span class="text-muted">Belum ada laporan diunggah.</span>';
+        }
     }
     var phEl = document.getElementById('editActCurrentPh');
     if (phEl) {
-        phEl.innerHTML = data.has_photo
-            ? '<span class="text-success"><i class="bi bi-image me-1"></i>Dokumentasi tersedia: ' + (data.photo_name || 'Foto/Sertifikat') + '</span>'
-            : '<span class="text-muted">Belum ada dokumentasi diunggah.</span>';
+        phEl.innerHTML = '';
+        if (data.has_photo) {
+            var phSpan = document.createElement('span');
+            phSpan.className = 'text-success';
+            phSpan.innerHTML = '<i class="bi bi-image me-1"></i>';
+            phSpan.appendChild(document.createTextNode('Dokumentasi tersedia: ' + (data.photo_name || 'Foto/Sertifikat')));
+            phEl.appendChild(phSpan);
+        } else {
+            phEl.innerHTML = '<span class="text-muted">Belum ada dokumentasi diunggah.</span>';
+        }
     }
 
     var modalEl = document.getElementById('modalEditActivity');

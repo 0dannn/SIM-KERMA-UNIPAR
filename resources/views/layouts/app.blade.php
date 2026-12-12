@@ -1144,6 +1144,10 @@
             .act-table-wrap {
                 overflow: visible !important;
             }
+            #activityTable,
+            #uncoveredDocsTable {
+                min-width: 100% !important;
+            }
             #activityTable thead th,
             #uncoveredDocsTable thead th {
                 position: sticky;
@@ -1250,26 +1254,44 @@
                 padding: 12px 14px !important;
                 box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
             }
-            #activityTable tbody td,
-            #uncoveredDocsTable tbody td {
+            #activityTable tbody tr:not(.activity-row),
+            #uncoveredDocsTable tbody tr:not(.uncovered-doc-row) {
+                display: block !important;
+                width: 100%;
+                background-color: #ffffff !important;
+                border: 1px dashed #cbd5e1 !important;
+                border-radius: 10px !important;
+            }
+            #activityTable tbody tr:not(.activity-row) td,
+            #uncoveredDocsTable tbody tr:not(.uncovered-doc-row) td {
+                display: block !important;
+                width: 100% !important;
+                border-bottom: none !important;
+                text-align: center !important;
+                padding: 20px 14px !important;
+            }
+            #activityTable tbody tr.activity-row td,
+            #uncoveredDocsTable tbody tr.uncovered-doc-row td {
                 display: block !important;
                 width: 100% !important;
                 padding: 4px 0 !important;
                 border-bottom: none !important;
                 text-align: left !important;
             }
-            #activityTable tbody td:first-child,
-            #uncoveredDocsTable tbody td:first-child {
+            #activityTable tbody tr.activity-row td:first-child,
+            #uncoveredDocsTable tbody tr.uncovered-doc-row td:first-child {
                 font-size: 0.72rem !important;
                 color: #64748b !important;
                 margin-bottom: 2px;
             }
-            #activityTable tbody td:first-child::before,
-            #uncoveredDocsTable tbody td:first-child::before {
+            #activityTable tbody tr.activity-row td:first-child::before {
                 content: "Agenda #";
             }
-            #activityTable tbody td:last-child,
-            #uncoveredDocsTable tbody td:last-child {
+            #uncoveredDocsTable tbody tr.uncovered-doc-row td:first-child::before {
+                content: "Naskah #";
+            }
+            #activityTable tbody tr.activity-row td:last-child,
+            #uncoveredDocsTable tbody tr.uncovered-doc-row td:last-child {
                 display: flex !important;
                 flex-wrap: wrap;
                 align-items: center;
@@ -1279,7 +1301,8 @@
                 padding-top: 10px !important;
                 border-top: 1px solid #eef2f6 !important;
             }
-            #activityTable tbody td:last-child > .mb-2 {
+            #activityTable tbody tr.activity-row td:last-child > .mb-2,
+            #uncoveredDocsTable tbody tr.uncovered-doc-row td:last-child > .mb-2 {
                 margin-bottom: 0 !important;
             }
         }

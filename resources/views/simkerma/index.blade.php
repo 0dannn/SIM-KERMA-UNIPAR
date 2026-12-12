@@ -4664,8 +4664,9 @@
     {{-- ===================================================================================== --}}
     @elseif ($activeMenu === 5)
         @php
-            $canManageMenu5 = auth()->check() && in_array($activeRole, ['MASTER', 'ADMIN', 'LEGAL', 'LEADERSHIP', 'UNIT'], true);
-            $activeCovDocs = $documents->filter(fn($d) => in_array($d->status, ['ACTIVE', 'WARNING'], true) || (method_exists($d, 'hasActiveParentCoverage') && $d->hasActiveParentCoverage()));
+            $canManageMenu5 = in_array($activeRole, ['MASTER', 'ADMIN', 'LEGAL', 'LEADER', 'UNIT'], true);
+            $isActiveDocCov = fn($d): bool => $d && (in_array($d->status, ['ACTIVE', 'WARNING'], true) || (method_exists($d, 'hasActiveParentCoverage') && $d->hasActiveParentCoverage()));
+            $activeCovDocs = $documents->filter($isActiveDocCov);
             $totalActiveDocs = $activeCovDocs->count();
             $coveredActiveDocsCount = $activeCovDocs->filter(fn($d) => $d->activities->isNotEmpty())->count();
             $uncoveredActiveDocs = $activeCovDocs->filter(fn($d) => $d->activities->isEmpty())->values();
@@ -4677,8 +4678,8 @@
             $pendingActivities = $activities->where('execution_status', 'BELUM_DIMULAI')->count();
             $delayedActivities = $activities->where('execution_status', 'TERTUNDA')->count();
 
-            $actOnActiveDocCount = $activities->filter(fn($a) => $a->document && in_array($a->document->status, ['ACTIVE', 'WARNING'], true))->count();
-            $actOnExpiredDocCount = $activities->filter(fn($a) => $a->document && !in_array($a->document->status, ['ACTIVE', 'WARNING'], true))->count();
+            $actOnActiveDocCount = $activities->filter(fn($a) => $isActiveDocCov($a->document))->count();
+            $actOnExpiredDocCount = $activities->filter(fn($a) => $a->document && !$isActiveDocCov($a->document))->count();
             $actNeedsDataCount = $activities->filter(function ($a) {
                 $catEmpty = trim((string) $a->activity_category) === '';
                 $tgtEmpty = trim((string) $a->target_qty) === '' || trim((string) $a->target_qty) === '-';
@@ -4710,8 +4711,8 @@
                 return str_replace('/', '/<wbr>', e($raw ?: '-'));
             };
 
-            $modalPriorityDocs = $documents->filter(fn($d) => in_array($d->status, ['ACTIVE', 'WARNING'], true));
-            $modalPrepDocs = $documents->filter(fn($d) => !in_array($d->status, ['ACTIVE', 'WARNING', 'CANCELLED'], true));
+            $modalPriorityDocs = $documents->filter($isActiveDocCov);
+            $modalPrepDocs = $documents->filter(fn($d) => !$isActiveDocCov($d) && $d->status !== 'CANCELLED');
         @endphp
 
         <!-- HERO UTILIZATION STRIP: KETERLAKSANAAN KONTRAK AKTIF -->
@@ -4727,7 +4728,7 @@
                         </span>
                     </div>
                     @if ($uncoveredActiveDocs->isNotEmpty())
-                        <button type="button" class="btn btn-light border btn-sm py-1 px-2.5 fw-semibold text-dark" style="font-size: 0.75rem;" onclick="document.getElementById('tab-uncovered-btn')?.click();">
+                        <button type="button" class="btn btn-light border btn-sm py-1 px-2 fw-semibold text-dark" style="font-size: 0.75rem;" onclick="document.getElementById('tab-uncovered-btn')?.click();">
                             <i class="bi bi-exclamation-circle text-warning-emphasis me-1"></i> {{ $uncoveredActiveDocs->count() }} Naskah Belum Terealisasi &rarr;
                         </button>
                     @else
@@ -4743,9 +4744,9 @@
         </div>
 
         <!-- 5 KARTU METRIK INTERAKTIF DENGAN ZERO-STATE RESTRAINT -->
-        <div class="row g-2.5 mb-3 row-cols-2 row-cols-md-3 row-cols-xl-5" id="menu5KpiFilterRow">
+        <div class="row g-2 mb-3 row-cols-2 row-cols-md-3 row-cols-xl-5" id="menu5KpiFilterRow">
             <div class="col">
-                <button type="button" class="act-kpi-card active" data-kpi-filter="ALL" title="Tampilkan seluruh kegiatan ({{ $totalActivities }})">
+                <button type="button" class="act-kpi-card active" data-kpi-filter="ALL" aria-pressed="true" title="Tampilkan seluruh kegiatan ({{ $totalActivities }})">
                     <span class="act-kpi-icon" style="background-color: #eef2ff; color: #4338ca;">
                         <i class="bi bi-list-task"></i>
                     </span>
@@ -4839,22 +4840,22 @@
                 <!-- SUB-TAB 1: DAFTAR PELAKSANAAN KEGIATAN -->
                 <div class="tab-pane fade show active" id="tab-activities-pane" role="tabpanel">
                     <!-- Strip Chip Filter Cepat & Pencarian -->
-                    <div class="act-toolbar-strip d-flex flex-column gap-2.5">
+                    <div class="act-toolbar-strip d-flex flex-column gap-2">
                         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-                            <div class="d-flex flex-wrap align-items-center gap-1.5" id="activityQuickChipsBar">
+                            <div class="d-flex flex-wrap align-items-center gap-1" id="activityQuickChipsBar">
                                 <span class="text-muted fw-semibold me-1" style="font-size: 0.74rem;"><i class="bi bi-funnel me-1"></i>Filter:</span>
-                                <button type="button" class="partner-sector-chip active" data-act-chip="ALL">
+                                <button type="button" class="partner-sector-chip active" data-act-chip="ALL" aria-pressed="true">
                                     <span>Semua</span>
                                     <span class="partner-chip-count">{{ $totalActivities }}</span>
                                 </button>
-                                <button type="button" class="partner-sector-chip" data-act-chip="ACTIVE_DOC" title="Kegiatan pada naskah berstatus Aktif / Peringatan H-90">
+                                <button type="button" class="partner-sector-chip" data-act-chip="ACTIVE_DOC" aria-pressed="false" title="Kegiatan pada naskah berstatus Aktif, Peringatan H-90, atau Siklus Adendum Aktif">
                                     <span class="act-dot" style="background-color: #10b981;"></span>
                                     <span>Naskah Aktif</span>
                                     <span class="partner-chip-count">{{ $actOnActiveDocCount }}</span>
                                 </button>
-                                <button type="button" class="partner-sector-chip" data-act-chip="EXPIRED_DOC" title="Riwayat kegiatan pada naskah yang sudah kedaluwarsa">
+                                <button type="button" class="partner-sector-chip" data-act-chip="EXPIRED_DOC" aria-pressed="false" title="Kegiatan pada naskah Kedaluwarsa atau Tahap Pengajuan/Review">
                                     <span class="act-dot" style="background-color: #94a3b8;"></span>
-                                    <span>Kedaluwarsa</span>
+                                    <span>Non-Aktif / Proses</span>
                                     <span class="partner-chip-count">{{ $actOnExpiredDocCount }}</span>
                                 </button>
                                 @if ($actNeedsDataCount > 0)
@@ -4928,10 +4929,11 @@
                                     @php
                                         $doc = $act->document;
                                         $docStatusLabel = \App\Services\FSMWorkflowEngineService::getStatusLabel($doc->status ?? null);
-                                        $docIsActive = $doc && in_array($doc->status, ['ACTIVE', 'WARNING'], true);
-                                        $docDotClass = match($doc->status ?? '') {
-                                            'ACTIVE' => 'is-doc-active',
-                                            'WARNING' => 'is-doc-warning',
+                                        $docIsActive = $isActiveDocCov($doc);
+                                        $docIsAddendumCov = $doc && method_exists($doc, 'isInAddendumCycle') && $doc->isInAddendumCycle() && $docIsActive;
+                                        $docDotClass = match (true) {
+                                            $doc && $doc->status === 'ACTIVE' => 'is-doc-active',
+                                            $doc && ($doc->status === 'WARNING' || $docIsAddendumCov) => 'is-doc-warning',
                                             default => 'is-doc-expired',
                                         };
                                         $actDotClass = match($act->execution_status) {
@@ -4951,6 +4953,22 @@
                                         $hasParties = trim((string) $act->parties_involved) !== '' && trim((string) $act->parties_involved) !== '-';
                                         $hasCat = trim((string) $act->activity_category) !== '';
                                         $needsData = !$hasCat || !$hasTarget || !$hasOutputs;
+                                        $actSearchText = mb_strtolower(implode(' ', array_filter([
+                                            $act->activity_name,
+                                            $act->activity_category,
+                                            $doc->doc_id ?? '',
+                                            $doc->doc_number ?? '',
+                                            $doc->doc_type ?? '',
+                                            $doc->partner_name ?? '',
+                                            $picUnitDisplay,
+                                            $act->target_qty,
+                                            $act->realized_qty,
+                                            $act->outputs,
+                                            $act->parties_involved,
+                                            $act->notes,
+                                            $stMeta['label'] ?? '',
+                                            $docStatusLabel,
+                                        ])));
 
                                         $actPayload = [
                                             'id' => $act->id,
@@ -4978,7 +4996,8 @@
                                         data-category="{{ $act->activity_category ?: '' }}"
                                         data-doc-active="{{ $docIsActive ? '1' : '0' }}"
                                         data-needs-data="{{ $needsData ? '1' : '0' }}"
-                                        data-has-evidence="{{ ($hasEv || $hasPh) ? '1' : '0' }}">
+                                        data-has-evidence="{{ ($hasEv || $hasPh) ? '1' : '0' }}"
+                                        data-search="{{ $actSearchText }}">
                                         <!-- 1. NOMOR -->
                                         <td class="text-center fw-semibold text-muted act-row-no" style="font-variant-numeric: tabular-nums;">{{ $loop->iteration }}</td>
 
@@ -4986,7 +5005,7 @@
                                         <td>
                                             <div class="act-title" title="{{ $act->activity_name }}">{{ $act->activity_name }}</div>
                                             @if ($hasCat)
-                                                <div class="mb-1.5">
+                                                <div class="mb-1">
                                                     <span class="act-micro-pill bg-info-subtle text-info-emphasis border border-info-subtle">
                                                         <i class="bi bi-tag"></i>{{ $act->activity_category }}
                                                     </span>
@@ -4994,14 +5013,14 @@
                                             @endif
                                             @if ($doc)
                                                 <div class="act-doc-ref">
-                                                    <div class="d-flex flex-wrap align-items-center gap-1.5">
-                                                        <span class="badge {{ $resolveDocTypeClass($doc->doc_type) }} px-2 py-0.5" style="font-size: 0.72rem;">{{ $doc->doc_type }}</span>
+                                                    <div class="d-flex flex-wrap align-items-center gap-1">
+                                                        <span class="badge {{ $resolveDocTypeClass($doc->doc_type) }} px-2 py-1" style="font-size: 0.72rem;">{{ $doc->doc_type }}</span>
                                                         <span class="act-doc-num">{!! $wrapDocNumber($doc->doc_number ?: $doc->doc_id) !!}</span>
                                                         <span class="act-dot-pill {{ $docDotClass }}" style="font-size: 0.72rem; padding: 2px 8px;">
                                                             <span class="act-dot"></span>{{ $docStatusLabel }}
                                                         </span>
                                                     </div>
-                                                    <div class="d-flex flex-wrap align-items-center gap-3 mt-0.5">
+                                                    <div class="d-flex flex-wrap align-items-center gap-3 mt-1">
                                                         <a href="{{ route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $doc->doc_id, 'tab' => 'act']) }}" class="text-decoration-none fw-medium text-primary" style="font-size: 0.76rem;">
                                                             <i class="bi bi-file-earmark-text me-1"></i>Detail Naskah
                                                         </a>
@@ -5028,7 +5047,7 @@
                                                 @endif
                                             </div>
                                             @if ($act->isOverdue())
-                                                <span class="act-dot-pill is-delayed mt-1.5" style="font-size: 0.72rem;">
+                                                <span class="act-dot-pill is-delayed mt-1" style="font-size: 0.72rem;">
                                                     <span class="act-dot"></span>Melewati Jadwal
                                                 </span>
                                             @endif
@@ -5087,7 +5106,7 @@
                                         <!-- 5. BUKTI PELAKSANAAN MINIMALIS -->
                                         <td class="text-center">
                                             @if ($hasEv || $hasPh)
-                                                <div class="d-inline-flex flex-column align-items-stretch gap-1.5">
+                                                <div class="d-inline-flex flex-column align-items-stretch gap-1">
                                                     @if ($hasEv)
                                                         <a href="{{ asset($act->evidence_file) }}" target="_blank" class="act-file-chip" title="Laporan: {{ basename($act->evidence_file) }}">
                                                             <i class="bi bi-file-earmark-pdf-fill text-danger"></i>
@@ -5120,7 +5139,7 @@
                                                     <span class="act-dot"></span>{{ $stMeta['label'] }}
                                                 </span>
                                             </div>
-                                            <div class="d-inline-flex justify-content-center align-items-center gap-1">
+                                            <div class="d-inline-flex flex-wrap justify-content-center align-items-center gap-1">
                                                 @if ($canManageMenu5)
                                                     <button type="button" class="act-btn-soft-edit" title="Update Progres, Status &amp; Bukti" data-activity='@json($actPayload)' onclick="openEditActivityModal(this)">
                                                         <i class="bi bi-pencil-square"></i>Update
@@ -5162,10 +5181,10 @@
                     </div>
 
                     <!-- PAGINATION FOOTER SUB-TAB 1 -->
-                    <div class="px-3 py-2.5 bg-white border-top d-flex flex-column flex-md-row justify-content-between align-items-center gap-2" id="activityPaginationBar">
+                    <div class="px-3 py-2 bg-white border-top d-flex flex-column flex-md-row justify-content-between align-items-center gap-2" id="activityPaginationBar">
                         <div class="text-muted" style="font-size: 0.78rem; font-variant-numeric: tabular-nums;" id="activityPaginationInfo">Menampilkan seluruh kegiatan</div>
                         <div class="d-flex flex-wrap align-items-center gap-2">
-                            <div class="d-flex align-items-center gap-1.5 text-muted" style="font-size: 0.78rem;">
+                            <div class="d-flex align-items-center gap-2 text-muted" style="font-size: 0.78rem;">
                                 <span>Tampilkan</span>
                                 <select id="activityPerPage" class="form-select form-select-sm" style="width: auto;">
                                     <option value="10" selected>10</option>
@@ -5184,16 +5203,16 @@
                     <div class="p-3">
                         @if ($uncoveredActiveDocs->isNotEmpty())
                             <div class="act-callout-strip mb-3 d-flex align-items-start gap-2">
-                                <i class="bi bi-info-circle-fill text-warning-emphasis fs-6 mt-0.5 flex-shrink-0"></i>
+                                <i class="bi bi-info-circle-fill text-warning-emphasis fs-6 mt-1 flex-shrink-0"></i>
                                 <div>
                                     Naskah kerja sama berstatus <strong>Aktif / Peringatan</strong> di bawah ini belum memiliki catatan kegiatan nyata (<em>Sleeping Agreement</em>). Catat agenda pelaksanaan agar masuk ke perhitungan IKU 6.
                                 </div>
                             </div>
 
                             <!-- Toolbar Filter & Search Sub-Tab 2 -->
-                            <div class="bg-light border rounded p-2.5 mb-3 d-flex flex-column gap-2">
+                            <div class="bg-light border rounded p-2 mb-3 d-flex flex-column gap-2">
                                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-                                    <div class="d-flex flex-wrap align-items-center gap-1.5" id="uncoveredTypeChipsBar">
+                                    <div class="d-flex flex-wrap align-items-center gap-1" id="uncoveredTypeChipsBar">
                                         <span class="text-muted fw-semibold me-1" style="font-size: 0.74rem;"><i class="bi bi-layers me-1"></i>Jenis Naskah:</span>
                                         <button type="button" class="partner-sector-chip active" data-uncov-type="ALL">
                                             <span>Semua</span>
@@ -5261,13 +5280,26 @@
                                     </thead>
                                     <tbody>
                                         @foreach ($uncoveredActiveDocs as $uDoc)
-                                            @php $uTypeGroup = $resolveDocTypeGroup($uDoc->doc_type); @endphp
+                                            @php
+                                                $uTypeGroup = $resolveDocTypeGroup($uDoc->doc_type);
+                                                $uSearchText = mb_strtolower(implode(' ', array_filter([
+                                                    $uDoc->doc_id,
+                                                    $uDoc->doc_number,
+                                                    $uDoc->doc_type,
+                                                    $uDoc->title,
+                                                    $uDoc->scope,
+                                                    $uDoc->partner_name,
+                                                    $uDoc->unit,
+                                                    $uDoc->validity,
+                                                ])));
+                                            @endphp
                                             <tr class="uncovered-doc-row"
                                                 data-type-group="{{ $uTypeGroup }}"
-                                                data-unit="{{ strtolower(trim((string) $uDoc->unit)) }}">
+                                                data-unit="{{ strtolower(trim((string) $uDoc->unit)) }}"
+                                                data-search="{{ $uSearchText }}">
                                                 <td class="text-center text-muted fw-semibold uncov-row-no" style="font-variant-numeric: tabular-nums;">{{ $loop->iteration }}</td>
                                                 <td>
-                                                    <span class="badge {{ $resolveDocTypeClass($uDoc->doc_type) }} px-2 py-0.5" style="font-size: 0.72rem;">{{ $uDoc->doc_type }}</span>
+                                                    <span class="badge {{ $resolveDocTypeClass($uDoc->doc_type) }} px-2 py-1" style="font-size: 0.72rem;">{{ $uDoc->doc_type }}</span>
                                                     <div class="act-doc-num mt-1">{!! $wrapDocNumber($uDoc->doc_number ?: $uDoc->doc_id) !!}</div>
                                                 </td>
                                                 <td>
@@ -5310,7 +5342,7 @@
                             <div class="px-3 py-2 bg-light border border-top-0 rounded-bottom d-flex flex-column flex-md-row justify-content-between align-items-center gap-2" id="uncoveredPaginationBar">
                                 <div class="small text-muted" id="uncoveredPaginationInfo">Menampilkan seluruh naskah</div>
                                 <div class="d-flex flex-wrap align-items-center gap-2">
-                                    <div class="d-flex align-items-center gap-1.5 small text-muted">
+                                    <div class="d-flex align-items-center gap-2 small text-muted">
                                         <span>Tampilkan</span>
                                         <select id="uncoveredPerPage" class="form-select form-select-sm" style="width: auto;">
                                             <option value="10" selected>10</option>
@@ -5358,7 +5390,7 @@
                                 <!-- Pilih Dokumen Rujukan + Pencarian Cepat -->
                                 <div class="col-12">
                                     <label class="form-label fw-bold text-dark">Pilih Dokumen Rujukan Kerja Sama <span class="text-danger">*</span></label>
-                                    <div class="input-group input-group-sm mb-1.5">
+                                    <div class="input-group input-group-sm mb-2">
                                         <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
                                         <input type="text" id="createActDocSearch" class="form-control border-start-0" placeholder="Ketik nama mitra, nomor naskah, atau unit untuk menyaring daftar dokumen di bawah...">
                                     </div>
@@ -5395,8 +5427,8 @@
                                             </optgroup>
                                         @endif
                                     </select>
-                                    <div id="createActDocPreviewCard" class="d-none mt-2 p-2.5 rounded border bg-light" style="font-size: 0.75rem;">
-                                        <div class="fw-bold text-primary mb-0.5" id="prevDocHeader"></div>
+                                    <div id="createActDocPreviewCard" class="d-none mt-2 p-2 rounded border bg-light" style="font-size: 0.75rem;">
+                                        <div class="fw-bold text-primary mb-1" id="prevDocHeader"></div>
                                         <div class="text-secondary" id="prevDocScope"></div>
                                     </div>
                                 </div>
@@ -5468,9 +5500,9 @@
                                     <label class="form-label fw-bold text-dark d-flex flex-wrap justify-content-between align-items-center gap-1">
                                         <span>Luaran &amp; Manfaat Riil (IKU 6)</span>
                                         <span class="d-flex flex-wrap gap-1 fw-normal">
-                                            <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-1.5" style="font-size: 0.68rem;" onclick="appendCreateOutput('Laporan Pelaksanaan &amp; Sertifikat Peserta')">+ Laporan &amp; Sertifikat</button>
-                                            <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-1.5" style="font-size: 0.68rem;" onclick="appendCreateOutput('Dokumen Penyelarasan Kurikulum &amp; RPS')">+ Kurikulum / RPS</button>
-                                            <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-1.5" style="font-size: 0.68rem;" onclick="appendCreateOutput('Publikasi Riset / Prototype Bersama')">+ Riset / Prototype</button>
+                                            <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.68rem;" onclick="appendCreateOutput('Laporan Pelaksanaan &amp; Sertifikat Peserta')">+ Laporan &amp; Sertifikat</button>
+                                            <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.68rem;" onclick="appendCreateOutput('Dokumen Penyelarasan Kurikulum &amp; RPS')">+ Kurikulum / RPS</button>
+                                            <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.68rem;" onclick="appendCreateOutput('Publikasi Riset / Prototype Bersama')">+ Riset / Prototype</button>
                                         </span>
                                     </label>
                                     <textarea name="outputs" id="createActOutputs" class="form-control form-control-sm" rows="2" placeholder="Contoh: Laporan Magang, 2 Sertifikat Kompetensi, 1 Prototype Sistem Informasi"></textarea>
@@ -5486,7 +5518,7 @@
                                 <div class="col-sm-6">
                                     <label class="form-label fw-bold text-dark">Unggah Laporan Pelaksanaan (PDF/Word)</label>
                                     <input type="file" name="evidence_file_upload" class="form-control form-control-sm" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png">
-                                    <div class="text-muted mt-0.5" style="font-size: 0.68rem;">Otomatis tersimpan ke Lampiran Detail Menu 03</div>
+                                    <div class="text-muted mt-1" style="font-size: 0.68rem;">Otomatis tersimpan ke Lampiran Detail Menu 03</div>
                                 </div>
                                 <div class="col-sm-6">
                                     <label class="form-label fw-bold text-dark">Unggah Dokumentasi / Sertifikat (Opsional)</label>
@@ -5499,7 +5531,7 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="modal-footer bg-light py-2.5 px-4 border-top">
+                        <div class="modal-footer bg-light py-2 px-4 border-top">
                             <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
                             <button type="submit" class="btn btn-primary btn-sm fw-bold px-3">
                                 <i class="bi bi-save me-1"></i> Simpan Catatan Kegiatan
@@ -5527,8 +5559,9 @@
             var docType = opt.getAttribute('data-type') || '';
             var validity = opt.getAttribute('data-validity') || '';
             var scope = opt.getAttribute('data-scope') || '';
-            if (picInput && !picInput.value.trim()) {
+            if (picInput && (!picInput.value.trim() || picInput.dataset.autoFilled === '1')) {
                 picInput.value = unit;
+                picInput.dataset.autoFilled = '1';
             }
             if (card) {
                 document.getElementById('prevDocHeader').textContent = docType + ' • ' + partner + ' (Berlaku: ' + validity + ')';
@@ -5568,6 +5601,12 @@
 
         document.addEventListener('DOMContentLoaded', function() {
             // 1. Pencarian cepat dropdown dokumen di modal Tambah Kegiatan
+            var picInputInit = document.getElementById('createActPicUnit');
+            if (picInputInit) {
+                picInputInit.addEventListener('input', function() {
+                    this.dataset.autoFilled = '0';
+                });
+            }
             var docSearchInput = document.getElementById('createActDocSearch');
             var docSelectEl = document.getElementById('createActDocSelect');
             if (docSearchInput && docSelectEl) {
@@ -5645,7 +5684,7 @@
                     var docActive = row.getAttribute('data-doc-active') === '1';
                     var needsData = row.getAttribute('data-needs-data') === '1';
                     var hasEvidence = row.getAttribute('data-has-evidence') === '1';
-                    var text = row.innerText.toLowerCase();
+                    var text = (row.getAttribute('data-search') || row.innerText || '').toLowerCase();
 
                     var okKpi = (selectedKpiStatus === 'ALL' || rowStatus === selectedKpiStatus);
                     var okChip = true;
@@ -5696,8 +5735,9 @@
 
             kpiCards.forEach(function(card) {
                 card.addEventListener('click', function() {
-                    kpiCards.forEach(function(c) { c.classList.remove('active'); });
+                    kpiCards.forEach(function(c) { c.classList.remove('active'); c.setAttribute('aria-pressed', 'false'); });
                     this.classList.add('active');
+                    this.setAttribute('aria-pressed', 'true');
                     selectedKpiStatus = this.getAttribute('data-kpi-filter') || 'ALL';
                     actPage = 1;
                     renderActivities();
@@ -5706,8 +5746,9 @@
 
             quickChips.forEach(function(chip) {
                 chip.addEventListener('click', function() {
-                    quickChips.forEach(function(c) { c.classList.remove('active'); });
+                    quickChips.forEach(function(c) { c.classList.remove('active'); c.setAttribute('aria-pressed', 'false'); });
                     this.classList.add('active');
+                    this.setAttribute('aria-pressed', 'true');
                     selectedChip = this.getAttribute('data-act-chip') || 'ALL';
                     actPage = 1;
                     renderActivities();
@@ -5762,7 +5803,7 @@
                     var matched = uncovRows.filter(function(r) {
                         var tg = r.getAttribute('data-type-group') || '';
                         var unitVal = r.getAttribute('data-unit') || '';
-                        var text = r.innerText.toLowerCase();
+                        var text = (r.getAttribute('data-search') || r.innerText || '').toLowerCase();
                         var okType = (selectedUncovType === 'ALL' || tg === selectedUncovType);
                         var okUnit = (selectedUnit === 'ALL' || unitVal === selectedUnit);
                         var okQ = (!q || text.includes(q));
