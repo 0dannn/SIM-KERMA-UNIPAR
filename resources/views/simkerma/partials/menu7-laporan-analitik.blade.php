@@ -407,7 +407,7 @@
                     <div class="overflow-hidden">
                         <div class="text-muted fw-medium" style="font-size: 0.72rem;">Luaran Sahih</div>
                         <h4 class="mb-0 fw-bold text-dark" id="kpiOutputCount">{{ $m7Summary['verified_output_acts'] ?? 0 }}</h4>
-                        <div class="text-muted text-truncate" style="font-size: 0.68rem;" id="kpiOutputSub">{{ $m7Summary['evidence_files_count'] ?? 0 }} berkas bukti</div>
+                        <div class="text-muted text-truncate" style="font-size: 0.68rem;" id="kpiOutputSub">{{ $m7Summary['evidence_files_count'] ?? 0 }} berkas bukti terarsip</div>
                     </div>
                 </div>
             </div>
@@ -619,6 +619,44 @@
     <!-- BLOK PENGESAHAN RESMI KHUSUS MODE CETAK / SIMPAN PDF -->
     <div id="menu7PrintFooter" class="d-none d-print-block mt-4 pt-2">
         <div class="row justify-content-between align-items-start" id="m7PrintSignatureGrid" style="font-size: 0.78rem; color: #0f172a;"></div>
+    </div>
+
+    <!-- MODAL GALERI BACA-SAJA BUKTI SAHIH KEGIATAN (MENU 7) -->
+    <div class="modal fade d-print-none" id="modalMenu7EvidenceGallery" tabindex="-1" aria-labelledby="modalMenu7EvidenceGalleryLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="modal-header bg-dark text-white py-3">
+                    <div class="d-flex align-items-center gap-2 min-w-0">
+                        <i class="bi bi-folder2-open text-warning fs-5 flex-shrink-0"></i>
+                        <div class="min-w-0">
+                            <h6 class="modal-title text-white fw-bold mb-0 text-truncate" id="modalMenu7EvidenceGalleryLabel">Arsip Bukti Sahih Kegiatan</h6>
+                            <div class="small text-white-50 text-truncate" id="m7EvGalleryContext" style="font-size: 0.74rem;">Memuat informasi kegiatan...</div>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                        <div class="d-flex flex-wrap align-items-center gap-1" id="m7EvGalleryFilterBar">
+                            <button type="button" class="partner-sector-chip active" data-m7-ev-cat="ALL">Semua (<span id="m7EvCntALL">0</span>)</button>
+                            <button type="button" class="partner-sector-chip" data-m7-ev-cat="LAPORAN">Laporan (<span id="m7EvCntLAPORAN">0</span>)</button>
+                            <button type="button" class="partner-sector-chip" data-m7-ev-cat="FOTO">Foto (<span id="m7EvCntFOTO">0</span>)</button>
+                            <button type="button" class="partner-sector-chip" data-m7-ev-cat="SERTIFIKAT">Sertifikat (<span id="m7EvCntSERTIFIKAT">0</span>)</button>
+                            <button type="button" class="partner-sector-chip" data-m7-ev-cat="PUBLIKASI">Publikasi (<span id="m7EvCntPUBLIKASI">0</span>)</button>
+                            <button type="button" class="partner-sector-chip" data-m7-ev-cat="LAINNYA">Lainnya (<span id="m7EvCntLAINNYA">0</span>)</button>
+                        </div>
+                        <span class="badge bg-light text-dark border px-2 py-1" style="font-size: 0.72rem;" id="m7EvGalleryTotalBadge">0 Berkas</span>
+                    </div>
+                    <div id="m7EvGalleryItemsWrap" class="d-flex flex-column gap-2"></div>
+                </div>
+                <div class="modal-footer bg-light py-2 px-4 border-top justify-content-between">
+                    <a href="{{ route('simkerma.index', ['menu' => 5]) }}" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-pencil-square me-1"></i>Kelola Berkas di Menu 05
+                    </a>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
+                </div>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -883,7 +921,7 @@ document.addEventListener('DOMContentLoaded', function() {
             if (a.execution_status === 'SELESAI') doneActs++;
             else if (a.execution_status === 'SEDANG_BERJALAN') runningActs++;
             if (a.has_verified_output) verifiedOutputs++;
-            if (a.has_evidence || a.has_photo) evidenceFiles++;
+            evidenceFiles += Number(a.evidence_count || ((a.has_evidence || a.has_photo) ? 1 : 0));
         });
 
         const totalDocs = docs.length;
@@ -948,7 +986,7 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('kpiActSub').textContent = k.runningActs + ' berjalan di lapangan';
 
         document.getElementById('kpiOutputCount').textContent = k.verifiedOutputs;
-        document.getElementById('kpiOutputSub').textContent = k.evidenceFiles + ' berkas PDF/foto';
+        document.getElementById('kpiOutputSub').textContent = k.evidenceFiles + ' berkas bukti terarsip';
 
         document.getElementById('kpiEvalAvg').textContent = k.avgEval !== null ? k.avgEval.toFixed(2) : '-';
         document.getElementById('kpiEvalSub').textContent = k.evalCnt > 0 ? (resolveGradeLabel(k.avgEval) + ' (' + k.evalCnt + ' naskah)') : 'Belum ada evaluasi Menu 06';
@@ -1026,8 +1064,29 @@ document.addEventListener('DOMContentLoaded', function() {
                         ? '<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle" style="font-size: 0.65rem;">Internasional</span>'
                         : '<span class="badge bg-light text-secondary border" style="font-size: 0.65rem;">Dalam Negeri</span>';
 
-                    let evLinks = '<span class="badge bg-light text-muted border">' + escapeHtml(a.evidence_summary) + '</span>';
-                    if (a.has_evidence || a.has_photo) {
+                    const evList = Array.isArray(a.evidences) ? a.evidences : [];
+                    const evCount = Number(a.evidence_count || evList.length || 0);
+                    let evLinks = '<span class="badge bg-light text-muted border mt-1">' + escapeHtml(a.evidence_summary || 'Belum Diunggah') + '</span>';
+                    if (evCount > 0) {
+                        const firstEv = evList[0];
+                        const shortCat = {
+                            LAPORAN: 'Laporan',
+                            FOTO: 'Foto',
+                            SERTIFIKAT: 'Sertifikat',
+                            PUBLIKASI: 'Publikasi',
+                            LAINNYA: 'Berkas'
+                        }[firstEv.category] || 'Berkas';
+                        const iconCls = firstEv.ext === 'pdf'
+                            ? 'bi-file-earmark-pdf text-danger'
+                            : (firstEv.is_image ? 'bi-image text-success' : 'bi-file-earmark-text text-primary');
+                        const btns = [
+                            '<a href="' + escapeHtml(firstEv.url) + '" target="_blank" class="badge bg-light text-dark border text-decoration-none d-inline-flex align-items-center gap-1" title="' + escapeHtml((firstEv.category_label || shortCat) + ': ' + (firstEv.name || '')) + '"><i class="bi ' + iconCls + '"></i><span>' + escapeHtml(shortCat) + '</span></a>'
+                        ];
+                        if (evCount > 1) {
+                            btns.push('<button type="button" class="badge bg-primary-subtle text-primary border border-primary-subtle d-inline-flex align-items-center gap-1" style="cursor:pointer;" onclick="openMenu7EvidenceModal(' + Number(a.id) + ')" title="Lihat semua ' + evCount + ' berkas bukti sahih"><i class="bi bi-collection-fill"></i><span>+' + (evCount - 1) + ' (' + evCount + ' File)</span></button>');
+                        }
+                        evLinks = '<div class="d-flex flex-wrap gap-1 mt-1">' + btns.join('') + '</div>';
+                    } else if (a.has_evidence || a.has_photo) {
                         const btns = [];
                         if (a.has_evidence && a.evidence_url) {
                             btns.push('<a href="' + escapeHtml(a.evidence_url) + '" target="_blank" class="badge bg-danger-subtle text-danger border border-danger-subtle text-decoration-none"><i class="bi bi-file-earmark-pdf me-1"></i>Laporan</a>');
@@ -1035,7 +1094,9 @@ document.addEventListener('DOMContentLoaded', function() {
                         if (a.has_photo && a.photo_url) {
                             btns.push('<a href="' + escapeHtml(a.photo_url) + '" target="_blank" class="badge bg-primary-subtle text-primary border border-primary-subtle text-decoration-none"><i class="bi bi-image me-1"></i>Foto</a>');
                         }
-                        evLinks = '<div class="d-flex flex-wrap gap-1 mt-1">' + btns.join('') + '</div>';
+                        if (btns.length > 0) {
+                            evLinks = '<div class="d-flex flex-wrap gap-1 mt-1">' + btns.join('') + '</div>';
+                        }
                     }
 
                     return '<tr>'
@@ -1589,6 +1650,103 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Initial Render (KPI, Tables, 3 ApexCharts, & Print Headers)
     filterData();
+});
+
+window._m7EvGalleryState = { evidences: [], filter: 'ALL' };
+
+function escapeM7EvHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, function(m) {
+        return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m];
+    });
+}
+
+function renderMenu7EvidenceItems() {
+    var st = window._m7EvGalleryState;
+    var wrap = document.getElementById('m7EvGalleryItemsWrap');
+    if (!wrap) return;
+
+    var counts = { ALL: st.evidences.length, LAPORAN: 0, FOTO: 0, SERTIFIKAT: 0, PUBLIKASI: 0, LAINNYA: 0 };
+    st.evidences.forEach(function(item) {
+        if (Object.prototype.hasOwnProperty.call(counts, item.category)) {
+            counts[item.category]++;
+        }
+    });
+    Object.keys(counts).forEach(function(k) {
+        var el = document.getElementById('m7EvCnt' + k);
+        if (el) el.textContent = String(counts[k]);
+    });
+
+    var filtered = st.evidences.filter(function(item) {
+        return st.filter === 'ALL' || item.category === st.filter;
+    });
+
+    if (filtered.length === 0) {
+        wrap.innerHTML = '<div class="text-center py-4 border rounded-3 text-muted bg-white"><i class="bi bi-folder2-open fs-3 d-block mb-1"></i>Belum ada berkas bukti pada kategori ini.</div>';
+        return;
+    }
+
+    var catBadgeCls = function(c) {
+        if (c === 'LAPORAN') return 'bg-danger-subtle text-danger border border-danger-subtle';
+        if (c === 'FOTO') return 'bg-success-subtle text-success border border-success-subtle';
+        if (c === 'SERTIFIKAT') return 'bg-primary-subtle text-primary border border-primary-subtle';
+        if (c === 'PUBLIKASI') return 'bg-info-subtle text-info-emphasis border border-info-subtle';
+        return 'bg-secondary-subtle text-secondary border border-secondary-subtle';
+    };
+
+    wrap.innerHTML = filtered.map(function(item) {
+        var thumbHtml = item.is_image
+            ? '<a href="' + escapeM7EvHtml(item.url) + '" target="_blank" class="flex-shrink-0"><img src="' + escapeM7EvHtml(item.url) + '" alt="' + escapeM7EvHtml(item.name) + '" style="width:46px;height:46px;object-fit:cover;border-radius:7px;border:1px solid #cbd5e1;"></a>'
+            : '<div class="d-flex align-items-center justify-content-center flex-shrink-0 border rounded-3 bg-light" style="width:46px;height:46px;"><i class="bi ' + (item.ext === 'pdf' ? 'bi-file-earmark-pdf-fill text-danger' : 'bi-file-earmark-text-fill text-primary') + ' fs-5"></i></div>';
+
+        return '<div class="d-flex align-items-center justify-content-between gap-2 p-2 px-3 border rounded-3 bg-white">'
+            + '<div class="d-flex align-items-center gap-2 min-w-0">'
+            + thumbHtml
+            + '<div class="min-w-0">'
+            + '<div class="fw-semibold text-dark text-truncate" style="font-size:0.81rem;" title="' + escapeM7EvHtml(item.name) + '">' + escapeM7EvHtml(item.name) + '</div>'
+            + '<div class="d-flex flex-wrap align-items-center gap-1 mt-1" style="font-size:0.72rem;">'
+            + '<span class="badge ' + catBadgeCls(item.category) + ' py-0 px-2">' + escapeM7EvHtml(item.category_label) + '</span>'
+            + '<span class="text-muted">' + escapeM7EvHtml(item.size_label) + '</span>'
+            + '<span class="text-muted">&bull; ' + escapeM7EvHtml(item.uploaded_at) + '</span>'
+            + '</div></div></div>'
+            + '<a href="' + escapeM7EvHtml(item.url) + '" target="_blank" class="btn btn-light border btn-sm py-1 px-2 fw-semibold flex-shrink-0" style="font-size:0.74rem;"><i class="bi bi-box-arrow-up-right me-1"></i>Buka</a>'
+            + '</div>';
+    }).join('');
+}
+
+window.openMenu7EvidenceModal = function(actId) {
+    var ds = window.__MENU7_DATASET || {};
+    var acts = Array.isArray(ds.activities) ? ds.activities : [];
+    var act = acts.find(function(item) { return Number(item.id) === Number(actId); });
+    if (!act) return;
+
+    window._m7EvGalleryState.evidences = Array.isArray(act.evidences) ? act.evidences : [];
+    window._m7EvGalleryState.filter = 'ALL';
+
+    document.getElementById('modalMenu7EvidenceGalleryLabel').textContent = 'Bukti Sahih: ' + (act.activity_name || 'Kegiatan');
+    document.getElementById('m7EvGalleryContext').textContent = '[' + (act.doc_id || '-') + '] ' + (act.partner_name || '') + ' • ' + window._m7EvGalleryState.evidences.length + ' berkas terarsip';
+    document.getElementById('m7EvGalleryTotalBadge').textContent = window._m7EvGalleryState.evidences.length + ' Berkas';
+
+    document.querySelectorAll('#m7EvGalleryFilterBar [data-m7-ev-cat]').forEach(function(b) {
+        b.classList.toggle('active', b.getAttribute('data-m7-ev-cat') === 'ALL');
+    });
+
+    renderMenu7EvidenceItems();
+
+    var modalEl = document.getElementById('modalMenu7EvidenceGallery');
+    if (modalEl && window.bootstrap && bootstrap.Modal) {
+        (bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl)).show();
+    }
+};
+
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('#m7EvGalleryFilterBar [data-m7-ev-cat]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            document.querySelectorAll('#m7EvGalleryFilterBar [data-m7-ev-cat]').forEach(function(b) { b.classList.remove('active'); });
+            this.classList.add('active');
+            window._m7EvGalleryState.filter = this.getAttribute('data-m7-ev-cat') || 'ALL';
+            renderMenu7EvidenceItems();
+        });
+    });
 });
 </script>
 @endpush

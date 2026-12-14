@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Carbon\Carbon;
 
 class Activity extends Model
@@ -37,16 +38,101 @@ class Activity extends Model
     }
 
     /**
+     * Daftar multi-bukti pelaksanaan kegiatan (Laporan, Foto, Sertifikat, Publikasi).
+     */
+    public function evidences(): HasMany
+    {
+        return $this->hasMany(ActivityEvidence::class)->orderByDesc('id');
+    }
+
+    /**
+     * Konsolidasi seluruh berkas bukti valid milik kegiatan ini (multi-bukti + kolom historis).
+     */
+    public function allEvidencesList(): array
+    {
+        $items = [];
+        $seenPaths = [];
+
+        $evList = $this->relationLoaded('evidences') ? $this->evidences : $this->evidences()->get();
+        foreach ($evList as $ev) {
+            $path = trim((string) $ev->file_path);
+            if ($path === '' || $path === 'laporan_kegiatan.pdf') {
+                continue;
+            }
+            $full = public_path($path);
+            if (!file_exists($full) || !is_file($full)) {
+                continue;
+            }
+            $seenPaths[] = $path;
+            $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+            $items[] = [
+                'id' => $ev->id,
+                'category' => $ev->category ?: 'LAINNYA',
+                'category_label' => $ev->category_label,
+                'name' => $ev->original_name ?: ($ev->title ?: basename($path)),
+                'path' => $path,
+                'url' => asset($path),
+                'ext' => $ext,
+                'is_image' => $ev->isImage(),
+                'size_label' => $ev->formattedSize(),
+                'uploaded_by' => $ev->uploaded_by ?: '-',
+                'uploaded_at' => $ev->created_at ? $ev->created_at->format('d M Y H:i') : '-',
+                'legacy_field' => null,
+            ];
+        }
+
+        $appendLegacy = function (?string $rawPath, string $category, string $legacyField) use (&$items, &$seenPaths) {
+            $path = trim((string) $rawPath);
+            if ($path === '' || $path === 'laporan_kegiatan.pdf' || in_array($path, $seenPaths, true)) {
+                return;
+            }
+            $full = public_path($path);
+            if (!file_exists($full) || !is_file($full)) {
+                return;
+            }
+            $seenPaths[] = $path;
+            $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+            $bytes = @filesize($full) ?: 0;
+            $sizeLabel = $bytes > 0
+                ? ($bytes >= 1048576 ? number_format($bytes / 1048576, 2) . ' MB' : max(1, (int) round($bytes / 1024)) . ' KB')
+                : '-';
+
+            $items[] = [
+                'id' => null,
+                'category' => $category,
+                'category_label' => ActivityEvidence::CATEGORIES[$category] ?? $category,
+                'name' => basename($path),
+                'path' => $path,
+                'url' => asset($path),
+                'ext' => $ext,
+                'is_image' => in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp'], true),
+                'size_label' => $sizeLabel,
+                'uploaded_by' => 'Arsip Sistem',
+                'uploaded_at' => $this->created_at ? $this->created_at->format('d M Y') : '-',
+                'legacy_field' => $legacyField,
+            ];
+        };
+
+        $appendLegacy($this->evidence_file, 'LAPORAN', 'evidence_file');
+        $appendLegacy($this->evidence_photos, 'FOTO', 'evidence_photos');
+
+        return $items;
+    }
+
+    /**
      * Periksa keberadaan fisik berkas laporan agar link 404 / file dummy tidak ditampilkan.
      */
     public function hasValidEvidenceFile(): bool
     {
         $path = trim((string) $this->evidence_file);
-        if ($path === '' || $path === 'laporan_kegiatan.pdf') {
-            return false;
+        if ($path !== '' && $path !== 'laporan_kegiatan.pdf') {
+            $fullPath = public_path($path);
+            if (file_exists($fullPath) && is_file($fullPath)) {
+                return true;
+            }
         }
-        $fullPath = public_path($path);
-        return file_exists($fullPath) && is_file($fullPath);
+        $evList = $this->relationLoaded('evidences') ? $this->evidences : $this->evidences()->get();
+        return $evList->contains(fn($e) => in_array($e->category, ['LAPORAN', 'PUBLIKASI', 'SERTIFIKAT'], true) && file_exists(public_path((string) $e->file_path)));
     }
 
     /**
@@ -55,11 +141,14 @@ class Activity extends Model
     public function hasValidPhotoFile(): bool
     {
         $path = trim((string) $this->evidence_photos);
-        if ($path === '') {
-            return false;
+        if ($path !== '') {
+            $fullPath = public_path($path);
+            if (file_exists($fullPath) && is_file($fullPath)) {
+                return true;
+            }
         }
-        $fullPath = public_path($path);
-        return file_exists($fullPath) && is_file($fullPath);
+        $evList = $this->relationLoaded('evidences') ? $this->evidences : $this->evidences()->get();
+        return $evList->contains(fn($e) => in_array($e->category, ['FOTO', 'LAINNYA'], true) && file_exists(public_path((string) $e->file_path)));
     }
 
     /**

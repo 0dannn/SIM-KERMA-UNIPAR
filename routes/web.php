@@ -31,6 +31,8 @@ Route::post('/simkerma/delete-draft', [SimkermaController::class, 'deleteDraft']
 Route::post('/simkerma/reset-all-documents', [SimkermaController::class, 'resetAllDocuments'])->name('simkerma.reset-all-documents');
 Route::post('/simkerma/store-activity', [SimkermaController::class, 'storeActivity'])->name('simkerma.store-activity');
 Route::post('/simkerma/update-activity', [SimkermaController::class, 'updateActivity'])->name('simkerma.update-activity');
+Route::post('/simkerma/upload-activity-evidences', [SimkermaController::class, 'uploadActivityEvidences'])->name('simkerma.upload-activity-evidences');
+Route::post('/simkerma/delete-activity-evidence', [SimkermaController::class, 'deleteActivityEvidence'])->name('simkerma.delete-activity-evidence');
 Route::post('/simkerma/delete-activity', [SimkermaController::class, 'deleteActivity'])->name('simkerma.delete-activity');
 Route::post('/simkerma/store-evaluation', [SimkermaController::class, 'storeEvaluation'])->name('simkerma.store-evaluation');
 Route::post('/simkerma/update-evaluation', [SimkermaController::class, 'updateEvaluation'])->name('simkerma.update-evaluation');

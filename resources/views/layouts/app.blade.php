@@ -1206,6 +1206,13 @@
             word-wrap: break-word;
             overflow-wrap: break-word;
         }
+        #activityTable th:first-child,
+        #activityTable td:first-child,
+        #uncoveredDocsTable th:first-child,
+        #uncoveredDocsTable td:first-child {
+            padding-left: 6px !important;
+            padding-right: 6px !important;
+        }
         .act-title {
             font-size: 0.845rem;
             font-weight: 600;
@@ -2197,19 +2204,19 @@
                 <div class="navbar-brand-box">
                     <a href="{{ route('simkerma.index') }}" class="logo logo-dark">
                         <span class="logo-sm">
-                            <img src="{{ asset('partial/images/logo/logo-sm.svg') }}" alt="" height="24">
+                            <img src="{{ asset('partial/images/logo/kerma-unipar-logo.png') }}" alt="KERMA UNIPAR" height="28">
                         </span>
                         <span class="logo-lg">
-                            <img src="{{ asset('partial/images/logo/logo-sm.svg') }}" alt="" height="24"> <span class="logo-txt">SIM-KERMA</span>
+                            <img src="{{ asset('partial/images/logo/kerma-unipar-logo.png') }}" alt="KERMA UNIPAR" height="28"> <span class="logo-txt">KERMA UNIPAR</span>
                         </span>
                     </a>
 
                     <a href="{{ route('simkerma.index') }}" class="logo logo-light">
                         <span class="logo-sm">
-                            <img src="{{ asset('partial/images/logo/logo-sm.svg') }}" alt="" height="24">
+                            <img src="{{ asset('partial/images/logo/kerma-unipar-logo.png') }}" alt="KERMA UNIPAR" height="28">
                         </span>
                         <span class="logo-lg">
-                            <img src="{{ asset('partial/images/logo/logo-sm.svg') }}" alt="" height="24"> <span class="logo-txt">SIM-KERMA</span>
+                            <img src="{{ asset('partial/images/logo/kerma-unipar-logo.png') }}" alt="KERMA UNIPAR" height="28"> <span class="logo-txt">KERMA UNIPAR</span>
                         </span>
                     </a>
                 </div>
@@ -2217,9 +2224,16 @@
                 <button type="button" class="btn btn-sm px-3 font-size-16 header-item waves-effect" id="vertical-menu-btn">
                     <i class="fa fa-fw fa-bars"></i>
                 </button>
+
+                <h4 class="mb-0 ms-1 ms-sm-2 fw-bold text-uppercase text-dark text-truncate" style="font-size: clamp(1.05rem, 1.35vw, 1.3rem); max-width: 48vw; letter-spacing: 0.02em;">
+                    {{ $current['title'] }}
+                </h4>
             </div>
 
-            <div class="d-flex align-items-center">
+            <div class="d-flex align-items-center gap-1">
+                <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2 d-none d-md-inline-flex align-items-center {{ (($isViewingDetail ?? false) || in_array($activeMenu ?? 0, [1, 2, 3, 4, 5], true)) ? '' : 'd-none' }}" id="btnToggleSpecAlert" onclick="toggleSpecAlert('{{ $activeMenu ?? '' }}')" title="Tampilkan Poin Spesifikasi" style="font-size: 0.74rem;">
+                    <i class="mdi mdi-information-outline me-1"></i> Spesifikasi
+                </button>
                 <!-- NOTIFICATION BELL DROPDOWN (SISTEM NOTIFIKASI IN-APP) -->
                 @php
                     $appNotifs = \App\Models\AppNotification::orderBy('id', 'desc')->take(8)->get();
@@ -2463,22 +2477,6 @@
 
         <div class="page-content">
             <div class="container-fluid">
-
-                <!-- start page title -->
-                <div class="row">
-                    <div class="col-12">
-                        <div class="page-title-box d-sm-flex align-items-center justify-content-between">
-                            <h4 class="mb-sm-0 font-size-18 text-uppercase">{{ $current['title'] }}</h4>
-
-                            <div class="page-title-right d-flex align-items-center gap-2">
-                                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 {{ (($isViewingDetail ?? false) || in_array($activeMenu ?? 0, [1, 2, 3, 4, 5], true)) ? '' : 'd-none' }}" id="btnToggleSpecAlert" onclick="toggleSpecAlert('{{ $activeMenu ?? '' }}')" title="Tampilkan Poin Spesifikasi">
-                                    <i class="mdi mdi-information-outline me-1"></i> Spesifikasi
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <!-- end page title -->
 
                 <!-- Kotak Informasi Spesifikasi Dokumen Resmi -->
                 <div class="alert alert-secondary alert-dismissible fade {{ (($isViewingDetail ?? false) || in_array($activeMenu ?? 0, [1, 2, 3, 4, 5], true)) ? 'd-none' : 'show' }} border-0 bg-soft-secondary mb-4" id="specDocAlert" role="alert">

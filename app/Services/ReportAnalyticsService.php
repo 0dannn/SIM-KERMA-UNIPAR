@@ -356,13 +356,40 @@ class ReportAnalyticsService
             $scheduleText .= ' s.d. ' . $endTxt;
         }
 
+        $evidences = $act->allEvidencesList();
+        $evCount = count($evidences);
         $hasEvidence = $act->hasValidEvidenceFile();
         $hasPhoto = $act->hasValidPhotoFile();
-        if ($hasEvidence && $hasPhoto) {
+
+        $firstDocItem = collect($evidences)->first(fn($e) => in_array($e['category'] ?? '', ['LAPORAN', 'SERTIFIKAT', 'PUBLIKASI'], true));
+        $firstPhotoItem = collect($evidences)->first(fn($e) => in_array($e['category'] ?? '', ['FOTO', 'LAINNYA'], true));
+        $evidenceUrl = $firstDocItem['url'] ?? ($act->evidence_file && file_exists(public_path((string) $act->evidence_file)) ? asset($act->evidence_file) : null);
+        $photoUrl = $firstPhotoItem['url'] ?? ($act->evidence_photos && file_exists(public_path((string) $act->evidence_photos)) ? asset($act->evidence_photos) : null);
+
+        if ($evCount > 0) {
+            $catShortNames = [
+                'LAPORAN' => 'Laporan',
+                'FOTO' => 'Foto',
+                'SERTIFIKAT' => 'Sertifikat',
+                'PUBLIKASI' => 'Publikasi',
+                'LAINNYA' => 'Lainnya',
+            ];
+            $catCounts = [];
+            foreach ($evidences as $evItem) {
+                $catKey = strtoupper((string) ($evItem['category'] ?? 'LAINNYA'));
+                $label = $catShortNames[$catKey] ?? 'Lainnya';
+                $catCounts[$label] = ($catCounts[$label] ?? 0) + 1;
+            }
+            $parts = [];
+            foreach ($catCounts as $lbl => $cnt) {
+                $parts[] = $cnt . ' ' . $lbl;
+            }
+            $evidenceSummary = $evCount . ' Berkas (' . implode(', ', $parts) . ')';
+        } elseif ($hasEvidence && $hasPhoto) {
             $evidenceSummary = 'Laporan & Foto';
-        } elseif ($hasEvidence) {
+        } elseif ($hasEvidence && $evidenceUrl) {
             $evidenceSummary = 'Laporan PDF';
-        } elseif ($hasPhoto) {
+        } elseif ($hasPhoto && $photoUrl) {
             $evidenceSummary = 'Dokumentasi Foto';
         } else {
             $evidenceSummary = 'Belum Diunggah';
@@ -416,12 +443,14 @@ class ReportAnalyticsService
             'is_overdue' => $act->isOverdue(),
             'outputs' => $hasOutputText ? $outputsClean : '-',
             'has_output_text' => $hasOutputText,
-            'has_verified_output' => $hasOutputText && ($act->execution_status === 'SELESAI' || $hasEvidence || $hasPhoto),
+            'has_verified_output' => $hasOutputText && ($act->execution_status === 'SELESAI' || $evCount > 0 || $hasEvidence || $hasPhoto),
             'budget_info' => trim((string) $act->budget_info) !== '' ? trim((string) $act->budget_info) : '-',
-            'has_evidence' => $hasEvidence,
-            'evidence_url' => $hasEvidence ? asset($act->evidence_file) : null,
-            'has_photo' => $hasPhoto,
-            'photo_url' => $hasPhoto ? asset($act->evidence_photos) : null,
+            'has_evidence' => $evidenceUrl !== null,
+            'evidence_url' => $evidenceUrl,
+            'has_photo' => $photoUrl !== null,
+            'photo_url' => $photoUrl,
+            'evidences' => $evidences,
+            'evidence_count' => $evCount,
             'evidence_summary' => $evidenceSummary,
             'detail_url' => $docRow['detail_url'] ?? route('simkerma.index', ['menu' => 3]),
             'menu5_url' => route('simkerma.index', ['menu' => 5]),
@@ -473,9 +502,8 @@ class ReportAnalyticsService
             if ($a['has_verified_output']) {
                 $verifiedOutputActs++;
             }
-            if ($a['has_evidence'] || $a['has_photo']) {
-                $evidenceFilesCount++;
-            }
+            $actEvCnt = (int) ($a['evidence_count'] ?? (($a['has_evidence'] || $a['has_photo']) ? 1 : 0));
+            $evidenceFilesCount += $actEvCnt;
         }
 
         $avgEval = count($evalScores) > 0 ? round(array_sum($evalScores) / count($evalScores), 2) : null;

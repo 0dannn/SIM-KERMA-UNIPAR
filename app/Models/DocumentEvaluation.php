@@ -44,6 +44,7 @@ class DocumentEvaluation extends Model
     {
         $yr = (int) date('Y');
         $prevYr = $yr - 1;
+        $prev2Yr = $yr - 2;
         $nextYr = $yr + 1;
 
         return [
@@ -51,6 +52,8 @@ class DocumentEvaluation extends Model
             "Semester Ganjil {$yr}/{$nextYr}",
             "Semester Genap {$prevYr}/{$yr}",
             "Evaluasi Tahunan {$yr}",
+            "Evaluasi Tahunan {$prevYr}",
+            "Evaluasi Tahunan {$prev2Yr}",
             "Evaluasi Berkala / Insidental",
         ];
     }

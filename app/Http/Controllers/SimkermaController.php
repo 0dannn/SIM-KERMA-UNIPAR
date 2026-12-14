@@ -8,6 +8,7 @@ use App\Models\DocumentAttachment;
 use App\Models\DocumentEvaluation;
 use App\Models\AuditTrail;
 use App\Models\Activity;
+use App\Models\ActivityEvidence;
 use App\Models\Partner;
 use App\Models\AppNotification;
 use App\Models\User;
@@ -63,7 +64,7 @@ class SimkermaController extends Controller
         }
 
         // Data untuk Menu 4 & lintas menu (sinkron relasi lengkap)
-        $documents = Document::with(['auditTrails', 'activities', 'attachments', 'evaluations', 'partner'])->orderBy('id', 'desc')->get();
+        $documents = Document::with(['auditTrails', 'activities.evidences', 'attachments', 'evaluations', 'partner'])->orderBy('id', 'desc')->get();
         
         $selectedDocId = $request->query('doc');
         if (!$selectedDocId) {
@@ -161,7 +162,7 @@ class SimkermaController extends Controller
         $fullFsmMatrix = $this->fsmService->getFullMatrix();
 
         // Data Kegiatan Pemantauan Pelaksanaan Kerja Sama (Menu 5 - Sinkron dengan Menu 4)
-        $activities = Activity::with('document')->orderBy('id', 'desc')->get();
+        $activities = Activity::with(['document', 'evidences'])->orderBy('id', 'desc')->get();
 
         // Master Data Mitra (Menu 2 - Sinkron dengan seluruh menu)
         $partners = Partner::with('documents')->orderBy('name', 'asc')->get();
@@ -1286,7 +1287,11 @@ class SimkermaController extends Controller
             'schedule_end' => 'nullable|date|after_or_equal:schedule_start',
             'execution_status' => 'required|in:BELUM_DIMULAI,SEDANG_BERJALAN,SELESAI,TERTUNDA',
             'evidence_file_upload' => 'nullable|file|mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png|max:15360',
-            'evidence_photos_upload' => 'nullable|file|mimes:jpg,jpeg,png,pdf,zip|max:15360',
+            'evidence_photos_upload' => 'nullable',
+            'evidence_photos_upload.*' => 'file|mimes:jpg,jpeg,png,gif,webp,pdf,zip|max:15360',
+            'evidence_uploads' => 'nullable|array',
+            'evidence_uploads.*' => 'file|mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png,gif,webp,zip|max:15360',
+            'evidence_category' => 'nullable|in:LAPORAN,FOTO,SERTIFIKAT,PUBLIKASI,LAINNYA',
         ], [
             'schedule_end.after_or_equal' => 'Jadwal selesai tidak boleh lebih awal dari jadwal mulai.',
         ]);
@@ -1326,6 +1331,7 @@ class SimkermaController extends Controller
             'notes' => $request->input('notes'),
         ]);
 
+        $activity->save();
         $this->handleActivityEvidenceUploads($request, $document, $activity, $activeRole);
         $activity->save();
 
@@ -1369,12 +1375,16 @@ class SimkermaController extends Controller
             'schedule_end' => 'nullable|date|after_or_equal:schedule_start',
             'execution_status' => 'required|in:BELUM_DIMULAI,SEDANG_BERJALAN,SELESAI,TERTUNDA',
             'evidence_file_upload' => 'nullable|file|mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png|max:15360',
-            'evidence_photos_upload' => 'nullable|file|mimes:jpg,jpeg,png,pdf,zip|max:15360',
+            'evidence_photos_upload' => 'nullable',
+            'evidence_photos_upload.*' => 'file|mimes:jpg,jpeg,png,gif,webp,pdf,zip|max:15360',
+            'evidence_uploads' => 'nullable|array',
+            'evidence_uploads.*' => 'file|mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png,gif,webp,zip|max:15360',
+            'evidence_category' => 'nullable|in:LAPORAN,FOTO,SERTIFIKAT,PUBLIKASI,LAINNYA',
         ], [
             'schedule_end.after_or_equal' => 'Jadwal selesai tidak boleh lebih awal dari jadwal mulai.',
         ]);
 
-        $activity = Activity::with('document')->findOrFail($request->input('activity_id'));
+        $activity = Activity::with(['document', 'evidences'])->findOrFail($request->input('activity_id'));
         $document = $activity->document;
         $activeRole = session('active_role', auth()->check() ? auth()->user()->role : 'ADMIN');
 
@@ -1451,12 +1461,16 @@ class SimkermaController extends Controller
             ]);
         }
 
-        $activity = Activity::with('document')->findOrFail($request->input('activity_id'));
+        $activity = Activity::with(['document', 'evidences'])->findOrFail($request->input('activity_id'));
         $document = $activity->document;
         $actName = $activity->activity_name;
 
         DB::transaction(function () use ($activity, $document, $activeRole, $actName) {
-            foreach ([$activity->evidence_file, $activity->evidence_photos] as $path) {
+            $pathsToDelete = [$activity->evidence_file, $activity->evidence_photos];
+            foreach ($activity->evidences as $evItem) {
+                $pathsToDelete[] = $evItem->file_path;
+            }
+            foreach (array_unique(array_filter($pathsToDelete)) as $path) {
                 $path = trim((string) $path);
                 if ($path === '' || $path === 'laporan_kegiatan.pdf') {
                     continue;
@@ -1504,40 +1518,222 @@ class SimkermaController extends Controller
     }
 
     /**
-     * Helper terpadu unggah bukti laporan/foto kegiatan & sinkronisasi ke DocumentAttachment (Menu 3).
+     * Unggah multi-bukti langsung dari Modal Galeri Bukti Kegiatan (tanpa menimpa file lama).
      */
-    protected function handleActivityEvidenceUploads(Request $request, Document $document, Activity $activity, string $activeRole): void
+    public function uploadActivityEvidences(Request $request)
+    {
+        $request->validate([
+            'activity_id' => 'required|exists:activities,id',
+            'evidence_category' => 'required|in:LAPORAN,FOTO,SERTIFIKAT,PUBLIKASI,LAINNYA',
+            'evidence_title' => 'nullable|string|max:191',
+            'evidence_uploads' => 'required|array|min:1',
+            'evidence_uploads.*' => 'file|mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png,gif,webp,zip|max:15360',
+        ]);
+
+        $activeRole = session('active_role', auth()->check() ? auth()->user()->role : 'ADMIN');
+        if (!in_array($activeRole, ['MASTER', 'ADMIN', 'LEGAL', 'LEADER', 'UNIT'], true)) {
+            return redirect()->back()->with('flash', [
+                'type' => 'danger',
+                'msg' => 'Akses dibatasi: Peran aktif tidak memiliki izin mengunggah bukti kegiatan.'
+            ]);
+        }
+
+        $activity = Activity::with('document')->findOrFail($request->input('activity_id'));
+        $document = $activity->document;
+        $uploadedCount = $this->handleActivityEvidenceUploads($request, $document, $activity, $activeRole);
+        $activity->save();
+
+        if ($document && $uploadedCount > 0) {
+            $catLabel = ActivityEvidence::CATEGORIES[$request->input('evidence_category')] ?? $request->input('evidence_category');
+            AuditTrail::create([
+                'document_id' => $document->id,
+                'actor' => 'Bidang Kerja Sama (' . $activeRole . ')',
+                'role' => $activeRole,
+                'event' => 'UPLOAD_ACTIVITY_EVIDENCE',
+                'from_status' => $document->status,
+                'to_status' => $document->status,
+                'notes' => "Mengunggah {$uploadedCount} berkas bukti ({$catLabel}) untuk kegiatan '{$activity->activity_name}'.",
+                'timestamp_wita' => now()->format('Y-m-d H:i:s') . ' WITA',
+            ]);
+        }
+
+        $routeArgs = $request->boolean('redirect_to_detail') && $document
+            ? ['menu' => 3, 'view' => 'detail', 'doc' => $document->doc_id, 'tab' => 'act']
+            : ['menu' => 5];
+
+        return redirect()->route('simkerma.index', $routeArgs)->with('flash', [
+            'type' => 'success',
+            'msg' => "{$uploadedCount} berkas bukti baru berhasil ditambahkan ke '{$activity->activity_name}'."
+        ]);
+    }
+
+    /**
+     * Hapus satu berkas bukti tertentu tanpa menghapus kegiatan atau berkas bukti lainnya.
+     */
+    public function deleteActivityEvidence(Request $request)
+    {
+        $request->validate([
+            'activity_id' => 'required|exists:activities,id',
+            'evidence_id' => 'nullable|exists:activity_evidences,id',
+            'legacy_field' => 'nullable|in:evidence_file,evidence_photos',
+        ]);
+
+        $activeRole = session('active_role', auth()->check() ? auth()->user()->role : 'ADMIN');
+        if (!in_array($activeRole, ['MASTER', 'ADMIN', 'UNIT'], true)) {
+            return redirect()->back()->with('flash', [
+                'type' => 'danger',
+                'msg' => 'Akses dibatasi: Penghapusan berkas bukti hanya dapat dilakukan oleh Unit Pengusul atau Administrator.'
+            ]);
+        }
+
+        $activity = Activity::with(['document', 'evidences'])->findOrFail($request->input('activity_id'));
+        $document = $activity->document;
+        $deletedName = 'berkas bukti';
+
+        DB::transaction(function () use ($request, $activity, $document, $activeRole, &$deletedName) {
+            $removedPath = null;
+            if ($request->filled('evidence_id')) {
+                $ev = ActivityEvidence::where('activity_id', $activity->id)->findOrFail($request->input('evidence_id'));
+                $removedPath = trim((string) $ev->file_path);
+                $deletedName = $ev->original_name ?: basename($removedPath);
+                $ev->delete();
+
+                if ($activity->evidence_file === $removedPath) {
+                    $activity->evidence_file = null;
+                }
+                if ($activity->evidence_photos === $removedPath) {
+                    $activity->evidence_photos = null;
+                }
+                $activity->save();
+            } elseif ($request->filled('legacy_field')) {
+                $field = $request->input('legacy_field');
+                $removedPath = trim((string) $activity->{$field});
+                $deletedName = $removedPath ? basename($removedPath) : 'berkas bukti';
+                $activity->{$field} = null;
+                $activity->save();
+            }
+
+            if ($removedPath && $removedPath !== 'laporan_kegiatan.pdf') {
+                if ($document) {
+                    DocumentAttachment::where('document_id', $document->id)->where('file_path', $removedPath)->delete();
+                }
+                if (str_starts_with($removedPath, 'uploads/activities/')) {
+                    $full = public_path($removedPath);
+                    if (file_exists($full) && is_file($full)) {
+                        @unlink($full);
+                    }
+                }
+            }
+
+            if ($document) {
+                AuditTrail::create([
+                    'document_id' => $document->id,
+                    'actor' => 'Bidang Kerja Sama (' . $activeRole . ')',
+                    'role' => $activeRole,
+                    'event' => 'DELETE_ACTIVITY_EVIDENCE',
+                    'from_status' => $document->status,
+                    'to_status' => $document->status,
+                    'notes' => "Menghapus berkas bukti '{$deletedName}' dari kegiatan '{$activity->activity_name}'.",
+                    'timestamp_wita' => now()->format('Y-m-d H:i:s') . ' WITA',
+                ]);
+            }
+        });
+
+        $routeArgs = $request->boolean('redirect_to_detail') && $document
+            ? ['menu' => 3, 'view' => 'detail', 'doc' => $document->doc_id, 'tab' => 'act']
+            : ['menu' => 5];
+
+        return redirect()->route('simkerma.index', $routeArgs)->with('flash', [
+            'type' => 'warning',
+            'msg' => "Berkas bukti '{$deletedName}' berhasil dihapus dari kegiatan."
+        ]);
+    }
+
+    /**
+     * Helper terpadu unggah bukti multi-file (mode append, tidak menimpa) & sinkronisasi ke DocumentAttachment (Menu 3).
+     */
+    protected function handleActivityEvidenceUploads(Request $request, ?Document $document, Activity $activity, string $activeRole): int
     {
         $actDest = public_path('uploads/activities');
         if (!file_exists($actDest)) {
             mkdir($actDest, 0777, true);
         }
 
-        if ($request->hasFile('evidence_file_upload')) {
-            $evFile = $request->file('evidence_file_upload');
-            $evExt = strtolower($evFile->getClientOriginalExtension());
-            $evName = 'laporan_' . strtolower(str_replace([' ', '/', '-'], '_', $document->doc_id)) . '_' . time() . '_' . Str::random(4) . '.' . $evExt;
-            $evFile->move($actDest, $evName);
-            $activity->evidence_file = 'uploads/activities/' . $evName;
+        $docSlug = $document ? strtolower(str_replace([' ', '/', '-'], '_', $document->doc_id)) : ('act_' . $activity->id);
+        $uploadedCount = 0;
 
-            DocumentAttachment::create([
-                'document_id' => $document->id,
-                'category' => 'LAPORAN_PELAKSANAAN',
-                'title' => 'Laporan: ' . $activity->activity_name,
-                'file_path' => $activity->evidence_file,
-                'original_name' => $evFile->getClientOriginalName(),
-                'file_size' => @filesize($actDest . '/' . $evName) ?: null,
+        $storeSingleFile = function ($fileObj, string $category, ?string $customTitle = null) use ($actDest, $docSlug, $document, $activity, $activeRole, &$uploadedCount) {
+            if (!$fileObj) {
+                return null;
+            }
+            $ext = strtolower($fileObj->getClientOriginalExtension());
+            $prefix = strtolower($category);
+            $newName = $prefix . '_' . $docSlug . '_' . time() . '_' . Str::random(4) . '.' . $ext;
+            $origName = $fileObj->getClientOriginalName();
+            $mimeType = $fileObj->getClientMimeType();
+            $fileObj->move($actDest, $newName);
+            $relPath = 'uploads/activities/' . $newName;
+            $sizeBytes = @filesize($actDest . '/' . $newName) ?: null;
+
+            $catLabel = ActivityEvidence::CATEGORIES[$category] ?? $category;
+            $titleText = trim((string) $customTitle) !== ''
+                ? trim((string) $customTitle)
+                : ($catLabel . ': ' . $activity->activity_name);
+
+            ActivityEvidence::create([
+                'activity_id' => $activity->id,
+                'category' => $category,
+                'title' => $titleText,
+                'file_path' => $relPath,
+                'original_name' => $origName,
+                'mime_type' => $mimeType,
+                'file_size' => $sizeBytes,
                 'uploaded_by' => $activeRole,
             ]);
+
+            if ($document) {
+                DocumentAttachment::create([
+                    'document_id' => $document->id,
+                    'category' => $category === 'LAPORAN' ? 'LAPORAN_PELAKSANAAN' : 'DOKUMEN_PENDUKUNG',
+                    'title' => $titleText,
+                    'file_path' => $relPath,
+                    'original_name' => $origName,
+                    'file_size' => $sizeBytes,
+                    'uploaded_by' => $activeRole,
+                ]);
+            }
+
+            if ($category === 'LAPORAN' && empty($activity->evidence_file)) {
+                $activity->evidence_file = $relPath;
+            } elseif ($category !== 'LAPORAN' && empty($activity->evidence_photos)) {
+                $activity->evidence_photos = $relPath;
+            }
+
+            $uploadedCount++;
+            return $relPath;
+        };
+
+        if ($request->hasFile('evidence_file_upload')) {
+            $storeSingleFile($request->file('evidence_file_upload'), 'LAPORAN');
         }
 
         if ($request->hasFile('evidence_photos_upload')) {
-            $phFile = $request->file('evidence_photos_upload');
-            $phExt = strtolower($phFile->getClientOriginalExtension());
-            $phName = 'foto_' . strtolower(str_replace([' ', '/', '-'], '_', $document->doc_id)) . '_' . time() . '_' . Str::random(4) . '.' . $phExt;
-            $phFile->move($actDest, $phName);
-            $activity->evidence_photos = 'uploads/activities/' . $phName;
+            $phFiles = $request->file('evidence_photos_upload');
+            foreach (is_array($phFiles) ? $phFiles : [$phFiles] as $phFile) {
+                $storeSingleFile($phFile, 'FOTO');
+            }
         }
+
+        if ($request->hasFile('evidence_uploads')) {
+            $multiCat = $request->input('evidence_category', 'FOTO');
+            $customTitle = $request->input('evidence_title');
+            $multiFiles = $request->file('evidence_uploads');
+            foreach (is_array($multiFiles) ? $multiFiles : [$multiFiles] as $mFile) {
+                $storeSingleFile($mFile, $multiCat, $customTitle);
+            }
+        }
+
+        return $uploadedCount;
     }
 
     /**
@@ -1731,6 +1927,10 @@ class SimkermaController extends Controller
         $data = $this->parseEvaluationPayload($request, false);
         $evaluation = DocumentEvaluation::with('document')->findOrFail($request->input('evaluation_id'));
         $document = $evaluation->document;
+
+        if (trim((string) $request->input('evaluation_period', '')) === '' && !empty($evaluation->evaluation_period)) {
+            $data['evaluation_period'] = $evaluation->evaluation_period;
+        }
 
         if ($request->hasFile('evidence_file') && $document) {
             $data['evidence_file'] = $this->saveEvaluationEvidence($request->file('evidence_file'), $document);

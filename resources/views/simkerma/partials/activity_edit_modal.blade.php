@@ -103,8 +103,8 @@
                             <div class="text-muted mt-1" id="editActCurrentEv" style="font-size: 0.72rem;"></div>
                         </div>
                         <div class="col-sm-6">
-                            <label class="form-label fw-bold text-dark">Unggah / Perbarui Dokumentasi / Sertifikat</label>
-                            <input type="file" name="evidence_photos_upload" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.pdf,.zip">
+                            <label class="form-label fw-bold text-dark">Tambah Dokumentasi / Sertifikat (Multi-File)</label>
+                            <input type="file" name="evidence_photos_upload[]" class="form-control form-control-sm" multiple accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.zip">
                             <div class="text-muted mt-1" id="editActCurrentPh" style="font-size: 0.72rem;"></div>
                         </div>
 
@@ -154,6 +154,7 @@ function openEditActivityModal(btn) {
     document.getElementById('editActBudget').value = cleanDash(data.budget_info);
     document.getElementById('editActNotes').value = data.notes || '';
 
+    var evList = Array.isArray(data.evidences) ? data.evidences : [];
     var evEl = document.getElementById('editActCurrentEv');
     if (evEl) {
         evEl.innerHTML = '';
@@ -161,7 +162,7 @@ function openEditActivityModal(btn) {
             var evSpan = document.createElement('span');
             evSpan.className = 'text-success';
             evSpan.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>';
-            evSpan.appendChild(document.createTextNode('Berkas saat ini tersedia: ' + (data.evidence_name || 'Laporan')));
+            evSpan.appendChild(document.createTextNode('Berkas saat ini tersedia: ' + (data.evidence_name || 'Laporan') + ' (unggah baru akan ditambahkan ke arsip)'));
             evEl.appendChild(evSpan);
         } else {
             evEl.innerHTML = '<span class="text-muted">Belum ada laporan diunggah.</span>';
@@ -170,11 +171,14 @@ function openEditActivityModal(btn) {
     var phEl = document.getElementById('editActCurrentPh');
     if (phEl) {
         phEl.innerHTML = '';
-        if (data.has_photo) {
+        if (data.has_photo || evList.length > 0) {
             var phSpan = document.createElement('span');
             phSpan.className = 'text-success';
-            phSpan.innerHTML = '<i class="bi bi-image me-1"></i>';
-            phSpan.appendChild(document.createTextNode('Dokumentasi tersedia: ' + (data.photo_name || 'Foto/Sertifikat')));
+            phSpan.innerHTML = '<i class="bi bi-images me-1"></i>';
+            var msg = evList.length > 0
+                ? (evList.length + ' berkas bukti tersimpan (file baru ditambahkan tanpa menimpa file lama)')
+                : ('Dokumentasi tersedia: ' + (data.photo_name || 'Foto/Sertifikat'));
+            phSpan.appendChild(document.createTextNode(msg));
             phEl.appendChild(phSpan);
         } else {
             phEl.innerHTML = '<span class="text-muted">Belum ada dokumentasi diunggah.</span>';

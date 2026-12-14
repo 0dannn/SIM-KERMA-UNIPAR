@@ -1514,23 +1514,6 @@
         @endphp
 
         <div class="card card-wireframe shadow-sm border mb-4">
-            <div class="card-header bg-white py-3 border-bottom d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
-                <div>
-                    <div class="d-flex align-items-center gap-2 flex-wrap">
-                        <h6 class="mb-0 fw-bold text-uppercase">
-                            <i class="bi bi-file-earmark-text text-primary me-1"></i> Repositori Dokumen Resmi Kerja Sama
-                        </h6>
-                        <span class="badge bg-primary text-white font-monospace" style="font-size: 0.72rem;">{{ $documents->count() }} NASKAH TERDAFTAR</span>
-                    </div>
-                    <small class="text-muted" style="font-size: 0.75rem;">Penyimpanan Terorganisasi Naskah MoU, MoA/PKS, IA, Proposal, Dokumen Pendukung &amp; Laporan Pelaksanaan</small>
-                </div>
-                <div class="d-flex gap-2">
-                    <a href="{{ route('simkerma.index', ['menu' => 4, 'view' => 'new']) }}" class="btn btn-primary btn-sm fw-semibold shadow-sm repo-cta-primary">
-                        <i class="bi bi-cloud-upload me-1"></i> Unggah / Ajukan Naskah Baru
-                    </a>
-                </div>
-            </div>
-
             <!-- KONSOL FILTER & TAB KATEGORI DOKUMEN -->
             <div class="repo-filter-bar">
                 <div class="d-flex flex-wrap align-items-end justify-content-between gap-2">
@@ -1584,7 +1567,7 @@
             </div>
 
             <!-- PANEL FILTER LANJUTAN (COLLAPSIBLE) -->
-            <div class="px-3 py-2 bg-white border-bottom d-none" id="repoAdvancedFilterPanel">
+            <div class="px-3 py-2 bg-white border-bottom" id="repoAdvancedFilterPanel">
                 <div class="row g-2 align-items-end">
                     <div class="col-6 col-md-3">
                         <label class="form-label mb-1 text-muted fw-semibold" style="font-size: 0.72rem;">Unit / Fakultas Pengusul</label>
@@ -4695,7 +4678,7 @@
                 $outEmpty = trim((string) $a->outputs) === '' || trim((string) $a->outputs) === '-';
                 return $catEmpty || $tgtEmpty || $outEmpty;
             })->count();
-            $actNoEvidenceCount = $activities->filter(fn($a) => !$a->hasValidEvidenceFile() && !$a->hasValidPhotoFile())->count();
+            $actNoEvidenceCount = $activities->filter(fn($a) => count($a->allEvidencesList()) === 0)->count();
 
             $uncoveredTypeCounts = [
                 'MoU' => $uncoveredActiveDocs->filter(fn($d) => str_starts_with(strtoupper((string)$d->doc_type), 'MOU') || str_contains(strtoupper((string)$d->doc_type), 'KEPAHAMAN'))->count(),
@@ -4916,12 +4899,12 @@
                     <div class="table-responsive act-table-wrap">
                         <table class="table align-middle mb-0" id="activityTable">
                             <colgroup>
-                                <col style="width: 5%;">
-                                <col style="width: 25%;">
-                                <col style="width: 19.5%;">
-                                <col style="width: 21.5%;">
+                                <col style="width: 40px;">
+                                <col style="width: 26%;">
+                                <col style="width: 20%;">
+                                <col style="width: 22.5%;">
                                 <col style="width: 12.5%;">
-                                <col style="width: 16.5%;">
+                                <col>
                             </colgroup>
                             <thead>
                                 <tr>
@@ -4952,8 +4935,11 @@
                                             default => 'is-done',
                                         };
                                         $stMeta = $act->status_meta;
+                                        $evList = $act->allEvidencesList();
+                                        $evCount = count($evList);
                                         $hasEv = $act->hasValidEvidenceFile();
                                         $hasPh = $act->hasValidPhotoFile();
+                                        $hasAnyEvidence = $evCount > 0 || $hasEv || $hasPh;
                                         $picUnitDisplay = $act->pic_unit ?: ($doc->unit ?? '-');
                                         $hasTarget = trim((string) $act->target_qty) !== '' && trim((string) $act->target_qty) !== '-';
                                         $hasRealized = trim((string) $act->realized_qty) !== '' && trim((string) $act->realized_qty) !== '-';
@@ -4998,6 +4984,8 @@
                                             'evidence_name' => $hasEv ? basename((string)$act->evidence_file) : '',
                                             'has_photo' => $hasPh,
                                             'photo_name' => $hasPh ? basename((string)$act->evidence_photos) : '',
+                                            'evidences' => $evList,
+                                            'evidence_count' => $evCount,
                                         ];
                                     @endphp
                                     <tr class="activity-row"
@@ -5005,7 +4993,7 @@
                                         data-category="{{ $act->activity_category ?: '' }}"
                                         data-doc-active="{{ $docIsActive ? '1' : '0' }}"
                                         data-needs-data="{{ $needsData ? '1' : '0' }}"
-                                        data-has-evidence="{{ ($hasEv || $hasPh) ? '1' : '0' }}"
+                                        data-has-evidence="{{ $hasAnyEvidence ? '1' : '0' }}"
                                         data-search="{{ $actSearchText }}">
                                         <!-- 1. NOMOR -->
                                         <td class="text-center fw-semibold text-muted act-row-no" style="font-variant-numeric: tabular-nums;">{{ $loop->iteration }}</td>
@@ -5112,26 +5100,42 @@
                                             @endif
                                         </td>
 
-                                        <!-- 5. BUKTI PELAKSANAAN MINIMALIS -->
+                                        <!-- 5. BUKTI PELAKSANAAN MULTI-FILE MINIMALIS -->
                                         <td class="text-center">
-                                            @if ($hasEv || $hasPh)
+                                            @if ($evCount > 0)
+                                                @php
+                                                    $primaryEv = $evList[0];
+                                                    $shortCatLabel = match($primaryEv['category'] ?? '') {
+                                                        'LAPORAN' => 'Laporan',
+                                                        'FOTO' => 'Foto',
+                                                        'SERTIFIKAT' => 'Sertifikat',
+                                                        'PUBLIKASI' => 'Publikasi',
+                                                        default => 'Berkas',
+                                                    };
+                                                    $primaryIcon = ($primaryEv['ext'] ?? '') === 'pdf'
+                                                        ? 'bi-file-earmark-pdf-fill text-danger'
+                                                        : (!empty($primaryEv['is_image']) ? 'bi-image-fill text-success' : 'bi-file-earmark-text-fill text-primary');
+                                                @endphp
                                                 <div class="d-inline-flex flex-column align-items-stretch gap-1">
-                                                    @if ($hasEv)
-                                                        <a href="{{ asset($act->evidence_file) }}" target="_blank" class="act-file-chip" title="Laporan: {{ basename($act->evidence_file) }}">
-                                                            <i class="bi bi-file-earmark-pdf-fill text-danger"></i>
-                                                            <span>Laporan</span>
-                                                        </a>
-                                                    @endif
-                                                    @if ($hasPh)
-                                                        <a href="{{ asset($act->evidence_photos) }}" target="_blank" class="act-file-chip" title="Dokumentasi / Foto: {{ basename($act->evidence_photos) }}">
-                                                            <i class="bi bi-image-fill text-success"></i>
-                                                            <span>Foto / Dok.</span>
-                                                        </a>
+                                                    <a href="{{ $primaryEv['url'] }}" target="_blank" class="act-file-chip" title="{{ $primaryEv['category_label'] }}: {{ $primaryEv['name'] }}">
+                                                        <i class="bi {{ $primaryIcon }}"></i>
+                                                        <span>{{ $shortCatLabel }}</span>
+                                                    </a>
+                                                    @if ($evCount > 1)
+                                                        <button type="button" class="act-file-chip justify-content-center fw-semibold text-primary" data-activity='@json($actPayload)' onclick="openActivityEvidenceModal(this)" title="Lihat &amp; kelola semua {{ $evCount }} berkas bukti">
+                                                            <i class="bi bi-collection-fill"></i>
+                                                            <span>+{{ $evCount - 1 }} ({{ $evCount }} File)</span>
+                                                        </button>
+                                                    @elseif ($canManageMenu5)
+                                                        <button type="button" class="act-file-chip justify-content-center text-primary" data-activity='@json($actPayload)' onclick="openActivityEvidenceModal(this)" title="Buka galeri atau tambah banyak berkas bukti">
+                                                            <i class="bi bi-folder2-open"></i>
+                                                            <span>+ Kelola (1)</span>
+                                                        </button>
                                                     @endif
                                                 </div>
                                             @else
                                                 @if ($canManageMenu5)
-                                                    <button type="button" class="act-quiet-cue justify-content-center" data-activity='@json($actPayload)' onclick="openEditActivityModal(this)" title="Klik untuk mengunggah laporan atau foto bukti">
+                                                    <button type="button" class="act-quiet-cue justify-content-center" data-activity='@json($actPayload)' onclick="openActivityEvidenceModal(this)" title="Klik untuk mengunggah satu atau banyak berkas bukti">
                                                         <i class="bi bi-upload text-primary"></i>
                                                         <span class="act-cue-action">Unggah Bukti</span>
                                                     </button>
@@ -5270,12 +5274,12 @@
                             <div class="table-responsive act-table-wrap border rounded">
                                 <table class="table align-middle mb-0" id="uncoveredDocsTable">
                                     <colgroup>
-                                        <col style="width: 5%;">
-                                        <col style="width: 18%;">
-                                        <col style="width: 34%;">
-                                        <col style="width: 19%;">
+                                        <col style="width: 40px;">
+                                        <col style="width: 18.5%;">
+                                        <col style="width: 34.5%;">
+                                        <col style="width: 19.5%;">
                                         <col style="width: 12%;">
-                                        <col style="width: 12%;">
+                                        <col>
                                     </colgroup>
                                     <thead>
                                         <tr>
@@ -5530,8 +5534,9 @@
                                     <div class="text-muted mt-1" style="font-size: 0.68rem;">Otomatis tersimpan ke Lampiran Detail Menu 03</div>
                                 </div>
                                 <div class="col-sm-6">
-                                    <label class="form-label fw-bold text-dark">Unggah Dokumentasi / Sertifikat (Opsional)</label>
-                                    <input type="file" name="evidence_photos_upload" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.pdf,.zip">
+                                    <label class="form-label fw-bold text-dark">Unggah Dokumentasi / Sertifikat (Bisa Multi-File)</label>
+                                    <input type="file" name="evidence_photos_upload[]" class="form-control form-control-sm" multiple accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.zip">
+                                    <div class="text-muted mt-1" style="font-size: 0.68rem;">Dapat memilih lebih dari 1 berkas sekaligus</div>
                                 </div>
 
                                 <div class="col-12">
@@ -5552,6 +5557,7 @@
         </div>
 
         @include('simkerma.partials.activity_edit_modal', ['redirectToDetail' => false])
+        @include('simkerma.partials.activity_evidence_modal', ['redirectToDetail' => false])
 
         @push('scripts')
         <script>
@@ -6975,7 +6981,29 @@
             var d = JSON.parse(raw);
             document.getElementById('editEvalIdInput').value = d.id || '';
             document.getElementById('editEvalDocSubtitle').textContent = d.doc_label || '';
-            document.getElementById('editEvalPeriod').value = d.evaluation_period || '';
+
+            var periodSelect = document.getElementById('editEvalPeriod');
+            if (periodSelect) {
+                periodSelect.querySelectorAll('option[data-historical-period="1"]').forEach(function(opt) {
+                    opt.remove();
+                });
+                var savedPeriod = (d.evaluation_period || '').trim();
+                if (savedPeriod !== '') {
+                    var hasOption = Array.from(periodSelect.options).some(function(opt) {
+                        return opt.value === savedPeriod;
+                    });
+                    if (!hasOption) {
+                        var histOpt = document.createElement('option');
+                        histOpt.value = savedPeriod;
+                        histOpt.textContent = savedPeriod + ' (Periode Tersimpan)';
+                        histOpt.setAttribute('data-historical-period', '1');
+                        periodSelect.insertBefore(histOpt, periodSelect.firstChild);
+                    }
+                    periodSelect.value = savedPeriod;
+                } else if (periodSelect.options.length > 0) {
+                    periodSelect.selectedIndex = 0;
+                }
+            }
             document.getElementById('editEvalScoreReal').value = d.score_realization || '3';
             document.getElementById('editEvalScoreBen').value = d.score_benefit || '3';
             document.getElementById('editEvalScorePart').value = d.score_partner || '3';
