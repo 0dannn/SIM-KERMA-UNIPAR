@@ -46,8 +46,9 @@
     {{-- ===================================================================================== --}}
     @elseif ($activeMenu === 2)
         @php
-            $canVerifyPartner = in_array($activeRole, ['MASTER', 'ADMIN', 'LEGAL'], true);
-            $canDeletePartner = in_array($activeRole, ['MASTER', 'ADMIN'], true);
+            $canManageMenu2 = in_array($activeRole, ['MASTER', 'ADMIN'], true);
+            $canVerifyPartner = $canManageMenu2;
+            $canDeletePartner = $canManageMenu2;
             $partnerPayloads = [];
 
             // Ringkasan cepat jumlah mitra per sektor resmi & profil belum lengkap untuk strip filter Menu 2
@@ -141,12 +142,11 @@
             <!-- 2. TOOLBAR AKSI RINGKAS (FLUSH) -->
             <div class="partner-toolbar px-3 py-2 bg-white border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
                 <div class="d-flex flex-wrap align-items-center gap-2">
-                    <button type="button" class="btn btn-primary btn-sm fw-semibold shadow-sm" data-bs-toggle="modal" data-bs-target="#createPartnerModal">
-                        <i class="bi bi-plus-lg me-1"></i> Tambah Mitra
-                    </button>
-                    <a href="{{ route('simkerma.index', ['menu' => 4, 'view' => 'new']) }}" class="btn btn-outline-dark btn-sm fw-semibold shadow-sm">
-                        <i class="bi bi-file-earmark-plus me-1"></i> Ajukan Naskah Baru
-                    </a>
+                    @if ($canManageMenu2)
+                        <button type="button" class="btn btn-primary btn-sm fw-semibold shadow-sm" data-bs-toggle="modal" data-bs-target="#createPartnerModal">
+                            <i class="bi bi-plus-lg me-1"></i> Tambah Mitra
+                        </button>
+                    @endif
                     <button type="button" id="btnPartnerExportExcel" class="btn btn-success btn-sm fw-semibold shadow-sm text-white" onclick="exportFilteredPartnersToExcel()" title="Ekspor Data Mitra Terfilter ke Excel">
                         <i class="bi bi-file-earmark-excel me-1"></i> Excel
                     </button>
@@ -156,10 +156,6 @@
                     </button>
                 </div>
                 <div class="d-flex flex-wrap align-items-center justify-content-md-end gap-2">
-                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle px-2.5 py-1.5 fw-medium d-inline-flex align-items-center gap-1" style="font-size: 0.72rem;" title="Persentase (%) di kolom Jenis Mitra menunjukkan kelengkapan 6 data profil mitra: Kota, Alamat, Telepon, Email, Nama PIC, dan Kontak PIC.">
-                        <i class="bi bi-info-circle-fill"></i>
-                        <span>Data % = Kelengkapan 6 profil (Kota, Alamat, Telp, Email, PIC, Kontak PIC)</span>
-                    </span>
                     <span class="badge bg-light text-dark border px-3 py-1.5 fw-semibold" style="font-size: 0.75rem;">
                         Total: <span id="partnerVisibleCount" class="fw-bold text-primary">{{ $partners->count() }}</span> Mitra Terdaftar
                     </span>
@@ -423,11 +419,13 @@
                                                 <i class="bi bi-three-dots-vertical"></i>
                                             </button>
                                             <ul class="dropdown-menu dropdown-menu-end shadow border-0 small py-1" style="font-size: 0.78rem; min-width: 175px;">
-                                                <li>
-                                                    <button type="button" class="dropdown-item py-1.5 px-3 text-dark d-flex align-items-center gap-2 js-open-partner-edit" data-partner-id="{{ $partner->id }}">
-                                                        <i class="bi bi-pencil-square text-warning"></i> Edit Data Mitra
-                                                    </button>
-                                                </li>
+                                                @if ($canManageMenu2)
+                                                    <li>
+                                                        <button type="button" class="dropdown-item py-1.5 px-3 text-dark d-flex align-items-center gap-2 js-open-partner-edit" data-partner-id="{{ $partner->id }}">
+                                                            <i class="bi bi-pencil-square text-warning"></i> Edit Data Mitra
+                                                        </button>
+                                                    </li>
+                                                @endif
                                                 @if ($firstDoc)
                                                     <li>
                                                         <a class="dropdown-item py-1.5 px-3 text-primary d-flex align-items-center gap-2" href="{{ route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $firstDoc->doc_id]) }}">
@@ -4267,9 +4265,11 @@
                             <a href="{{ route('simkerma.index', ['menu' => 4, 'view' => 'new_mou']) }}" class="btn btn-primary waves-effect waves-light" id="tambahBtn">
                                 <i class="bi bi-plus-lg me-1"></i> Tambah
                             </a>
-                            <a href="{{ route('simkerma.index', ['menu' => 4, 'view' => 'legacy']) }}" class="btn btn-secondary waves-effect waves-light">
-                                <i class="bi bi-clock-history me-1"></i> Kerja Sama Lampau
-                            </a>
+                            @if (in_array($activeRole, ['MASTER', 'ADMIN'], true))
+                                <a href="{{ route('simkerma.index', ['menu' => 4, 'view' => 'legacy']) }}" class="btn btn-secondary waves-effect waves-light">
+                                    <i class="bi bi-clock-history me-1"></i> Kerja Sama Lampau
+                                </a>
+                            @endif
                             <button type="button" class="btn btn-success waves-effect waves-light" id="export" onclick="exportTableToExcel('documentsTable', 'Data_Kerja_Sama')">
                                 <i class="bi bi-file-earmark-excel me-1"></i> Excel
                             </button>
@@ -4405,31 +4405,42 @@
                                         <!-- 6. Action -->
                                         <td class="text-center align-middle">
                                             <div class="d-inline-flex align-items-center justify-content-center gap-1 flex-nowrap">
-                                                @if (in_array($doc->status, ['DRAFT', 'REVIEW', 'LEGAL_REVIEW', 'VERIFIED', 'APPROVED', 'WARNING', 'WARNING_EXPIRY', 'EXPIRED']))
-                                                    <button type="button" 
-                                                            class="btn btn-sm btn-primary fw-semibold px-2.5 py-1 d-inline-flex align-items-center justify-content-center gap-1 shadow-sm text-nowrap" 
-                                                            style="height: 31px; border-radius: 4px; font-size: 0.76rem;" 
-                                                            data-bs-toggle="modal" 
-                                                            data-bs-target="#fsmModal_{{ $doc->id }}" 
-                                                            data-bs-placement="top" 
-                                                            title="Proses alur status dokumen">
-                                                        <i class="bi bi-sliders"></i>
-                                                        <span>Proses</span>
-                                                    </button>
+                                                @php $isAdminM4 = in_array($activeRole, ['MASTER', 'ADMIN'], true); @endphp
+                                                @if ($isAdminM4 || ($doc->status === 'DRAFT' && !$doc->isInAddendumCycle()))
+                                                    @if (in_array($doc->status, ['DRAFT', 'REVIEW', 'LEGAL_REVIEW', 'VERIFIED', 'APPROVED', 'WARNING', 'WARNING_EXPIRY', 'EXPIRED']))
+                                                        <button type="button" 
+                                                                class="btn btn-sm btn-primary fw-semibold px-2.5 py-1 d-inline-flex align-items-center justify-content-center gap-1 shadow-sm text-nowrap" 
+                                                                style="height: 31px; border-radius: 4px; font-size: 0.76rem;" 
+                                                                data-bs-toggle="modal" 
+                                                                data-bs-target="#fsmModal_{{ $doc->id }}" 
+                                                                data-bs-placement="top" 
+                                                                title="{{ $isAdminM4 ? 'Proses alur status dokumen' : 'Ajukan draf ke pemeriksaan Admin' }}">
+                                                            <i class="bi bi-sliders"></i>
+                                                            <span>{{ $isAdminM4 ? 'Proses' : 'Ajukan' }}</span>
+                                                        </button>
+                                                    @else
+                                                        <button type="button" 
+                                                                class="btn btn-sm btn-outline-primary fw-semibold px-2.5 py-1 d-inline-flex align-items-center justify-content-center gap-1 shadow-2xs text-nowrap" 
+                                                                style="height: 31px; border-radius: 4px; font-size: 0.76rem;" 
+                                                                data-bs-toggle="modal" 
+                                                                data-bs-target="#fsmModal_{{ $doc->id }}" 
+                                                                data-bs-placement="top" 
+                                                                title="Kelola status &amp; perpanjangan">
+                                                            <i class="bi bi-sliders"></i>
+                                                            <span>Status</span>
+                                                        </button>
+                                                    @endif
                                                 @else
-                                                    <button type="button" 
-                                                            class="btn btn-sm btn-outline-primary fw-semibold px-2.5 py-1 d-inline-flex align-items-center justify-content-center gap-1 shadow-2xs text-nowrap" 
-                                                            style="height: 31px; border-radius: 4px; font-size: 0.76rem;" 
-                                                            data-bs-toggle="modal" 
-                                                            data-bs-target="#fsmModal_{{ $doc->id }}" 
-                                                            data-bs-placement="top" 
-                                                            title="Kelola status &amp; perpanjangan">
-                                                        <i class="bi bi-sliders"></i>
-                                                        <span>Status</span>
-                                                    </button>
+                                                    <a href="{{ route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $doc->doc_id]) }}"
+                                                       class="btn btn-sm btn-outline-secondary fw-semibold px-2.5 py-1 d-inline-flex align-items-center justify-content-center gap-1 text-nowrap"
+                                                       style="height: 31px; border-radius: 4px; font-size: 0.76rem;"
+                                                       title="Lihat detail naskah (Hanya Admin/Master yang memproses alur)">
+                                                        <i class="bi bi-eye"></i>
+                                                        <span>Lihat</span>
+                                                    </a>
                                                 @endif
 
-                                                @if (($doc->status === 'DRAFT' && !$doc->isInAddendumCycle()) || $activeRole === 'MASTER' || $activeRole === 'ADMIN')
+                                                @if ($isAdminM4)
                                                     <form method="POST" action="{{ route('simkerma.delete-draft') }}" class="d-inline m-0 p-0" onsubmit="return confirm('KONFIRMASI PENGHAPUSAN DOKUMEN:\n\nApakah Anda yakin ingin menghapus dokumen {{ $doc->doc_id }} [{{ $stLabelId }}] ({{ addslashes($doc->partner_name) }}) secara permanen?\n\nPERHATIAN: Dokumen yang dihapus tidak dapat dipulihkan kembali.')">
                                                         @csrf
                                                         <input type="hidden" name="doc_id" value="{{ $doc->doc_id }}">
@@ -4656,7 +4667,7 @@
     {{-- ===================================================================================== --}}
     @elseif ($activeMenu === 5)
         @php
-            $canManageMenu5 = in_array($activeRole, ['MASTER', 'ADMIN', 'LEGAL', 'LEADER', 'UNIT'], true);
+            $canManageMenu5 = in_array($activeRole, ['MASTER', 'ADMIN'], true);
             $isActiveDocCov = fn($d): bool => $d && (in_array($d->status, ['ACTIVE', 'WARNING'], true) || (method_exists($d, 'hasActiveParentCoverage') && $d->hasActiveParentCoverage()));
             $activeCovDocs = $documents->filter($isActiveDocCov);
             $totalActiveDocs = $activeCovDocs->count();

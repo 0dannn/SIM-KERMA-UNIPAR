@@ -35,7 +35,7 @@ class DocumentEvaluation extends Model
         'Penghentian (Terminasi Kerja Sama)',
     ];
 
-    public const EVALUATOR_ROLES = ['MASTER', 'ADMIN', 'LEADER', 'LEGAL'];
+    public const EVALUATOR_ROLES = ['MASTER', 'ADMIN'];
 
     /**
      * Daftar pilihan periode evaluasi kerja sama (dapat dipilih di form Monev).

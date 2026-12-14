@@ -28,14 +28,14 @@ class FSMWorkflowEngineService
         'DRAFT' => [
             'SUBMIT' => [
                 'to' => 'REVIEW',
-                'roles' => ['UNIT', 'ADMIN', 'MASTER'],
+                'roles' => ['UNIT', 'LEGAL', 'LEADER', 'ADMIN', 'MASTER'],
                 'label' => 'Ajukan Naskah ke Meja Pemeriksaan (SUBMIT)',
                 'icon' => 'bi-send-fill',
                 'btn' => 'btn-dark'
             ],
             'CANCEL' => [
                 'to' => 'CANCELLED',
-                'roles' => ['UNIT', 'ADMIN', 'MASTER'],
+                'roles' => ['ADMIN', 'MASTER'],
                 'label' => 'Batalkan Pengusulan Naskah (CANCEL)',
                 'icon' => 'bi-x-octagon',
                 'btn' => 'btn-outline-danger'
@@ -44,14 +44,14 @@ class FSMWorkflowEngineService
         'REVIEW' => [
             'VERIFY' => [
                 'to' => 'VERIFIED',
-                'roles' => ['LEADER', 'LEGAL', 'ADMIN', 'MASTER'],
-                'label' => 'Setujui & Verifikasi Kelayakan Draf (Persetujuan Pimpinan / Legal)',
+                'roles' => ['ADMIN', 'MASTER'],
+                'label' => 'Setujui & Verifikasi Kelayakan Draf (Administrator)',
                 'icon' => 'bi-patch-check-fill',
                 'btn' => 'btn-info text-white'
             ],
             'RETURN_TO_DRAFT' => [
                 'to' => 'DRAFT',
-                'roles' => ['LEADER', 'LEGAL', 'ADMIN', 'MASTER'],
+                'roles' => ['ADMIN', 'MASTER'],
                 'label' => 'Kembalikan ke Pengusul (Ditolak / Perlu Perbaikan)',
                 'icon' => 'bi-arrow-return-left',
                 'btn' => 'btn-warning text-dark'
@@ -60,14 +60,14 @@ class FSMWorkflowEngineService
         'VERIFIED' => [
             'ACTIVATE' => [
                 'to' => 'ACTIVE',
-                'roles' => ['LEADER', 'ADMIN', 'MASTER'],
+                'roles' => ['ADMIN', 'MASTER'],
                 'label' => 'Sahkan Naskah & Aktifkan (Teken Basah + Scan)',
                 'icon' => 'bi-patch-check-fill',
                 'btn' => 'btn-success'
             ],
             'RETURN_TO_DRAFT' => [
                 'to' => 'DRAFT',
-                'roles' => ['LEADER', 'LEGAL', 'ADMIN', 'MASTER'],
+                'roles' => ['ADMIN', 'MASTER'],
                 'label' => 'Batalkan Verifikasi & Kembalikan ke Draf',
                 'icon' => 'bi-outline-warning text-dark',
                 'btn' => 'btn-outline-warning text-dark'
@@ -83,7 +83,7 @@ class FSMWorkflowEngineService
             ],
             'RENEW' => [
                 'to' => 'DRAFT',
-                'roles' => ['UNIT', 'LEADER', 'LEGAL', 'ADMIN', 'MASTER'],
+                'roles' => ['ADMIN', 'MASTER'],
                 'label' => 'Inisiasi Draf Adendum / Perpanjangan (Kembali ke Draf)',
                 'icon' => 'bi-arrow-repeat',
                 'btn' => 'btn-primary'
@@ -92,7 +92,7 @@ class FSMWorkflowEngineService
         'WARNING' => [
             'RENEW' => [
                 'to' => 'DRAFT',
-                'roles' => ['UNIT', 'LEADER', 'LEGAL', 'ADMIN', 'MASTER'],
+                'roles' => ['ADMIN', 'MASTER'],
                 'label' => 'Inisiasi Draf Adendum (Kembali ke Draf)',
                 'icon' => 'bi-arrow-repeat',
                 'btn' => 'btn-primary'
@@ -108,7 +108,7 @@ class FSMWorkflowEngineService
         'EXPIRED' => [
             'RENEW' => [
                 'to' => 'DRAFT',
-                'roles' => ['UNIT', 'LEADER', 'LEGAL', 'ADMIN', 'MASTER'],
+                'roles' => ['ADMIN', 'MASTER'],
                 'label' => 'Inisiasi Draf Reaktivasi (Kembali ke Draf)',
                 'icon' => 'bi-arrow-repeat',
                 'btn' => 'btn-dark'
@@ -432,7 +432,7 @@ class FSMWorkflowEngineService
             );
         }
 
-        $allowedRoles = ['UNIT', 'LEGAL', 'LEADER', 'ADMIN', 'MASTER'];
+        $allowedRoles = ['ADMIN', 'MASTER'];
         if (!in_array($actorRole, $allowedRoles, true)) {
             $actorLabel = self::getRoleLabel($actorRole);
             throw new IllegalTransitionException(

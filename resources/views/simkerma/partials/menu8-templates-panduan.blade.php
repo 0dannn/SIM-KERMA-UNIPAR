@@ -1,5 +1,5 @@
 @php
-    $canUploadTemplates = in_array($activeRole, ['MASTER', 'ADMIN', 'LEGAL'], true);
+    $canUploadTemplates = in_array($activeRole, ['MASTER', 'ADMIN'], true);
     $canDeleteTemplates = in_array($activeRole, ['MASTER', 'ADMIN'], true);
     $tplCollection = $templates ?? collect();
     $totalDownloads = (int) $tplCollection->sum('download_count');

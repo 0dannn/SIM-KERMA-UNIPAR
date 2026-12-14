@@ -7,6 +7,7 @@ use App\Models\AuditTrail;
 use App\Models\Document;
 use App\Models\DocumentEvaluation;
 use App\Models\Partner;
+use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
 
@@ -37,11 +38,17 @@ class Menu6MonevTest extends TestCase
         ]);
     }
 
+    private function makeUser(string $role): User
+    {
+        return User::factory()->create(['role' => $role]);
+    }
+
     public function test_unit_role_is_blocked_from_storing_updating_or_sending_reminders(): void
     {
         $doc = $this->createDocWithStatus('UNIPAR-2026-901', 'WARNING');
+        $unitUser = $this->makeUser('UNIT');
 
-        $evalRes = $this->withSession(['active_role' => 'UNIT'])
+        $evalRes = $this->actingAs($unitUser)
             ->post(route('simkerma.store-evaluation'), [
                 'document_id' => $doc->id,
                 'score_realization' => 5,
@@ -53,7 +60,7 @@ class Menu6MonevTest extends TestCase
         $evalRes->assertSessionHas('flash.type', 'danger');
         $this->assertEquals(0, DocumentEvaluation::where('document_id', $doc->id)->count());
 
-        $remRes = $this->withSession(['active_role' => 'UNIT'])
+        $remRes = $this->actingAs($unitUser)
             ->post(route('simkerma.send-reminder'), [
                 'document_id' => $doc->id,
                 'custom_message' => 'Tes pengingat',
@@ -67,7 +74,9 @@ class Menu6MonevTest extends TestCase
     {
         $draftDoc = $this->createDocWithStatus('UNIPAR-2026-902', 'DRAFT');
 
-        $res = $this->withSession(['active_role' => 'ADMIN'])
+        $adminUser = $this->makeUser('ADMIN');
+
+        $res = $this->actingAs($adminUser)
             ->post(route('simkerma.store-evaluation'), [
                 'document_id' => $draftDoc->id,
                 'score_realization' => 3,
@@ -84,9 +93,10 @@ class Menu6MonevTest extends TestCase
     {
         $doc = $this->createDocWithStatus('UNIPAR-2026-903', 'WARNING');
         $evidence = UploadedFile::fake()->create('berita_acara_monev.pdf', 120, 'application/pdf');
+        $adminUser = $this->makeUser('ADMIN');
 
         // 1. Store evaluation
-        $storeRes = $this->withSession(['active_role' => 'ADMIN'])
+        $storeRes = $this->actingAs($adminUser)
             ->post(route('simkerma.store-evaluation'), [
                 'document_id' => $doc->id,
                 'evaluation_period' => 'Evaluasi Akhir Masa Berlaku (2026)',
@@ -112,7 +122,7 @@ class Menu6MonevTest extends TestCase
         $this->assertTrue($eval->hasValidEvidenceFile());
 
         // 2. Update evaluation
-        $updateRes = $this->withSession(['active_role' => 'ADMIN'])
+        $updateRes = $this->actingAs($adminUser)
             ->post(route('simkerma.update-evaluation'), [
                 'evaluation_id' => $eval->id,
                 'evaluation_period' => 'Evaluasi Berkala / Insidental',
@@ -191,7 +201,8 @@ class Menu6MonevTest extends TestCase
         ]);
 
         // Memilih saluran WhatsApp walau pic_contact kosong harus dialihkan aman ke Notifikasi Sistem & Unit Pelaksana
-        $res = $this->withSession(['active_role' => 'ADMIN'])
+        $adminUser = $this->makeUser('ADMIN');
+        $res = $this->actingAs($adminUser)
             ->post(route('simkerma.send-reminder'), [
                 'document_id' => $doc->id,
                 'reminder_channel' => 'WhatsApp / Kontak PIC Mitra + Notifikasi Unit',

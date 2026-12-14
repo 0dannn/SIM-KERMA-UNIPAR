@@ -20,9 +20,26 @@ class HomeController extends Controller
      */
     public function index(Request $request)
     {
-        // Backward-compatibility: jika ada parameter menu/view/doc, arahkan ke aplikasi internal SIMKERMA
+        // Backward-compatibility: jika ada parameter menu/view/doc, arahkan ke aplikasi internal SIMKERMA (terproteksi auth)
         if ($request->has('menu') || $request->has('view') || $request->has('doc') || $request->has('action')) {
             return redirect()->route('simkerma.index', $request->all());
+        }
+
+        // Keamanan Internal: pihak eksternal yang belum login hanya melihat profil & Visi-Misi UNIPAR
+        if (!auth()->check()) {
+            return view('home', [
+                'mouCount' => 0,
+                'moaCount' => 0,
+                'iaCount' => 0,
+                'totalDocs' => 0,
+                'chartTypeLabels' => ['MoU', 'MoA', 'IA'],
+                'chartTypeSeries' => [0, 0, 0],
+                'yearsRange' => [],
+                'docsPerYearSeries' => [],
+                'availableYears' => [],
+                'interactiveStats' => ['all' => ['units' => ['labels' => [], 'series' => []], 'categories' => ['labels' => [], 'series' => []], 'nationalities' => ['labels' => [], 'series' => []]]],
+                'allDocuments' => collect(),
+            ]);
         }
 
         // 1. STATISTIK DOKUMEN KERJA SAMA (SEDERHANA: HANYA MoU, MoA, IA - SEPERTI SIKERMA UNJ)

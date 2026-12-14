@@ -41,6 +41,36 @@ class SimkermaController extends Controller
     }
 
     /**
+     * Resolusi peran aktif terotentikasi; akun non-Admin/Master terkunci pada peran akunnya.
+     */
+    private function resolveActiveRole(): string
+    {
+        if (auth()->check()) {
+            $userRole = strtoupper((string) auth()->user()->role);
+            if (!in_array($userRole, ['MASTER', 'ADMIN'], true)) {
+                return $userRole;
+            }
+            return strtoupper((string) session('active_role', $userRole));
+        }
+
+        return strtoupper((string) session('active_role', 'GUEST'));
+    }
+
+    /**
+     * Penjaga tunggal aksi operasional: hanya ADMIN / MASTER yang diizinkan mengelola menu.
+     */
+    private function requireAdminOrMaster(int $menu = 1, string $actionDesc = 'mengelola menu ini'): ?\Illuminate\Http\RedirectResponse
+    {
+        if (!in_array($this->resolveActiveRole(), ['MASTER', 'ADMIN'], true)) {
+            return redirect()->route('simkerma.index', ['menu' => $menu])->with('flash', [
+                'type' => 'danger',
+                'msg' => "Akses dibatasi: Hanya Admin (Master) yang dapat {$actionDesc}. Peran lain hanya dapat melihat data dan mengajukan draf."
+            ]);
+        }
+        return null;
+    }
+
+    /**
      * Halaman Utama SIMKERMA (Mendukung Menu 1 s.d. 9)
      */
     public function index(Request $request)
@@ -50,11 +80,18 @@ class SimkermaController extends Controller
             $activeMenu = 1;
         }
 
-        // Ambil peran aktif dari auth atau session (default: ADMIN / MASTER)
         if (auth()->check() && !session()->has('active_role')) {
-            session(['active_role' => auth()->user()->role]);
+            session(['active_role' => strtoupper((string) auth()->user()->role)]);
         }
-        $activeRole = session('active_role', auth()->check() ? auth()->user()->role : 'ADMIN');
+        $activeRole = $this->resolveActiveRole();
+        $isAdminMaster = in_array($activeRole, ['MASTER', 'ADMIN'], true);
+
+        if ($activeMenu === 9 && !$isAdminMaster) {
+            return redirect()->route('simkerma.index', ['menu' => 1])->with('flash', [
+                'type' => 'danger',
+                'msg' => 'Akses dibatasi: Menu Konfigurasi & Pengguna hanya dapat diakses oleh Admin (Master).'
+            ]);
+        }
 
         // Sinkronisasi otomatis dokumen yang menyentuh ambang H-N (WARNING) atau melewati tanggal akhir (EXPIRED)
         try {
@@ -216,6 +253,7 @@ class SimkermaController extends Controller
             'current',
             'activeMenu',
             'activeRole',
+            'isAdminMaster',
             'documents',
             'activities',
             'partners',
@@ -395,8 +433,17 @@ class SimkermaController extends Controller
      */
     public function changeRole(Request $request)
     {
+        if (auth()->check() && !in_array(strtoupper((string) auth()->user()->role), ['MASTER', 'ADMIN'], true)) {
+            $lockedRole = strtoupper((string) auth()->user()->role);
+            session(['active_role' => $lockedRole]);
+            return redirect()->route('simkerma.index', ['menu' => 4])->with('flash', [
+                'type' => 'danger',
+                'msg' => 'Akses dibatasi: Pengalihan peran simulasi hanya tersedia bagi Admin (Master).'
+            ]);
+        }
+
         $allowed = ['UNIT', 'LEGAL', 'LEADER', 'SYSTEM', 'MASTER', 'ADMIN'];
-        $role = $request->input('role', 'ADMIN');
+        $role = strtoupper((string) $request->input('role', 'ADMIN'));
         if (in_array($role, $allowed, true)) {
             session(['active_role' => $role]);
         }
@@ -481,7 +528,7 @@ class SimkermaController extends Controller
         $partnerDocNumber = ($inputPartnerDocNumber !== '') ? $inputPartnerDocNumber : '-';
 
         $parentMou = ($docType === 'MoU' || empty($rawParentMou)) ? '-' : $rawParentMou;
-        $activeRole = session('active_role', 'MASTER');
+        $activeRole = $this->resolveActiveRole();
 
         $title = $request->input('title', 'Kerja Sama ' . $docType . ' dengan ' . $partnerName);
 
@@ -656,6 +703,9 @@ class SimkermaController extends Controller
      */
     public function storeJalur2(Request $request)
     {
+        if ($resp = $this->requireAdminOrMaster(4, 'mencatat dokumen kerja sama lampau')) {
+            return $resp;
+        }
         $request->validate([
             'partner_name' => 'required|string|max:255',
             'signed_file' => 'nullable|file|mimes:pdf|max:15360',
@@ -818,7 +868,7 @@ class SimkermaController extends Controller
         $docId = $request->input('doc_id');
         $event = $request->input('event');
         $notes = $request->input('notes', 'Keputusan persetujuan diproses oleh pejabat berwenang');
-        $activeRole = session('active_role', 'MASTER');
+        $activeRole = $this->resolveActiveRole();
 
         $document = Document::where('doc_id', $docId)->orWhere('id', $docId)->firstOrFail();
 
@@ -1297,12 +1347,12 @@ class SimkermaController extends Controller
         ]);
 
         $document = Document::findOrFail($request->input('document_id'));
-        $activeRole = session('active_role', auth()->check() ? auth()->user()->role : 'ADMIN');
+        $activeRole = $this->resolveActiveRole();
 
-        if (!in_array($activeRole, ['MASTER', 'ADMIN', 'LEGAL', 'LEADER', 'UNIT'], true)) {
+        if (!in_array($activeRole, ['MASTER', 'ADMIN'], true)) {
             return redirect()->back()->with('flash', [
                 'type' => 'danger',
-                'msg' => 'Akses dibatasi: Peran aktif tidak memiliki izin mencatat pelaksanaan kegiatan.'
+                'msg' => 'Akses dibatasi: Hanya Admin (Master) yang dapat mencatat kegiatan pelaksanaan.'
             ]);
         }
 
@@ -1386,12 +1436,12 @@ class SimkermaController extends Controller
 
         $activity = Activity::with(['document', 'evidences'])->findOrFail($request->input('activity_id'));
         $document = $activity->document;
-        $activeRole = session('active_role', auth()->check() ? auth()->user()->role : 'ADMIN');
+        $activeRole = $this->resolveActiveRole();
 
-        if (!in_array($activeRole, ['MASTER', 'ADMIN', 'LEGAL', 'LEADER', 'UNIT'], true)) {
+        if (!in_array($activeRole, ['MASTER', 'ADMIN'], true)) {
             return redirect()->back()->with('flash', [
                 'type' => 'danger',
-                'msg' => 'Akses dibatasi: Peran aktif tidak memiliki izin memperbarui catatan kegiatan.'
+                'msg' => 'Akses dibatasi: Hanya Admin (Master) yang dapat memperbarui catatan kegiatan.'
             ]);
         }
 
@@ -1453,11 +1503,11 @@ class SimkermaController extends Controller
             'activity_id' => 'required|exists:activities,id',
         ]);
 
-        $activeRole = session('active_role', auth()->check() ? auth()->user()->role : 'ADMIN');
-        if (!in_array($activeRole, ['MASTER', 'ADMIN', 'UNIT'], true)) {
+        $activeRole = $this->resolveActiveRole();
+        if (!in_array($activeRole, ['MASTER', 'ADMIN'], true)) {
             return redirect()->back()->with('flash', [
                 'type' => 'danger',
-                'msg' => 'Akses dibatasi: Penghapusan catatan kegiatan hanya dapat dilakukan oleh Unit Pengusul atau Administrator.'
+                'msg' => 'Akses dibatasi: Hanya Admin (Master) yang dapat menghapus catatan kegiatan.'
             ]);
         }
 
@@ -1530,11 +1580,11 @@ class SimkermaController extends Controller
             'evidence_uploads.*' => 'file|mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png,gif,webp,zip|max:15360',
         ]);
 
-        $activeRole = session('active_role', auth()->check() ? auth()->user()->role : 'ADMIN');
-        if (!in_array($activeRole, ['MASTER', 'ADMIN', 'LEGAL', 'LEADER', 'UNIT'], true)) {
+        $activeRole = $this->resolveActiveRole();
+        if (!in_array($activeRole, ['MASTER', 'ADMIN'], true)) {
             return redirect()->back()->with('flash', [
                 'type' => 'danger',
-                'msg' => 'Akses dibatasi: Peran aktif tidak memiliki izin mengunggah bukti kegiatan.'
+                'msg' => 'Akses dibatasi: Hanya Admin (Master) yang dapat mengunggah bukti kegiatan.'
             ]);
         }
 
@@ -1578,11 +1628,11 @@ class SimkermaController extends Controller
             'legacy_field' => 'nullable|in:evidence_file,evidence_photos',
         ]);
 
-        $activeRole = session('active_role', auth()->check() ? auth()->user()->role : 'ADMIN');
-        if (!in_array($activeRole, ['MASTER', 'ADMIN', 'UNIT'], true)) {
+        $activeRole = $this->resolveActiveRole();
+        if (!in_array($activeRole, ['MASTER', 'ADMIN'], true)) {
             return redirect()->back()->with('flash', [
                 'type' => 'danger',
-                'msg' => 'Akses dibatasi: Penghapusan berkas bukti hanya dapat dilakukan oleh Unit Pengusul atau Administrator.'
+                'msg' => 'Akses dibatasi: Hanya Admin (Master) yang dapat menghapus berkas bukti.'
             ]);
         }
 
@@ -1741,7 +1791,7 @@ class SimkermaController extends Controller
      */
     private function currentMenu6Actor(): array
     {
-        $activeRole = session('active_role', auth()->check() ? auth()->user()->role : 'ADMIN');
+        $activeRole = $this->resolveActiveRole();
         $actorName = auth()->check() ? auth()->user()->name : FSMWorkflowEngineService::getRoleLabel($activeRole);
         $allowed = in_array($activeRole, DocumentEvaluation::EVALUATOR_ROLES, true);
 
@@ -2136,6 +2186,12 @@ class SimkermaController extends Controller
     public function storePartner(Request $request)
     {
         $isAjax = $request->ajax() || $request->wantsJson() || $request->input('is_ajax');
+        if (!in_array($this->resolveActiveRole(), ['MASTER', 'ADMIN'], true)) {
+            if ($isAjax) {
+                return response()->json(['success' => false, 'message' => 'Hanya Admin (Master) yang dapat menambah data mitra.'], 403);
+            }
+            return $this->requireAdminOrMaster(2, 'menambah data mitra');
+        }
         $cleanOrNull = fn(string $key): ?string => trim((string)$request->input($key, '')) !== '' ? trim((string)$request->input($key)) : null;
 
         $normalizedName = preg_replace('/\s+/', ' ', trim((string)$request->input('name', '')));
@@ -2248,6 +2304,9 @@ class SimkermaController extends Controller
      */
     public function updatePartner(Request $request)
     {
+        if ($resp = $this->requireAdminOrMaster(2, 'mengubah data mitra')) {
+            return $resp;
+        }
         $request->validate([
             'id' => 'required|exists:partners,id',
             'name' => 'required|string|max:255',
@@ -2364,6 +2423,9 @@ class SimkermaController extends Controller
      */
     public function updateDocument(Request $request)
     {
+        if ($resp = $this->requireAdminOrMaster(3, 'memperbarui informasi dokumen')) {
+            return $resp;
+        }
         $docId = $request->input('doc_id');
         $document = Document::where('doc_id', $docId)->orWhere('id', $docId)->firstOrFail();
         $activeRole = session('active_role', auth()->check() ? auth()->user()->role : 'ADMIN');
@@ -2491,6 +2553,9 @@ class SimkermaController extends Controller
      */
     public function uploadDocumentFile(Request $request)
     {
+        if ($resp = $this->requireAdminOrMaster(3, 'mengunggah berkas dokumen')) {
+            return $resp;
+        }
         $request->validate([
             'file' => 'required|file|mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png|max:15360',
             'file_type' => 'required|in:draft,signed,proposal,rencana_kegiatan,dokumen_pendukung,laporan_pelaksanaan',
@@ -2577,6 +2642,9 @@ class SimkermaController extends Controller
      */
     public function deleteDocumentAttachment(Request $request)
     {
+        if ($resp = $this->requireAdminOrMaster(3, 'menghapus lampiran dokumen')) {
+            return $resp;
+        }
         $request->validate([
             'attachment_id' => 'required|exists:document_attachments,id',
         ]);
@@ -2653,6 +2721,9 @@ class SimkermaController extends Controller
      */
     public function storeLegacy(Request $request)
     {
+        if ($resp = $this->requireAdminOrMaster(4, 'mencatat dokumen kerja sama lampau')) {
+            return $resp;
+        }
         // Validasi field wajib pencatatan kerja sama lampau
         $firstPartySigner = trim((string)$request->input('first_party_signer'));
         $secondPartySigner = trim((string)$request->input('second_party_signer'));
@@ -2859,9 +2930,12 @@ class SimkermaController extends Controller
      */
     public function renewDraft(Request $request)
     {
+        if ($resp = $this->requireAdminOrMaster(4, 'mengajukan perpanjangan atau adendum')) {
+            return $resp;
+        }
         $docId = $request->input('doc_id');
         $document = Document::where('doc_id', $docId)->orWhere('id', $docId)->firstOrFail();
-        $activeRole = session('active_role', 'MASTER');
+        $activeRole = $this->resolveActiveRole();
         $actorTitle = match ($activeRole) {
             'LEGAL' => 'Tim Telaah Legal',
             'LEADER' => 'Pimpinan Rektorat',
@@ -2903,9 +2977,12 @@ class SimkermaController extends Controller
      */
     public function cancelAddendum(Request $request)
     {
+        if ($resp = $this->requireAdminOrMaster(4, 'membatalkan siklus adendum')) {
+            return $resp;
+        }
         $docId = $request->input('doc_id');
         $document = Document::where('doc_id', $docId)->orWhere('id', $docId)->firstOrFail();
-        $activeRole = session('active_role', auth()->check() ? auth()->user()->role : 'ADMIN');
+        $activeRole = $this->resolveActiveRole();
         $actorTitle = match ($activeRole) {
             'LEGAL' => 'Tim Telaah Legal',
             'LEADER' => 'Pimpinan Rektorat',
@@ -3165,13 +3242,10 @@ class SimkermaController extends Controller
 
     public function storeTemplate(Request $request)
     {
-        $activeRole = session('active_role', auth()->check() ? auth()->user()->role : 'ADMIN');
-        if (!in_array($activeRole, ['MASTER', 'ADMIN', 'LEGAL'], true)) {
-            return redirect()->route('simkerma.index', ['menu' => 8])->with('flash', [
-                'type' => 'danger',
-                'msg' => 'Akses dibatasi: Hanya Admin/BKUI atau Tim Legal yang dapat menambah template resmi.'
-            ]);
+        if ($resp = $this->requireAdminOrMaster(8, 'menambah template resmi')) {
+            return $resp;
         }
+        $activeRole = $this->resolveActiveRole();
 
         $request->validate([
             'title' => 'required|string|max:255',
@@ -3266,14 +3340,7 @@ class SimkermaController extends Controller
 
     private function guardMenu9Admin(): ?\Illuminate\Http\RedirectResponse
     {
-        $activeRole = session('active_role', auth()->check() ? auth()->user()->role : 'ADMIN');
-        if (!in_array($activeRole, ['MASTER', 'ADMIN'], true)) {
-            return redirect()->route('simkerma.index', ['menu' => 9])->with('flash', [
-                'type' => 'danger',
-                'msg' => 'Akses dibatasi: Pengelolaan akun, unit, dan parameter sistem hanya diizinkan untuk Administrator / BKUI.'
-            ]);
-        }
-        return null;
+        return $this->requireAdminOrMaster(9, 'mengelola akun, unit, dan parameter sistem');
     }
 
     public function storeUser(Request $request)

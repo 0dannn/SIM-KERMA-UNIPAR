@@ -408,6 +408,32 @@
             box-shadow: 0 12px 24px rgba(0, 0, 0, 0.14);
         }
 
+        /* Visi & Misi Interaktif + Kartu Statistik Klik-Filter + Scroll Reveal */
+        .vm-card {
+            border-top: 3px solid #2563eb;
+            transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+        }
+        .vm-card.vm-card-misi {
+            border-top-color: #059669;
+        }
+        .vm-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 14px 28px rgba(15, 23, 42, 0.08);
+        }
+        .vm-misi-item {
+            padding: 8px 10px;
+            border-radius: 8px;
+            border-left: 3px solid transparent;
+            transition: background-color 0.2s ease, border-color 0.2s ease;
+        }
+        .vm-misi-item:hover {
+            background-color: #f8fafc;
+            border-left-color: #10b981;
+        }
+        #stats .glass-card {
+            cursor: pointer;
+        }
+
         /* Modern Footer ala SIKERMA UNJ */
         .modern-footer {
             background-color: var(--base-700);
@@ -447,11 +473,18 @@
 
             <div class="collapse navbar-collapse" id="navbarResponsive">
                 <ul class="navbar-nav ms-auto my-2 my-lg-0 align-items-lg-center">
-                    <li class="nav-item"><a class="nav-link text-shadow" href="#stats">Statistik</a></li>
-                    <li class="nav-item"><a class="nav-link text-shadow" href="#graphic-stat">Grafik</a></li>
-                    <li class="nav-item"><a class="nav-link text-shadow" href="#info">Kerja Sama</a></li>
+                    <li class="nav-item"><a class="nav-link text-shadow" href="#visi-misi">Visi &amp; Misi</a></li>
+                    @auth
+                        <li class="nav-item"><a class="nav-link text-shadow" href="#stats">Statistik</a></li>
+                        <li class="nav-item"><a class="nav-link text-shadow" href="#graphic-stat">Grafik</a></li>
+                        <li class="nav-item"><a class="nav-link text-shadow" href="#info">Kerja Sama</a></li>
+                    @endauth
                     <li class="nav-item"><a class="nav-link text-shadow" href="#contact">Kontak</a></li>
-                    <li class="nav-item"><a class="nav-link text-shadow" href="{{ route('login') }}">Masuk</a></li>
+                    @auth
+                        <li class="nav-item"><a class="nav-link text-shadow" href="{{ route('simkerma.index') }}">Portal Internal</a></li>
+                    @else
+                        <li class="nav-item"><a class="nav-link text-shadow" href="{{ route('login') }}">Masuk</a></li>
+                    @endauth
                 </ul>
             </div>
         </div>
@@ -472,16 +505,65 @@
                     </h1>
                     <hr class="divider">
                     <p class="hero-desc mb-4 text-shadow">
-                        Portal pengelolaan dan publikasi kemitraan Universitas Parna Raya untuk mendukung kolaborasi akademik, riset, pengabdian masyarakat, dan program MBKM secara berkelanjutan.
+                        Portal pengelolaan kerja sama internal Universitas Parna Raya untuk mendukung kolaborasi akademik, riset, pengabdian masyarakat, dan program MBKM secara terintegrasi.
                     </p>
-                    <a class="btn btn-unj-cta btn-xl drop-shadow" href="{{ route('login') }}">
-                        <i class="bi bi-box-arrow-in-right me-2"></i>Masuk SIKERMA
-                    </a>
+                    @auth
+                        <a class="btn btn-unj-cta btn-xl drop-shadow" href="{{ route('simkerma.index') }}">
+                            <i class="bi bi-grid-fill me-2"></i>Buka Portal KERMA UNIPAR
+                        </a>
+                    @else
+                        <a class="btn btn-unj-cta btn-xl drop-shadow" href="{{ route('login') }}">
+                            <i class="bi bi-shield-lock-fill me-2"></i>Login Akun Internal
+                        </a>
+                        <div class="mt-3 text-white-50 small">
+                            <i class="bi bi-lock-fill me-1"></i>Seluruh data naskah dan alur kerja bersifat rahasia internal Universitas Parna Raya
+                        </div>
+                    @endauth
                 </div>
             </div>
         </div>
     </header>
 
+    <!-- VISI & MISI UNIVERSITAS PARNA RAYA -->
+    <section class="page-section modern-section" id="visi-misi">
+        <div class="container px-4 px-lg-5">
+            <div class="text-center">
+                <h2 class="mt-0 modern-heading">Visi &amp; Misi Universitas Parna Raya</h2>
+                <hr class="divider">
+            </div>
+
+            <div class="row g-4 mt-2 align-items-stretch">
+                <div class="col-lg-5">
+                    <div class="soft-panel vm-card p-4 h-100 d-flex flex-column justify-content-center">
+                        <div class="d-flex align-items-center gap-2 mb-3">
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">
+                                <i class="bi bi-eye-fill me-1"></i> Visi Universitas
+                            </span>
+                        </div>
+                        <p class="mb-0 text-dark fw-medium" style="font-size: 1.02rem; line-height: 1.7;">
+                            &ldquo;Menjadi universitas yang meluluskan sumber daya manusia berdaya saing tinggi, unggul di bidang teknologi dan kesehatan, mandiri, dan berjiwa entrepreneur.&rdquo;
+                        </p>
+                    </div>
+                </div>
+                <div class="col-lg-7">
+                    <div class="soft-panel vm-card vm-card-misi p-4 h-100">
+                        <div class="d-flex align-items-center gap-2 mb-3">
+                            <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
+                                <i class="bi bi-bullseye me-1"></i> Misi Universitas
+                            </span>
+                        </div>
+                        <ol class="mb-0 ps-3 text-dark d-flex flex-column gap-1" style="font-size: 0.95rem; line-height: 1.65;">
+                            <li class="vm-misi-item">Menyelenggarakan pendidikan yang berkualitas sesuai dengan standar kompetensi, berwawasan global, dan berorientasi pada <em>e-business</em>.</li>
+                            <li class="vm-misi-item">Menghasilkan karya ilmiah melalui penelitian yang berorientasi pada pengembangan teknologi terkini.</li>
+                            <li class="vm-misi-item">Menyelenggarakan pengabdian kepada masyarakat di dunia usaha yang bermanfaat untuk peningkatan di bidang teknologi dan <em>e-business</em> demi kesejahteraan masyarakat.</li>
+                        </ol>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    @auth
     @php
         $statCards = [
             ['variant' => 'glass-card-mou', 'icon' => 'bi-journal-bookmark-fill', 'title' => 'MoU', 'sub' => 'Memorandum of Understanding', 'total' => $mouCount],
@@ -499,12 +581,12 @@
             <div class="row g-4 text-center mt-2 justify-content-center">
                 @foreach ($statCards as $sc)
                     <div class="col-lg-4 col-md-6">
-                        <div class="card border-0 h-100 glass-card {{ $sc['variant'] }}">
+                        <div class="card border-0 h-100 glass-card {{ $sc['variant'] }}" data-stat-type="{{ $sc['title'] }}" title="Klik untuk melihat daftar naskah {{ $sc['title'] }}">
                             <div class="card-body py-4 px-4 d-flex flex-column align-items-center justify-content-center">
                                 <span class="glass-card-icon mb-3"><i class="bi {{ $sc['icon'] }}"></i></span>
                                 <h5 class="glass-card-title mb-1">{{ $sc['title'] }}</h5>
                                 <p class="glass-card-sub mb-3">{{ $sc['sub'] }}</p>
-                                <div class="glass-card-num">{{ $sc['total'] }}</div>
+                                <div class="glass-card-num" data-target="{{ (int) $sc['total'] }}">{{ $sc['total'] }}</div>
                             </div>
                         </div>
                     </div>
@@ -862,6 +944,7 @@
             </div>
         </div>
     </div>
+    @endauth
 
     <!-- 4. KONTAK (PETA KIRI + INFO ALAMAT KANAN DALAM SOFT PANEL ALA SIKERMA UNJ) -->
     <section class="page-section modern-section" id="contact">
@@ -905,8 +988,11 @@
                         <p class="text-muted mb-0">kerjasama@unipar.ac.id</p>
                     </div>
                     <div class="pt-2 border-top d-flex flex-wrap gap-2">
-                        <a href="{{ route('login') }}" class="btn btn-detail-unj btn-sm">Login Staf</a>
-                        <a href="{{ route('login') }}" class="btn btn-primary btn-sm fw-semibold" style="background-color: var(--base-500); border-color: var(--base-500);">Ajukan Kerja Sama</a>
+                        @auth
+                            <a href="{{ route('simkerma.index') }}" class="btn btn-primary btn-sm fw-semibold" style="background-color: var(--base-500); border-color: var(--base-500);">Buka Portal Internal</a>
+                        @else
+                            <a href="{{ route('login') }}" class="btn btn-primary btn-sm fw-semibold" style="background-color: var(--base-500); border-color: var(--base-500);">Login Akun Internal UNIPAR</a>
+                        @endauth
                     </div>
                 </div>
             </div>
@@ -934,11 +1020,14 @@
                     <h5 class="text-white fw-bold mb-3">Tautan Cepat</h5>
                     <ul class="list-unstyled mb-0">
                         <li class="mb-2"><a href="#page-top" class="footer-link">Beranda</a></li>
-                        <li class="mb-2"><a href="#stats" class="footer-link">Statistik Dokumen</a></li>
-                        <li class="mb-2"><a href="#graphic-stat" class="footer-link">Grafik Kemitraan</a></li>
-                        <li class="mb-2"><a href="#info" class="footer-link">Daftar Kerja Sama</a></li>
+                        <li class="mb-2"><a href="#visi-misi" class="footer-link">Visi &amp; Misi</a></li>
+                        @auth
+                            <li class="mb-2"><a href="#stats" class="footer-link">Statistik Dokumen</a></li>
+                            <li class="mb-2"><a href="#graphic-stat" class="footer-link">Grafik Kemitraan</a></li>
+                            <li class="mb-2"><a href="#info" class="footer-link">Daftar Kerja Sama</a></li>
+                        @endauth
                         <li class="mb-2"><a href="#contact" class="footer-link">Kontak BKUI</a></li>
-                        <li><a href="{{ route('login') }}" class="footer-link">Portal Internal SIM-KERMA</a></li>
+                        <li><a href="{{ auth()->check() ? route('simkerma.index') : route('login') }}" class="footer-link">Portal Internal KERMA UNIPAR</a></li>
                     </ul>
                 </div>
             </div>
@@ -964,6 +1053,7 @@
             toggleNavbarShrink();
             document.addEventListener('scroll', toggleNavbarShrink, { passive: true });
 
+            @auth
             // 2. ApexCharts Row 1 (3:9 Layout Sejajar & Readability Terkalibrasi)
             const donutLabels = @json($chartTypeLabels);
             const donutSeries = @json($chartTypeSeries);
@@ -1385,6 +1475,87 @@
                     }
                 });
             });
+
+            // Interaktif: Klik Kartu Statistik (MoU/MoA/IA) untuk lompat & filter tabel
+            document.querySelectorAll('#stats .glass-card[data-stat-type]').forEach(function(card) {
+                card.addEventListener('click', function() {
+                    var docType = this.getAttribute('data-stat-type');
+                    var filterEl = document.getElementById('filterJenisDok');
+                    var infoSec = document.getElementById('info');
+                    if (filterEl && docType) {
+                        filterEl.value = docType;
+                        filterEl.dispatchEvent(new Event('change'));
+                    }
+                    if (infoSec) {
+                        infoSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
+                });
+            });
+
+            // Animasi hitung angka saat #stats terlihat + sorot link navbar aktif saat scroll
+            var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            var statNums = document.querySelectorAll('#stats .glass-card-num[data-target]');
+            var statsSec = document.getElementById('stats');
+
+            if (!reduceMotion && 'IntersectionObserver' in window && statNums.length > 0 && statsSec) {
+                var counted = false;
+                var startCountAnimation = function() {
+                    if (counted) return;
+                    counted = true;
+                    var duration = 950;
+                    var startTime = null;
+                    function tick(now) {
+                        if (!startTime) startTime = now;
+                        var progress = Math.min(1, (now - startTime) / duration);
+                        var eased = 1 - Math.pow(1 - progress, 3);
+                        statNums.forEach(function(el) {
+                            var target = parseInt(el.getAttribute('data-target') || '0', 10);
+                            if (!isNaN(target)) {
+                                el.textContent = String(Math.round(target * eased));
+                            }
+                        });
+                        if (progress < 1) {
+                            requestAnimationFrame(tick);
+                        }
+                    }
+                    requestAnimationFrame(tick);
+                };
+
+                var checkStatsTrigger = function() {
+                    if (counted) return;
+                    var r = statsSec.getBoundingClientRect();
+                    var vh = window.innerHeight || document.documentElement.clientHeight;
+                    if (r.top <= vh - 40 && r.bottom > 0) {
+                        startCountAnimation();
+                    } else if (r.bottom <= 0) {
+                        counted = true;
+                        statNums.forEach(function(el) {
+                            el.textContent = el.getAttribute('data-target') || '0';
+                        });
+                    }
+                };
+
+                var statsRect = statsSec.getBoundingClientRect();
+                if (statsRect.bottom <= 0) {
+                    counted = true;
+                } else {
+                    if (statsRect.top <= (window.innerHeight || document.documentElement.clientHeight) - 40) {
+                        statNums.forEach(function(el) { el.textContent = '0'; });
+                        startCountAnimation();
+                    } else {
+                        statNums.forEach(function(el) { el.textContent = '0'; });
+                        var obs = new IntersectionObserver(function(entries) {
+                            if (entries.some(function(e) { return e.isIntersecting; })) {
+                                startCountAnimation();
+                                obs.disconnect();
+                            }
+                        }, { threshold: 0.05 });
+                        obs.observe(statsSec);
+                        window.addEventListener('scroll', checkStatsTrigger, { passive: true });
+                    }
+                }
+            }
+            @endauth
         });
     </script>
 </body>

@@ -738,8 +738,8 @@
 
                                 <!-- KARTU 2: INFORMASI UMUM -->
                                 @php
-                                    $isFrozenUi = in_array($currentDoc->status, ['VERIFIED', 'ACTIVE']) && !in_array($activeRole, ['MASTER', 'ADMIN']);
-                                    $canEditDocUi = !in_array($currentDoc->status, ['CANCELLED', 'EXPIRED']) || in_array($activeRole, ['MASTER', 'ADMIN']);
+                                    $isFrozenUi = !in_array($activeRole, ['MASTER', 'ADMIN'], true);
+                                    $canEditDocUi = in_array($activeRole, ['MASTER', 'ADMIN'], true);
                                 @endphp
                                 <div class="card detail-card mb-0">
                                     <div class="card-header d-flex justify-content-between align-items-center">
@@ -1426,11 +1426,13 @@
                                                             <td class="text-center text-nowrap">
                                                                 <a href="{{ asset($att->file_path) }}" target="_blank" class="btn btn-outline-secondary btn-sm py-1 px-2" title="Lihat"><i class="bi bi-eye"></i></a>
                                                                 <a href="{{ asset($att->file_path) }}" download class="btn btn-secondary btn-sm py-1 px-2" title="Unduh"><i class="bi bi-download"></i></a>
-                                                                <form method="POST" action="{{ route('simkerma.delete-attachment') }}" class="d-inline" onsubmit="return confirm('Hapus berkas lampiran ini?');">
-                                                                    @csrf
-                                                                    <input type="hidden" name="attachment_id" value="{{ $att->id }}">
-                                                                    <button type="submit" class="btn btn-outline-danger btn-sm py-1 px-2" title="Hapus"><i class="bi bi-trash3"></i></button>
-                                                                </form>
+                                                                @if (!empty($canEditDocUi) || in_array($activeRole ?? '', ['MASTER', 'ADMIN'], true))
+                                                                    <form method="POST" action="{{ route('simkerma.delete-attachment') }}" class="d-inline" onsubmit="return confirm('Hapus berkas lampiran ini?');">
+                                                                        @csrf
+                                                                        <input type="hidden" name="attachment_id" value="{{ $att->id }}">
+                                                                        <button type="submit" class="btn btn-outline-danger btn-sm py-1 px-2" title="Hapus"><i class="bi bi-trash3"></i></button>
+                                                                    </form>
+                                                                @endif
                                                             </td>
                                                         </tr>
                                                     @endforeach

@@ -2190,6 +2190,18 @@
 </head>
 
 <body data-layout-mode="light" data-topbar="light" data-sidebar="light">
+<script>
+(function() {
+    try {
+        if (window.innerWidth >= 992) {
+            var savedSize = localStorage.getItem('kerma_sidebar_size');
+            if (savedSize === 'sm' || savedSize === 'lg') {
+                document.body.setAttribute('data-sidebar-size', savedSize);
+            }
+        }
+    } catch (e) {}
+})();
+</script>
 
 <!-- Begin page -->
 <div id="layout-wrapper">
@@ -2432,13 +2444,15 @@
                         </a>
                     </li>
 
-                    <!-- 9. Konfigurasi & Tata Kelola -->
-                    <li class="{{ $activeMenu === 9 ? 'mm-active' : '' }}">
-                        <a href="{{ route('simkerma.index', ['menu' => 9]) }}" class="{{ $activeMenu === 9 ? 'active' : '' }}">
-                            <i class="bx bx-cog"></i>
-                            <span data-key="t-konfigurasi">Konfigurasi &amp; Pengguna</span>
-                        </a>
-                    </li>
+                    @if (in_array(strtoupper((string) ($activeRole ?? '')), ['MASTER', 'ADMIN'], true))
+                        <!-- 9. Konfigurasi & Tata Kelola (Khusus Admin / Master) -->
+                        <li class="{{ $activeMenu === 9 ? 'mm-active' : '' }}">
+                            <a href="{{ route('simkerma.index', ['menu' => 9]) }}" class="{{ $activeMenu === 9 ? 'active' : '' }}">
+                                <i class="bx bx-cog"></i>
+                                <span data-key="t-konfigurasi">Konfigurasi &amp; Pengguna</span>
+                            </a>
+                        </li>
+                    @endif
                 </ul>
             </div>
             <!-- Sidebar -->
@@ -2805,6 +2819,29 @@ function toggleSpecAlert(curMenu) {
 }
 
 document.addEventListener('DOMContentLoaded', function() {
+    const burgerBtn = document.getElementById('vertical-menu-btn');
+    if (burgerBtn) {
+        burgerBtn.addEventListener('click', function () {
+            setTimeout(function () {
+                if (window.innerWidth >= 992) {
+                    var nextSize = document.body.getAttribute('data-sidebar-size') === 'sm' ? 'sm' : 'lg';
+                    try { localStorage.setItem('kerma_sidebar_size', nextSize); } catch (e) {}
+                }
+            }, 0);
+        });
+    }
+
+    window.addEventListener('load', function () {
+        if (window.innerWidth >= 992) {
+            try {
+                var savedSize = localStorage.getItem('kerma_sidebar_size');
+                if (savedSize === 'sm' || savedSize === 'lg') {
+                    document.body.setAttribute('data-sidebar-size', savedSize);
+                }
+            } catch (e) {}
+        }
+    });
+
     const curMenu = '{{ $activeMenu ?? "" }}';
     const alertEl = document.getElementById('specDocAlert');
     const toggleBtn = document.getElementById('btnToggleSpecAlert');

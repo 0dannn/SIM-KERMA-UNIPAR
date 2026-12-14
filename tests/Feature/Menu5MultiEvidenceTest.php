@@ -6,6 +6,7 @@ use App\Models\Activity;
 use App\Models\ActivityEvidence;
 use App\Models\Document;
 use App\Models\DocumentAttachment;
+use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
@@ -53,10 +54,11 @@ class Menu5MultiEvidenceTest extends TestCase
     public function test_store_append_and_delete_single_activity_evidence_preserves_existing_files(): void
     {
         $doc = $this->createActiveDoc('UNIPAR-2026-M5T1');
+        $adminUser = User::factory()->create(['role' => 'ADMIN']);
         $createdPaths = [];
 
         try {
-            $resStore = $this->withSession(['active_role' => 'ADMIN'])
+            $resStore = $this->actingAs($adminUser)
                 ->post(route('simkerma.store-activity'), [
                     'document_id' => $doc->id,
                     'activity_name' => 'Workshop Multi Bukti',
@@ -82,7 +84,7 @@ class Menu5MultiEvidenceTest extends TestCase
             $this->assertEquals(3, DocumentAttachment::where('document_id', $doc->id)->count());
 
             // Append 2 sertifikat tambahan tanpa menimpa 3 file sebelumnya
-            $resAppend = $this->withSession(['active_role' => 'ADMIN'])
+            $resAppend = $this->actingAs($adminUser)
                 ->post(route('simkerma.upload-activity-evidences'), [
                     'activity_id' => $activity->id,
                     'evidence_category' => 'SERTIFIKAT',
@@ -107,7 +109,7 @@ class Menu5MultiEvidenceTest extends TestCase
             $targetDelete = $activity->evidences->where('category', 'SERTIFIKAT')->first();
             $this->assertNotNull($targetDelete);
 
-            $resDel = $this->withSession(['active_role' => 'ADMIN'])
+            $resDel = $this->actingAs($adminUser)
                 ->post(route('simkerma.delete-activity-evidence'), [
                     'activity_id' => $activity->id,
                     'evidence_id' => $targetDelete->id,
@@ -136,16 +138,17 @@ class Menu5MultiEvidenceTest extends TestCase
         }
     }
 
-    public function test_guest_role_cannot_upload_or_delete_activity_evidence(): void
+    public function test_non_admin_role_cannot_upload_or_delete_activity_evidence(): void
     {
         $doc = $this->createActiveDoc('UNIPAR-2026-M5T2');
+        $unitUser = User::factory()->create(['role' => 'UNIT']);
         $activity = Activity::create([
             'document_id' => $doc->id,
             'activity_name' => 'Kegiatan Terproteksi',
             'execution_status' => 'BELUM_DIMULAI',
         ]);
 
-        $resUp = $this->withSession(['active_role' => 'GUEST'])
+        $resUp = $this->actingAs($unitUser)
             ->post(route('simkerma.upload-activity-evidences'), [
                 'activity_id' => $activity->id,
                 'evidence_category' => 'FOTO',
@@ -163,7 +166,7 @@ class Menu5MultiEvidenceTest extends TestCase
             'original_name' => 'protected.png',
         ]);
 
-        $resDel = $this->withSession(['active_role' => 'GUEST'])
+        $resDel = $this->actingAs($unitUser)
             ->post(route('simkerma.delete-activity-evidence'), [
                 'activity_id' => $activity->id,
                 'evidence_id' => $ev->id,

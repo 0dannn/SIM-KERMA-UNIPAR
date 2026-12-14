@@ -440,7 +440,7 @@
                     </div>
                     <span class="badge bg-light text-secondary border" style="font-size: 0.68rem;" id="m7ChartTrendBadge">0 Naskah</span>
                 </div>
-                <div class="card-body p-2">
+                <div class="card-body p-2" style="overflow-x: auto; overflow-y: hidden;" id="m7ChartYearlyWrap">
                     <div id="m7ChartYearly" style="min-height: 235px;"></div>
                 </div>
             </div>
@@ -1232,8 +1232,16 @@ document.addEventListener('DOMContentLoaded', function() {
             : 1;
         const yearlyTick = Math.min(5, maxStackedYear);
 
+        const yearlyEl = document.querySelector('#m7ChartYearly');
+        const yearlyWrap = document.getElementById('m7ChartYearlyWrap');
+        const useHorizontalScroll = trendCategories.length > 7;
+        const chartWidth = useHorizontalScroll ? (trendCategories.length * 64) : '100%';
+        if (yearlyEl) {
+            yearlyEl.style.minWidth = useHorizontalScroll ? (trendCategories.length * 64) + 'px' : '';
+        }
+
         const yearlyOpts = {
-            chart: { type: 'bar', height: 235, stacked: true, toolbar: { show: false }, fontFamily: 'IBM Plex Sans, sans-serif' },
+            chart: { type: 'bar', width: chartWidth, height: 235, stacked: true, toolbar: { show: false }, fontFamily: 'IBM Plex Sans, sans-serif' },
             series: [
                 { name: 'MoU', data: seriesMoU },
                 { name: 'MoA / PKS', data: seriesMoA },
@@ -1242,15 +1250,18 @@ document.addEventListener('DOMContentLoaded', function() {
             xaxis: { categories: trendCategories },
             yaxis: { labels: { formatter: v => String(Math.round(v)) }, min: 0, tickAmount: yearlyTick, forceNiceScale: true },
             colors: ['#5156be', '#0d9488', '#d97706'],
-            plotOptions: { bar: { columnWidth: '45%', borderRadius: 4 } },
+            plotOptions: { bar: { columnWidth: useHorizontalScroll ? '52%' : '45%', borderRadius: 4 } },
             legend: { position: 'bottom', fontSize: '11px' },
             dataLabels: { enabled: state.filteredDocs.length > 0 }
         };
         if (charts.yearly) {
             charts.yearly.updateOptions(yearlyOpts, false, true);
         } else {
-            charts.yearly = new ApexCharts(document.querySelector('#m7ChartYearly'), yearlyOpts);
+            charts.yearly = new ApexCharts(yearlyEl, yearlyOpts);
             charts.yearly.render();
+        }
+        if (useHorizontalScroll && yearlyWrap) {
+            setTimeout(function() { yearlyWrap.scrollLeft = yearlyWrap.scrollWidth; }, 120);
         }
 
         // Chart 2: Donut Status Keaktifan Naskah
