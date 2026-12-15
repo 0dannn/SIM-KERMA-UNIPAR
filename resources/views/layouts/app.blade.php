@@ -138,6 +138,53 @@
         body[data-sidebar="dark"] #sidebar-menu ul li.mm-active > a i {
             color: #ffffff !important;
         }
+        #sidebar-menu ul li a.has-arrow::after {
+            margin-left: auto;
+            font-size: 0.9rem;
+        }
+        #sidebar-menu ul li ul.sub-menu {
+            padding: 4px 0 6px 0 !important;
+            list-style: none;
+        }
+        #sidebar-menu ul li ul.sub-menu li a,
+        body[data-sidebar="dark"] #sidebar-menu ul li ul.sub-menu li a {
+            padding: 8px 14px 8px 38px !important;
+            margin: 2px 10px 2px 14px !important;
+            font-size: 0.81rem !important;
+            font-weight: 500 !important;
+            color: #555b6d !important;
+            background-color: transparent !important;
+            box-shadow: none !important;
+            border-radius: 6px;
+            position: relative;
+        }
+        #sidebar-menu ul li ul.sub-menu li a::before {
+            content: "";
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background-color: #94a3b8;
+            position: absolute;
+            left: 22px;
+            top: 50%;
+            transform: translateY(-50%);
+            transition: background-color 0.2s ease;
+        }
+        #sidebar-menu ul li ul.sub-menu li a:hover,
+        body[data-sidebar="dark"] #sidebar-menu ul li ul.sub-menu li a:hover {
+            color: #5156be !important;
+            background-color: #f3f4fb !important;
+        }
+        #sidebar-menu ul li ul.sub-menu li a.active,
+        body[data-sidebar="dark"] #sidebar-menu ul li ul.sub-menu li a.active {
+            color: #5156be !important;
+            background-color: #eef0fb !important;
+            font-weight: 600 !important;
+            box-shadow: none !important;
+        }
+        #sidebar-menu ul li ul.sub-menu li a.active::before {
+            background-color: #5156be;
+        }
 
         /* Sidebar Footer / User Identity (Tema Terang) */
         .sidebar-bottom-profile {
@@ -1590,11 +1637,17 @@
             background-color: #5156be !important;
             color: #ffffff !important;
             padding: 16px 24px;
+            flex-shrink: 0;
+        }
+        .fsm-header-subtitle {
+            font-size: 0.82rem;
+            color: rgba(255, 255, 255, 0.88);
+            line-height: 1.45;
         }
         .fsm-header-icon {
-            width: 40px;
-            height: 40px;
-            border-radius: 8px;
+            width: 42px;
+            height: 42px;
+            border-radius: 10px;
             background-color: #ffffff;
             color: #5156be;
             display: flex;
@@ -1615,107 +1668,181 @@
             transition: background-color 0.15s ease;
         }
         .fsm-close-btn:hover {
-            background-color: rgba(255, 255, 255, 0.15);
+            background-color: rgba(255, 255, 255, 0.18);
             color: #ffffff;
         }
-        .fsm-title-banner {
-            background-color: rgba(81, 86, 190, 0.08);
-            border: 1px solid rgba(81, 86, 190, 0.18);
-            border-radius: 8px;
+        .fsm-summary-box {
+            background-color: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
             padding: 14px 16px;
+        }
+        .fsm-kv-item {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            padding: 6px 0;
+            border-bottom: 1px dashed #e2e8f0;
+        }
+        .fsm-kv-item:last-child {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+        .fsm-kv-label {
+            font-size: 0.75rem;
+            color: #64748b;
+            font-weight: 500;
+        }
+        .fsm-kv-value {
+            font-size: 0.83rem;
+            color: #0f172a;
+            font-weight: 500;
+            line-height: 1.45;
+            word-break: break-word;
+        }
+        .fsm-btn-toggle-outline {
+            background-color: #ffffff;
+            color: #1e293b;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            padding: 5px 11px;
+            transition: all 0.15s ease;
+        }
+        .fsm-btn-toggle-outline:hover,
+        .fsm-btn-toggle-outline:focus-visible {
+            background-color: #f1f5f9;
+            color: #0f172a;
+            border-color: #94a3b8;
         }
         .fsm-card-elevated {
             background-color: #ffffff;
             border: 1px solid #E2E4EC;
-            border-radius: 8px;
+            border-radius: 10px;
             overflow: hidden;
             display: flex;
             flex-direction: column;
         }
         .fsm-card-elevated .card-header {
-            background-color: rgba(81, 86, 190, 0.08) !important;
+            background-color: rgba(81, 86, 190, 0.07) !important;
             border-bottom: 1px solid #E2E4EC !important;
             padding: 12px 16px;
             color: #5156be;
             font-weight: 700;
-            font-size: 0.92rem;
+            font-size: 0.9rem;
             display: flex;
             align-items: center;
             gap: 8px;
         }
         .fsm-card-elevated .card-body {
             padding: 16px;
-            font-size: 0.82rem;
+            font-size: 0.84rem;
+            line-height: 1.5;
+        }
+        .fsm-footer {
+            flex-shrink: 0;
+            background-color: #ffffff !important;
+            border-top: 1px solid #E2E4EC !important;
+            padding: 12px 24px !important;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            z-index: 5;
         }
         .fsm-btn-primary {
             background-color: #5156be !important;
             color: #ffffff !important;
-            border: none !important;
-            padding: 10px 20px;
+            border: 1px solid #5156be !important;
+            padding: 8px 18px;
+            min-height: 38px;
             border-radius: 8px;
             font-weight: 600;
-            font-size: 0.88rem;
+            font-size: 0.85rem;
             display: inline-flex;
             align-items: center;
-            gap: 8px;
+            gap: 7px;
             transition: all 0.15s ease-in-out;
         }
         .fsm-btn-primary:hover {
             background-color: #4549a2 !important;
+            border-color: #4549a2 !important;
             color: #ffffff !important;
-            opacity: 0.95;
         }
         .fsm-btn-secondary {
             background-color: #ffffff !important;
             color: #1E202B !important;
-            border: 1px solid #E2E4EC !important;
-            padding: 10px 16px;
+            border: 1px solid #CBD5E1 !important;
+            padding: 8px 15px;
+            min-height: 38px;
             border-radius: 8px;
             font-weight: 600;
-            font-size: 0.88rem;
+            font-size: 0.85rem;
             display: inline-flex;
             align-items: center;
-            gap: 8px;
+            gap: 7px;
             transition: all 0.15s ease-in-out;
         }
         .fsm-btn-secondary:hover {
-            background-color: #F8F9FC !important;
-            color: #1E202B !important;
+            background-color: #F8FAFC !important;
+            border-color: #94A3B8 !important;
+            color: #0F172A !important;
         }
         .fsm-btn-destructive {
             background-color: #ffffff !important;
             color: #DC2626 !important;
-            border: 1px solid rgba(220, 38, 38, 0.4) !important;
-            padding: 10px 16px;
+            border: 1px solid rgba(220, 38, 38, 0.45) !important;
+            padding: 8px 15px;
+            min-height: 38px;
             border-radius: 8px;
             font-weight: 600;
-            font-size: 0.88rem;
+            font-size: 0.85rem;
             display: inline-flex;
             align-items: center;
-            gap: 8px;
+            gap: 7px;
             transition: all 0.15s ease-in-out;
         }
         .fsm-btn-destructive:hover {
             background-color: #FEF2F2 !important;
-            color: #DC2626 !important;
+            color: #B91C1C !important;
         }
-        .fsm-btn-pdf {
+        .fsm-btn-warning-outline {
+            background-color: #ffffff !important;
+            color: #92400e !important;
+            border: 1px solid #f59e0b !important;
+            padding: 8px 14px;
+            min-height: 38px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.85rem;
             display: inline-flex;
             align-items: center;
-            gap: 8px;
-            padding: 8px 14px;
-            border-radius: 8px;
-            background-color: #FEF2F2;
-            color: #DC2626;
-            border: 1px solid rgba(220, 38, 38, 0.3);
-            font-weight: 600;
-            font-size: 0.84rem;
-            text-decoration: none;
+            gap: 7px;
             transition: all 0.15s ease-in-out;
         }
-        .fsm-btn-pdf:hover {
-            background-color: rgba(220, 38, 38, 0.12);
-            color: #B91C1C;
+        .fsm-btn-warning-outline:hover {
+            background-color: #fffbeb !important;
+            color: #78350f !important;
+        }
+        .fsm-btn-danger-outline {
+            background-color: #ffffff !important;
+            color: #b91c1c !important;
+            border: 1px solid rgba(220, 38, 38, 0.45) !important;
+            padding: 8px 14px;
+            min-height: 38px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.85rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            transition: all 0.15s ease-in-out;
+        }
+        .fsm-btn-danger-outline:hover {
+            background-color: #fef2f2 !important;
+            color: #991b1b !important;
         }
 
         /* =========================================================================
@@ -2412,12 +2539,34 @@
                         </a>
                     </li>
 
-                    <!-- 4. Pengajuan & Persetujuan -->
+                    <!-- 4. Pengajuan & Persetujuan (Berbasis Sub-Menu Peran) -->
                     <li class="{{ $activeMenu === 4 ? 'mm-active' : '' }}">
-                        <a href="{{ route('simkerma.index', ['menu' => 4]) }}" class="{{ $activeMenu === 4 ? 'active' : '' }}">
+                        <a href="javascript: void(0);" class="has-arrow {{ $activeMenu === 4 ? 'active' : '' }}">
                             <i class="bx bx-check-double"></i>
-                            <span data-key="t-pengajuan">Pengajuan & Persetujuan</span>
+                            <span data-key="t-pengajuan">Pengajuan &amp; Persetujuan</span>
                         </a>
+                        <ul class="sub-menu {{ $activeMenu === 4 ? 'mm-show' : '' }}" aria-expanded="{{ $activeMenu === 4 ? 'true' : 'false' }}">
+                            @if ($canCreateSubmission4 ?? in_array(strtoupper((string) ($activeRole ?? '')), ['UNIT', 'ADMIN', 'MASTER'], true))
+                                <li>
+                                    <a href="{{ route('simkerma.index', ['menu' => 4, 'sub' => 'pengajuan']) }}" class="{{ ($activeMenu === 4 && ($activeSubMenu4 ?? '') === 'pengajuan') ? 'active' : '' }}">
+                                        <span>Pengajuan</span>
+                                    </a>
+                                </li>
+                            @endif
+                            <li>
+                                <a href="{{ route('simkerma.index', ['menu' => 4, 'sub' => 'tindak_lanjut']) }}" class="d-flex align-items-center justify-content-between {{ ($activeMenu === 4 && ($activeSubMenu4 ?? '') === 'tindak_lanjut') ? 'active' : '' }}">
+                                    <span>Tindak Lanjut</span>
+                                    @if (($menu4FollowUpCount ?? 0) > 0)
+                                        <span class="badge rounded-pill bg-warning text-dark ms-1" style="font-size: 0.66rem; padding: 2px 6px;">{{ $menu4FollowUpCount }}</span>
+                                    @endif
+                                </a>
+                            </li>
+                            <li>
+                                <a href="{{ route('simkerma.index', ['menu' => 4, 'sub' => 'kerja_sama']) }}" class="{{ ($activeMenu === 4 && ($activeSubMenu4 ?? '') === 'kerja_sama') ? 'active' : '' }}">
+                                    <span>Kerja Sama</span>
+                                </a>
+                            </li>
+                        </ul>
                     </li>
 
                     <li class="menu-title" data-key="t-monitoring">Pelaksanaan & Evaluasi</li>
@@ -2643,6 +2792,10 @@
 
 <!-- App js -->
 <script src="{{ asset('partial/js/app.js') }}"></script>
+
+<!-- ExcelJS (.xlsx) Offline Library & SIM-KERMA Exporter -->
+<script src="{{ asset('partial/libs/exceljs/exceljs.min.js') }}"></script>
+<script src="{{ asset('partial/js/simkerma-xlsx-exporter.js') }}"></script>
 
 <!-- Script QRCode JS -->
 <script src="{{ asset('js/qrcode.min.js') }}"></script>

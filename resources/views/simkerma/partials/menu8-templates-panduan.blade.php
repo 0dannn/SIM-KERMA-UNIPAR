@@ -199,7 +199,7 @@
                     <div class="p-3 border rounded bg-light h-100">
                         <span class="badge bg-success mb-2">Langkah 3 &bull; Aktivasi</span>
                         <div class="fw-bold text-dark mb-1">Tanda Tangan &amp; Meterai Rp10.000</div>
-                        <p class="text-muted mb-0" style="font-size: 0.76rem;">Cetak naskah resmi dengan stempel QR verifikasi, lakukan penandatanganan basah bermeterai, lalu unggah scan sah ke sistem hingga status <strong>Aktif Berlaku</strong>.</p>
+                        <p class="text-muted mb-0" style="font-size: 0.76rem;">Cetak naskah resmi sesuai format terverifikasi, lakukan penandatanganan basah bermeterai Rp10.000, lalu unggah scan PDF sah ke sistem hingga status <strong>Aktif Berlaku</strong>.</p>
                     </div>
                 </div>
                 <div class="col-md-6 col-xl-3">

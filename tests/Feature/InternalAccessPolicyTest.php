@@ -52,19 +52,58 @@ class InternalAccessPolicyTest extends TestCase
         $this->actingAs($unitUser)->post(route('simkerma.transition'), [
             'doc_id' => $doc->doc_id,
             'event' => 'SUBMIT',
-            'notes' => 'Diajukan ke Admin untuk diproses',
+            'notes' => 'Diajukan ke pemeriksaan Legal',
         ]);
         $doc->refresh();
         $this->assertEquals('REVIEW', $doc->status);
 
-        // LEGAL & LEADER TIDAK bisa memverifikasi (VERIFY) -> hanya Admin/Master
-        $resLegalVerify = $this->actingAs($legalUser)->post(route('simkerma.transition'), [
+        // UNIT TIDAK bisa memverifikasi (VERIFY) -> hanya Tim Legal / Pimpinan / Admin
+        $resUnitVerify = $this->actingAs($unitUser)->post(route('simkerma.transition'), [
             'doc_id' => $doc->doc_id,
             'event' => 'VERIFY',
         ]);
-        $resLegalVerify->assertSessionHas('flash.type', 'danger');
+        $resUnitVerify->assertSessionHas('flash.type', 'danger');
         $doc->refresh();
         $this->assertEquals('REVIEW', $doc->status);
+
+        // LEGAL bisa mengembalikan ke Draf (RETURN_TO_DRAFT) dengan alasan tertulis -> lalu UNIT bisa revisi/edit
+        $this->actingAs($legalUser)->post(route('simkerma.transition'), [
+            'doc_id' => $doc->doc_id,
+            'event' => 'RETURN_TO_DRAFT',
+            'notes' => 'Mohon lengkapi klausul hak dan kewajiban di pasal 3.',
+        ]);
+        $doc->refresh();
+        $this->assertEquals('DRAFT', $doc->status);
+
+        $this->actingAs($unitUser)->post(route('simkerma.update-document'), [
+            'doc_id' => $doc->doc_id,
+            'title' => 'Pengujian Pengajuan Draf Role Non-Admin (Revisi)',
+            'unit' => $doc->unit,
+            'partner_name' => $doc->partner_name,
+        ]);
+        $doc->refresh();
+        $this->assertEquals('Pengujian Pengajuan Draf Role Non-Admin (Revisi)', $doc->title);
+
+        $this->actingAs($unitUser)->post(route('simkerma.transition'), [
+            'doc_id' => $doc->doc_id,
+            'event' => 'SUBMIT',
+            'notes' => 'Diajukan kembali setelah revisi',
+        ]);
+
+        // LEGAL bisa VERIFY (REVIEW -> VERIFIED), tetapi TIDAK bisa ACTIVATE
+        $this->actingAs($legalUser)->post(route('simkerma.transition'), [
+            'doc_id' => $doc->doc_id,
+            'event' => 'VERIFY',
+        ]);
+        $doc->refresh();
+        $this->assertEquals('VERIFIED', $doc->status);
+
+        $this->actingAs($legalUser)->post(route('simkerma.transition'), [
+            'doc_id' => $doc->doc_id,
+            'event' => 'ACTIVATE',
+        ])->assertSessionHas('flash.type', 'danger');
+        $doc->refresh();
+        $this->assertEquals('VERIFIED', $doc->status);
 
         // UNIT tidak bisa menambah mitra di Menu 2 atau membuka role switcher ke ADMIN
         $this->actingAs($unitUser)->post(route('simkerma.store-partner'), [

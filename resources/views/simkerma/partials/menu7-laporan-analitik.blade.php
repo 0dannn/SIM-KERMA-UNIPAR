@@ -236,8 +236,11 @@
                     </select>
                 </div>
 
-                <button type="button" class="btn btn-success btn-sm fw-semibold" id="btnExportExcelM7" title="Unduh berkas Excel terformat rapi sesuai tab &amp; filter aktif">
-                    <i class="bi bi-file-earmark-excel-fill me-1"></i> Excel (.xls)
+                <button type="button" class="btn btn-success btn-sm fw-semibold" id="btnExportExcelM7" title="Unduh berkas Excel (.xlsx) terformat rapi sesuai tab &amp; filter aktif">
+                    <i class="bi bi-file-earmark-excel-fill me-1"></i> Excel (.xlsx)
+                </button>
+                <button type="button" class="btn btn-outline-success btn-sm fw-semibold" id="btnExportMultiSheetM7" title="Unduh Paket Akreditasi Lengkap berisi 3 Sheet dalam 1 file (.xlsx)">
+                    <i class="bi bi-file-earmark-spreadsheet-fill me-1"></i> Paket Multi-Sheet (.xlsx)
                 </button>
                 <button type="button" class="btn btn-outline-dark btn-sm fw-semibold" id="btnExportCSVM7" title="Unduh data mentah UTF-8 CSV sesuai tab &amp; filter aktif">
                     <i class="bi bi-filetype-csv me-1"></i> CSV (.csv)
@@ -1421,12 +1424,13 @@ document.addEventListener('DOMContentLoaded', function() {
         else grid.innerHTML = singleBox('Dekan / Ketua Unit Pengusul');
     }
 
-    function buildExportPayloadForActiveTab() {
+    function buildExportPayloadForTab(tabKey) {
         const f = readActiveFilters();
         const filterDesc = buildFilterDescriptionText(f);
 
-        if (state.activeTab === 'activities') {
+        if (tabKey === 'activities') {
             return {
+                sheetName: 'Kegiatan IKU 6',
                 title: 'LAPORAN REALISASI KEGIATAN & LUARAN KERJA SAMA (IKU 6 / LKPS BAN-PT)',
                 filenamePrefix: 'Laporan_Kegiatan_Luaran_SIMKERMA_UNIPAR',
                 filterDesc,
@@ -1442,8 +1446,9 @@ document.addEventListener('DOMContentLoaded', function() {
             };
         }
 
-        if (state.activeTab === 'summary') {
+        if (tabKey === 'summary') {
             return {
+                sheetName: 'Rekap Unit & Mitra',
                 title: 'LAPORAN REKAPITULASI AGREGAT KERJA SAMA PER UNIT & KATEGORI MITRA',
                 filenamePrefix: 'Laporan_Rekap_Unit_Mitra_SIMKERMA_UNIPAR',
                 filterDesc,
@@ -1468,6 +1473,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         return {
+            sheetName: 'Daftar Kerja Sama',
             title: 'LAPORAN REKAPITULASI DOKUMEN KERJA SAMA UNIVERSITAS PARNA RAYA',
             filenamePrefix: 'Laporan_Rekapitulasi_Dokumen_SIMKERMA_UNIPAR',
             filterDesc,
@@ -1485,6 +1491,10 @@ document.addEventListener('DOMContentLoaded', function() {
         };
     }
 
+    function buildExportPayloadForActiveTab() {
+        return buildExportPayloadForTab(state.activeTab);
+    }
+
     function triggerDownloadBlob(blob, filename) {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -1496,52 +1506,48 @@ document.addEventListener('DOMContentLoaded', function() {
         setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
     }
 
+    function buildSummaryLineM7() {
+        const k = state.kpis;
+        return 'Ringkasan Terfilter: Total ' + k.totalDocs + ' Dokumen (' + k.activeDocs + ' Aktif, ' + k.inactiveDocs + ' Tidak Aktif, ' + k.processDocs + ' Proses)  |  Utilisasi ' + k.utilPct + '%  |  Kegiatan ' + k.doneActs + '/' + k.totalActs + ' Selesai  |  Luaran Sahih: ' + k.verifiedOutputs;
+    }
+
     function exportExcelXls() {
         const payload = buildExportPayloadForActiveTab();
-        const k = state.kpis;
         const dateStamp = new Date().toISOString().slice(0, 10);
-        const headHtml = payload.headers.map(h => '<th style="background-color:#1e293b;color:#ffffff;font-weight:bold;border:1px solid #475569;padding:6px;">' + escapeHtml(h) + '</th>').join('');
-        const bodyHtml = payload.rows.length
-            ? payload.rows.map(function(r) {
-                return '<tr>' + r.map(function(cell) {
-                    const isTextCode = typeof cell === 'string' && (cell.includes('/') || cell.includes('-') || cell.startsWith('0'));
-                    const numStyle = isTextCode ? "mso-number-format:'\\@';" : '';
-                    return '<td style="border:1px solid #cbd5e1;padding:5px;vertical-align:top;' + numStyle + '">' + escapeHtml(cell) + '</td>';
-                }).join('') + '</tr>';
-            }).join('')
-            : '<tr><td colspan="' + payload.headers.length + '" style="text-align:center;padding:12px;">Tidak ada data sesuai filter aktif.</td></tr>';
+        window.SimkermaXlsxExporter.exportWorkbook({
+            filename: payload.filenamePrefix + '_' + dateStamp + '.xlsx',
+            name: payload.sheetName || 'Laporan',
+            title: payload.title,
+            subtitle: 'Kriteria Filter: ' + payload.filterDesc,
+            summary: buildSummaryLineM7(),
+            headers: payload.headers,
+            rows: payload.rows,
+            extraSection: payload.extraSection || null,
+            forceTextCols: [2, 3, 6]
+        });
+    }
 
-        let extraHtml = '';
-        if (payload.extraSection) {
-            const ex = payload.extraSection;
-            const exHead = ex.headers.map(h => '<th style="background-color:#0f766e;color:#ffffff;font-weight:bold;border:1px solid #115e59;padding:6px;">' + escapeHtml(h) + '</th>').join('');
-            const exBody = ex.rows.length
-                ? ex.rows.map(function(r) {
-                    return '<tr>' + r.map(cell => '<td style="border:1px solid #cbd5e1;padding:5px;vertical-align:top;">' + escapeHtml(cell) + '</td>').join('') + '</tr>';
-                }).join('')
-                : '<tr><td colspan="' + ex.headers.length + '" style="text-align:center;padding:10px;">Tidak ada data.</td></tr>';
-            extraHtml = '<br><table>'
-                + '<tr><td colspan="' + ex.headers.length + '" style="font-size:11pt;font-weight:bold;">' + escapeHtml(ex.title) + '</td></tr>'
-                + '<thead><tr>' + exHead + '</tr></thead>'
-                + '<tbody>' + exBody + '</tbody>'
-                + '</table>';
-        }
-
-        const html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">'
-            + '<head><meta charset="UTF-8"><style>table{border-collapse:collapse;font-family:Calibri,Arial,sans-serif;font-size:10pt;}</style></head>'
-            + '<body>'
-            + '<table>'
-            + '<tr><td colspan="' + payload.headers.length + '" style="font-size:13pt;font-weight:bold;">UNIVERSITAS PARNA RAYA (UNIPAR) &mdash; SIM-KERMA</td></tr>'
-            + '<tr><td colspan="' + payload.headers.length + '" style="font-size:11pt;font-weight:bold;">' + escapeHtml(payload.title) + '</td></tr>'
-            + '<tr><td colspan="' + payload.headers.length + '">Kriteria Filter: ' + escapeHtml(payload.filterDesc) + '</td></tr>'
-            + '<tr><td colspan="' + payload.headers.length + '">Ringkasan Terfilter: Total ' + k.totalDocs + ' Dokumen (' + k.activeDocs + ' Aktif, ' + k.inactiveDocs + ' Tidak Aktif, ' + k.processDocs + ' Proses) | Utilisasi ' + k.utilPct + '% | Kegiatan ' + k.doneActs + '/' + k.totalActs + ' Selesai | Tanggal Unduh: ' + escapeHtml(new Date().toLocaleString('id-ID')) + ' WITA</td></tr>'
-            + '<tr><td colspan="' + payload.headers.length + '"></td></tr>'
-            + '<thead><tr>' + headHtml + '</tr></thead>'
-            + '<tbody>' + bodyHtml + '</tbody>'
-            + '</table>' + extraHtml + '</body></html>';
-
-        const blob = new Blob(['\ufeff', html], { type: 'application/vnd.ms-excel;charset=utf-8' });
-        triggerDownloadBlob(blob, payload.filenamePrefix + '_' + dateStamp + '.xls');
+    function exportMultiSheetExcel() {
+        const dateStamp = new Date().toISOString().slice(0, 10);
+        const summaryLine = buildSummaryLineM7();
+        const tabs = ['docs', 'activities', 'summary'];
+        const sheets = tabs.map(function(t) {
+            const p = buildExportPayloadForTab(t);
+            return {
+                name: p.sheetName,
+                title: p.title,
+                subtitle: 'Kriteria Filter: ' + p.filterDesc,
+                summary: summaryLine,
+                headers: p.headers,
+                rows: p.rows,
+                extraSection: p.extraSection || null,
+                forceTextCols: [2, 3, 6]
+            };
+        });
+        window.SimkermaXlsxExporter.exportWorkbook({
+            filename: 'Paket_Laporan_Akreditasi_SIMKERMA_UNIPAR_' + dateStamp + '.xlsx',
+            sheets: sheets
+        });
     }
 
     function exportCleanCsv() {
@@ -1624,9 +1630,11 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     const btnXls = document.getElementById('btnExportExcelM7');
+    const btnMultiXls = document.getElementById('btnExportMultiSheetM7');
     const btnCsv = document.getElementById('btnExportCSVM7');
     const btnPrint = document.getElementById('btnPrintReportM7');
     if (btnXls) btnXls.addEventListener('click', exportExcelXls);
+    if (btnMultiXls) btnMultiXls.addEventListener('click', exportMultiSheetExcel);
     if (btnCsv) btnCsv.addEventListener('click', exportCleanCsv);
     if (btnPrint) {
         btnPrint.addEventListener('click', function() {

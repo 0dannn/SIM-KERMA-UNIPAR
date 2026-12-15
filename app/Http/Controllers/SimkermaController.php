@@ -121,12 +121,32 @@ class SimkermaController extends Controller
             session(['selected_doc_id' => $currentDoc->doc_id]);
         }
 
-        // Mode Tampilan: List Dokumen, Formulir Pengajuan MoU, Formulir Turunan, atau Detail Dokumen
+        // Mode Tampilan & Sub-menu Menu 4 (Pengajuan, Tindak Lanjut, Kerja Sama)
+        $authUser = auth()->user();
+        $canCreateSubmission4 = in_array($activeRole, ['UNIT', 'ADMIN', 'MASTER'], true);
+        $menu4FollowUpDocs = Document::filterFollowUpForRole($documents, $activeRole, $authUser);
+        $menu4FollowUpCount = $menu4FollowUpDocs->count();
+        $menu4CooperationDocs = Document::filterCooperationAllSubmitted($documents);
+
         $viewMode = $request->query('view', 'list');
+        $requestedSub4 = strtolower(trim((string) $request->query('sub', '')));
+        if ($requestedSub4 === 'pengajuan' && $viewMode === 'list') {
+            $viewMode = 'new_mou';
+        }
+
         $isCreatingNew = ($viewMode === 'new' || $viewMode === 'new_mou');
         $isCreatingDerive = ($viewMode === 'new_derive');
         $isCreatingLegacy = ($viewMode === 'legacy' || $viewMode === 'new_legacy');
         $isViewingDetail = ($viewMode === 'detail' && $currentDoc !== null);
+
+        // Proteksi akses sub-menu Pengajuan baru: khusus Unit Pengusul & Administrator
+        if ($activeMenu === 4 && ($isCreatingNew || $isCreatingDerive || $requestedSub4 === 'pengajuan') && !$canCreateSubmission4) {
+            return redirect()->route('simkerma.index', ['menu' => 4, 'sub' => 'tindak_lanjut'])
+                ->with('flash', [
+                    'type' => 'warning',
+                    'msg' => 'Sub-menu Pengajuan usulan baru khusus bagi Unit Pengusul dan Administrator. Peran Anda dialihkan ke Tindak Lanjut.'
+                ]);
+        }
 
         // Konsolidasi Detail Dokumen Kerja Sama hanya pada Menu 3 (Repositori)
         if ($activeMenu === 4 && $isViewingDetail) {
@@ -136,6 +156,22 @@ class SimkermaController extends Controller
             }
             return redirect()->route('simkerma.index', $detailQuery);
         }
+
+        $activeSubMenu4 = 'tindak_lanjut';
+        if ($isCreatingNew || $isCreatingDerive) {
+            $activeSubMenu4 = 'pengajuan';
+        } elseif ($isCreatingLegacy) {
+            $activeSubMenu4 = 'kerja_sama';
+        } elseif (in_array($requestedSub4, ['pengajuan', 'tindak_lanjut', 'kerja_sama'], true)) {
+            $activeSubMenu4 = $requestedSub4;
+        } elseif ($activeMenu === 4 && ($request->filled('open_modal') || $request->filled('pin_doc') || $request->filled('doc'))) {
+            $targetDocKey4 = trim((string) ($request->query('open_modal') ?: ($request->query('pin_doc') ?: $request->query('doc'))));
+            $targetDocObj4 = $documents->firstWhere('doc_id', $targetDocKey4);
+            if ($targetDocObj4 && !$menu4FollowUpDocs->contains('id', $targetDocObj4->id) && $menu4CooperationDocs->contains('id', $targetDocObj4->id)) {
+                $activeSubMenu4 = 'kerja_sama';
+            }
+        }
+        $menu4SubDocuments = ($activeSubMenu4 === 'kerja_sama') ? $menu4CooperationDocs : $menu4FollowUpDocs;
 
         // Pre-fill Turunan Dokumen (Hierarki IKU 6)
         $prefillParentId = $request->query('parent_id', '');
@@ -152,12 +188,40 @@ class SimkermaController extends Controller
             if ($parentDocForDerive) {
                 $prefillPartnerName = $parentDocForDerive->partner_name;
                 $prefillCategory = $parentDocForDerive->partner_category;
-                $prefillParentDocNumber = $parentDocForDerive->doc_number ?: $parentDocForDerive->doc_id;
+                $prefillParentDocNumber = (!empty($parentDocForDerive->doc_number) && $parentDocForDerive->doc_number !== '-')
+                    ? $parentDocForDerive->doc_number
+                    : $parentDocForDerive->doc_id;
+            }
+        }
+
+        // Validasi akses formulir turunan (new_derive): Induk wajib ada, bukan IA, dan harus Aktif Berlaku
+        if ($activeMenu === 4 && $isCreatingDerive) {
+            if (!$parentDocForDerive) {
+                return redirect()->route('simkerma.index', ['menu' => 4, 'sub' => 'kerja_sama'])
+                    ->with('flash', [
+                        'type' => 'danger',
+                        'msg' => 'Tidak dapat membuat dokumen turunan: Dokumen induk tidak ditemukan atau belum dipilih.'
+                    ]);
+            }
+            if ($parentDocForDerive->doc_type === 'IA') {
+                return redirect()->route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $parentDocForDerive->doc_id])
+                    ->with('flash', [
+                        'type' => 'warning',
+                        'msg' => "Dokumen {$parentDocForDerive->doc_id} bertipe IA (tingkat operasional terakhir) dan tidak dapat menurunkan dokumen hukum baru."
+                    ]);
+            }
+            if (!$parentDocForDerive->hasActiveParentCoverage()) {
+                $pStLabel = FSMWorkflowEngineService::getStatusLabel($parentDocForDerive->status);
+                return redirect()->route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $parentDocForDerive->doc_id])
+                    ->with('flash', [
+                        'type' => 'danger',
+                        'msg' => "Tidak dapat membuat dokumen turunan: Dokumen induk {$parentDocForDerive->doc_id} masih berstatus {$pStLabel} dan belum Aktif Berlaku."
+                    ]);
             }
         }
 
         // Autocomplete list untuk Dokumen Induk (MoU / MoA / Naskah Payung Sah)
-        // Menyertakan dokumen berstatus sah (ACTIVE / VERIFIED) atau sedang dalam siklus Adendum aktif
+        // Hanya menyertakan dokumen berstatus AKTIF (ACTIVE / WARNING) atau dalam siklus Adendum dari kontrak aktif
         $registeredMous = Document::where(function ($q) {
                 $q->where('doc_type', 'like', '%MoU%')
                   ->orWhere('doc_type', 'like', '%MoA%')
@@ -165,12 +229,12 @@ class SimkermaController extends Controller
                   ->orWhere('doc_number', 'like', '%MoA%');
             })
             ->where(function ($q) {
-                $q->whereIn('status', ['ACTIVE', 'VERIFIED'])
+                $q->whereIn('status', ['ACTIVE', 'WARNING', 'WARNING_EXPIRY'])
                   ->orWhereNotNull('active_snapshot');
             })
             ->orderBy('id', 'desc')
             ->get()
-            ->filter(fn($d) => in_array($d->status, ['ACTIVE', 'VERIFIED'], true) || $d->hasActiveParentCoverage())
+            ->filter(fn($d) => $d->hasActiveParentCoverage())
             ->values();
 
         // Relasi Parent & Child untuk Dokumen yang Sedang Diperiksa
@@ -283,7 +347,12 @@ class SimkermaController extends Controller
             'templates',
             'menu9Users',
             'menu9Units',
-            'globalAudits'
+            'globalAudits',
+            'activeSubMenu4',
+            'canCreateSubmission4',
+            'menu4FollowUpCount',
+            'menu4CooperationDocs',
+            'menu4SubDocuments'
         ));
     }
 
@@ -510,11 +579,46 @@ class SimkermaController extends Controller
         $docType = $request->input('doc_type', 'MoU');
         $rawParentMou = trim((string)$request->input('parent_mou', ''));
 
-        // Validasi: Jika jenis dokumen adalah MoA / PKS atau IA, dokumen induk wajib dipilih
-        if ($docType !== 'MoU' && (empty($rawParentMou) || $rawParentMou === '-')) {
-            return redirect()->back()
-                ->withInput()
-                ->with('error', 'Untuk pengajuan dokumen ' . $docType . ', wajib memilih Dokumen Induk (MoU / MoA)!');
+        // Validasi: Jika jenis dokumen adalah MoA / PKS atau IA, dokumen induk wajib dipilih dan harus Aktif Berlaku
+        if ($docType !== 'MoU') {
+            if (empty($rawParentMou) || $rawParentMou === '-') {
+                return redirect()->back()
+                    ->withInput()
+                    ->with('flash', [
+                        'type' => 'danger',
+                        'msg' => 'Untuk pengajuan dokumen ' . $docType . ', wajib memilih Dokumen Induk (MoU / MoA) yang berstatus Aktif Berlaku.'
+                    ])
+                    ->with('error', 'Untuk pengajuan dokumen ' . $docType . ', wajib memilih Dokumen Induk (MoU / MoA)!');
+            }
+
+            $parentDoc = Document::where('doc_id', $rawParentMou)
+                ->orWhere('doc_number', $rawParentMou)
+                ->first();
+            if (!$parentDoc) {
+                return redirect()->back()
+                    ->withInput()
+                    ->with('flash', [
+                        'type' => 'danger',
+                        'msg' => "Dokumen induk ({$rawParentMou}) tidak ditemukan di repositori kerja sama."
+                    ]);
+            }
+            if ($parentDoc->doc_type === 'IA') {
+                return redirect()->back()
+                    ->withInput()
+                    ->with('flash', [
+                        'type' => 'danger',
+                        'msg' => "Dokumen {$parentDoc->doc_id} bertipe IA (tingkat operasional akhir) sehingga tidak dapat dijadikan induk turunan."
+                    ]);
+            }
+            if (!$parentDoc->hasActiveParentCoverage()) {
+                $pStatusLabel = FSMWorkflowEngineService::getStatusLabel($parentDoc->status);
+                return redirect()->back()
+                    ->withInput()
+                    ->with('flash', [
+                        'type' => 'danger',
+                        'msg' => "Pengajuan turunan ditolak: Dokumen induk {$parentDoc->doc_id} masih berstatus {$pStatusLabel} dan belum Aktif Berlaku. Selesaikan pengesahan dokumen induk terlebih dahulu."
+                    ]);
+            }
         }
 
         [$newId, $regId] = $this->generateUniqueDocId();
@@ -610,6 +714,7 @@ class SimkermaController extends Controller
                 'track' => 'Jalur 1: Kemitraan Bertahap',
                 'title' => $title,
                 'unit' => $request->input('unit') ?: 'Program Studi Teknik Informatika',
+                'created_by' => auth()->id(),
                 'first_party_signer' => $firstPartySigner,
                 'first_party_position' => $firstPartyPosition,
                 'collab_unit' => null,
@@ -630,7 +735,7 @@ class SimkermaController extends Controller
                 'nominal_value' => $nominalValue,
                 'warning_threshold' => $warningThreshold,
                 'status' => 'DRAFT',
-                'draft_file' => 'draf_' . strtolower(str_replace(' ', '_', $newId)) . '.pdf',
+                'draft_file' => null,
                 'notes' => 'Penyusunan naskah draf awal oleh unit pengusul.',
             ]);
 
@@ -683,6 +788,33 @@ class SimkermaController extends Controller
 
         session(['selected_doc_id' => $doc->doc_id]);
 
+        $submitAction = $request->input('submit_action', 'draft');
+        if ($submitAction === 'submit_review') {
+            $actorTitle = 'Unit Pengusul (' . $doc->unit . ')';
+            $this->fsmService->transition(
+                $doc,
+                'SUBMIT',
+                $activeRole,
+                $actorTitle,
+                'Naskah baru dibuat dan langsung diajukan ke tahap Pemeriksaan Legal.'
+            );
+
+            $this->createNotification(
+                $doc,
+                'Pengajuan Draf Baru ke Pemeriksaan',
+                "Naskah {$doc->doc_type} baru ({$doc->doc_id}) bersama mitra {$doc->partner_name} berhasil dibuat oleh {$doc->unit} dan langsung diajukan ke Pemeriksaan Legal.",
+                'info',
+                'bi-send-fill'
+            );
+
+            $targetSubAfterSubmit = in_array($activeRole, ['MASTER', 'ADMIN'], true) ? 'tindak_lanjut' : 'kerja_sama';
+            return redirect()->route('simkerma.index', ['menu' => 4, 'sub' => $targetSubAfterSubmit, 'doc' => $doc->doc_id])
+                ->with('flash', [
+                    'type' => 'success',
+                    'msg' => 'Dokumen ' . $docType . ' baru ' . $doc->doc_id . ' berhasil dibuat dan langsung diajukan ke tahap Pemeriksaan Legal.'
+                ]);
+        }
+
         $this->createNotification(
             $doc,
             'Pengajuan Dokumen Baru',
@@ -691,10 +823,10 @@ class SimkermaController extends Controller
             'bi-file-earmark-plus'
         );
 
-        return redirect()->route('simkerma.index', ['menu' => 4, 'doc' => $doc->doc_id])
+        return redirect()->route('simkerma.index', ['menu' => 4, 'sub' => 'tindak_lanjut', 'doc' => $doc->doc_id])
             ->with('flash', [
                 'type' => 'success',
-                'msg' => 'Dokumen ' . $docType . ' baru ' . $doc->doc_id . ' (' . $doc->doc_number . ') berhasil dibuat sebagai Draf Usulan.'
+                'msg' => 'Dokumen ' . $docType . ' baru ' . $doc->doc_id . ' berhasil disimpan sebagai Draf Usulan di Tindak Lanjut. Klik tombol "Ajukan" / "Proses" bila naskah sudah siap dikirim ke Pemeriksaan Legal.'
             ]);
     }
 
@@ -867,10 +999,44 @@ class SimkermaController extends Controller
 
         $docId = $request->input('doc_id');
         $event = $request->input('event');
-        $notes = $request->input('notes', 'Keputusan persetujuan diproses oleh pejabat berwenang');
+        $rawNotes = trim((string) $request->input('notes', ''));
+        $notes = $rawNotes !== '' ? $rawNotes : 'Keputusan persetujuan diproses oleh pejabat berwenang';
         $activeRole = $this->resolveActiveRole();
 
         $document = Document::where('doc_id', $docId)->orWhere('id', $docId)->firstOrFail();
+
+        if ($activeRole === 'UNIT' && auth()->check() && !$document->belongsToUnitUser(auth()->user())) {
+            $errSub4 = in_array($request->input('sub'), ['tindak_lanjut', 'kerja_sama'], true) ? $request->input('sub') : 'kerja_sama';
+            return redirect()->route('simkerma.index', ['menu' => 4, 'sub' => $errSub4, 'doc' => $document->doc_id])
+                ->with('flash', [
+                    'type' => 'danger',
+                    'msg' => "Akses ditolak: Dokumen {$document->doc_id} berasal dari unit pengusul '{$document->unit}'. Hanya Unit Pengusul pemilik naskah atau Administrator yang berwenang mengajukan adendum, reaktivasi, atau perubahan siklus dokumen ini."
+                ]);
+        }
+
+        if ($event === 'RETURN_TO_DRAFT') {
+            $request->validate([
+                'notes' => 'required|string|min:10|max:500',
+            ], [
+                'notes.required' => 'Alasan pengembalian atau poin revisi wajib diisi agar Unit Pengusul mengetahui bagian yang perlu diperbaiki.',
+                'notes.min' => 'Tuliskan catatan revisi minimal 10 karakter agar jelas bagi Unit Pengusul.',
+                'notes.max' => 'Catatan revisi maksimal 500 karakter.',
+            ]);
+            $notes = trim((string) $request->input('notes'));
+        }
+
+        if ($event === 'ACTIVATE') {
+            $request->validate([
+                'start_date' => 'nullable|date',
+                'end_date' => 'nullable|date|after_or_equal:start_date',
+                'date_signed' => 'nullable|date',
+            ], [
+                'start_date.date' => 'Format Tanggal Mulai tidak valid.',
+                'end_date.date' => 'Format Tanggal Berakhir tidak valid.',
+                'end_date.after_or_equal' => 'Tanggal Berakhir tidak boleh lebih awal dari Tanggal Mulai berlaku.',
+                'date_signed.date' => 'Format Tanggal Penandatanganan tidak valid.',
+            ]);
+        }
 
         if ($event === 'RENEW' && $request->has('enforce_addendum_reason')) {
             $request->validate([
@@ -878,11 +1044,23 @@ class SimkermaController extends Controller
                 'addendum_type' => 'nullable|string|max:120',
                 'addendum_duration' => 'nullable|in:keep,1,2,3,5,custom_date',
                 'proposed_end_date' => 'nullable|date',
+                'addendum_aspects' => 'nullable|array',
+                'addendum_aspects.*' => 'string|max:80',
             ], [
                 'notes.required' => 'Alasan dan ringkasan poin perubahan adendum wajib diisi.',
                 'notes.min' => 'Alasan dan ringkasan poin perubahan adendum minimal 5 karakter.',
                 'proposed_end_date.date' => 'Format tanggal berakhir usulan tidak valid.',
             ]);
+            $addendumTypeIn = trim((string) $request->input('addendum_type', ''));
+            $addendumDurIn = trim((string) $request->input('addendum_duration', ''));
+            if (in_array($addendumTypeIn, ['Perpanjangan Masa Berlaku', 'Perpanjangan & Perubahan Klausul'], true) && $addendumDurIn === 'keep') {
+                $errSub4 = in_array($request->input('sub'), ['tindak_lanjut', 'kerja_sama'], true) ? $request->input('sub') : 'kerja_sama';
+                return redirect()->route('simkerma.index', ['menu' => 4, 'sub' => $errSub4, 'doc' => $document->doc_id, 'open_modal' => $document->doc_id, 'intent' => 'renew'])
+                    ->with('flash', [
+                        'type' => 'danger',
+                        'msg' => "Validasi Adendum: Jenis '{$addendumTypeIn}' memerlukan pilihan perpanjangan durasi atau tanggal berakhir baru (tidak dapat menggunakan opsi 'Tetap')."
+                    ]);
+            }
             $notes = trim((string) $request->input('notes'));
         }
 
@@ -904,6 +1082,24 @@ class SimkermaController extends Controller
                 $additionalData['old_docx_path'] = $document->docx_path;
                 if ($request->filled('addendum_type')) {
                     $additionalData['addendum_type'] = trim((string) $request->input('addendum_type'));
+                }
+                $allowedAspects = [
+                    'Masa Berlaku',
+                    'Ruang Lingkup / Kegiatan',
+                    'Pejabat Penandatangan / PIC',
+                    'Nilai / Pendanaan',
+                    'Pasal / Ketentuan Lainnya',
+                ];
+                $rawAspects = array_values(array_intersect(
+                    $allowedAspects,
+                    array_map('strval', (array) $request->input('addendum_aspects', []))
+                ));
+                if (!empty($rawAspects)) {
+                    $additionalData['addendum_aspects'] = $rawAspects;
+                    $aspectsTag = implode(', ', $rawAspects);
+                    if (!str_contains($notes, 'Aspek diubah:')) {
+                        $notes .= ' [Aspek diubah: ' . $aspectsTag . ']';
+                    }
                 }
             }
             
@@ -986,23 +1182,13 @@ class SimkermaController extends Controller
                 $document->save();
             }
 
-            // Pengolahan khusus untuk event VERIFY (Persetujuan Pimpinan & Telaah Mutu Hukum)
+            // Pengolahan khusus untuk event VERIFY (Persetujuan Pemeriksaan Kelengkapan & Kejelasan)
             if ($event === 'VERIFY') {
-                $hasTridharma = $request->has('substance_tridharma');
-                $hasLegal = $request->has('legal_fairness');
-                $hasIku6 = $request->has('iku6_benefit');
-
-                $evalItems = [];
-                $evalItems[] = 'Tridharma MBKM: ' . ($hasTridharma ? '✓ Memenuhi' : '-');
-                $evalItems[] = 'Klausul Hukum: ' . ($hasLegal ? '✓ Berimbang' : '-');
-                $evalItems[] = 'Capaian IKU 6: ' . ($hasIku6 ? '✓ Berdampak' : '-');
-                $evalSummary = '[Evaluasi Mutu: ' . implode(', ', $evalItems) . ']';
-
                 $customNotes = trim((string)$request->input('notes', ''));
                 if ($customNotes !== '' && $customNotes !== 'Keputusan persetujuan diproses oleh pejabat berwenang' && $customNotes !== 'Disposisi keputusan FSM dieksekusi oleh pejabat berwenang') {
-                    $notes = $evalSummary . ' ' . $customNotes;
+                    $notes = $customNotes;
                 } else {
-                    $notes = $evalSummary . ' Draf naskah disetujui, data pokok perjanjian dikunci, dan siap dicetak untuk penandatanganan fisik oleh Pimpinan.';
+                    $notes = 'Data pengajuan dan kelengkapan berkas kerja sama telah diperiksa serta dinyatakan jelas dan lengkap; siap dicetak untuk penandatanganan fisik.';
                 }
             }
 
@@ -1081,7 +1267,12 @@ class SimkermaController extends Controller
             }
             $this->createNotification($document, $notifTitle, $notifMsg, $notifType, $notifIcon);
 
-            $routeParams = ['menu' => 4, 'doc' => $document->doc_id];
+            $targetSub4 = match($event) {
+                'SUBMIT' => in_array($activeRole, ['MASTER', 'ADMIN'], true) ? 'tindak_lanjut' : 'kerja_sama',
+                'ACTIVATE' => 'kerja_sama',
+                default => 'tindak_lanjut',
+            };
+            $routeParams = ['menu' => 4, 'sub' => $targetSub4, 'doc' => $document->doc_id];
             if ($event === 'RENEW') {
                 $routeParams['pin_doc'] = $document->doc_id;
             }
@@ -1090,6 +1281,7 @@ class SimkermaController extends Controller
                 $routeParams['view'] = $rv;
                 if ($rv === 'detail') {
                     $routeParams['menu'] = 3;
+                    unset($routeParams['sub']);
                 }
             }
 
@@ -1099,15 +1291,17 @@ class SimkermaController extends Controller
             return redirect()->route('simkerma.index', $routeParams)
                 ->with('flash', [
                     'type' => 'success',
-                    'msg' => "Status dokumen {$document->doc_id} berhasil diperbarui dari {$oldLabel} menjadi {$newLabel}.{$stampSuccessMsg} Data verifikasi QR Code ikut diperbarui otomatis."
+                    'msg' => "Status dokumen {$document->doc_id} berhasil diperbarui dari {$oldLabel} menjadi {$newLabel}.{$stampSuccessMsg}"
                 ]);
         } catch (IllegalTransitionException $e) {
-            $errParams = ['menu' => 4, 'doc' => $document->doc_id];
+            $errSub4 = in_array($request->input('sub'), ['tindak_lanjut', 'kerja_sama'], true) ? $request->input('sub') : 'tindak_lanjut';
+            $errParams = ['menu' => 4, 'sub' => $errSub4, 'doc' => $document->doc_id, 'open_modal' => $document->doc_id];
             if ($request->filled('redirect_view')) {
                 $rv = $request->input('redirect_view');
                 $errParams['view'] = $rv;
                 if ($rv === 'detail') {
                     $errParams['menu'] = 3;
+                    unset($errParams['open_modal']);
                 }
             }
             return redirect()->route('simkerma.index', $errParams)
@@ -1167,10 +1361,25 @@ class SimkermaController extends Controller
     {
         $docId = $request->input('doc_id');
         $document = Document::where('doc_id', $docId)->orWhere('id', $docId)->firstOrFail();
-        $activeRole = session('active_role', auth()->check() ? auth()->user()->role : 'ADMIN');
+        $activeRole = $this->resolveActiveRole();
 
         // Aturan Integritas FSM: DRAFT murni boleh dihapus oleh pengusul/pemilik,
         // namun dokumen dalam siklus Adendum atau yang sudah melewati DRAFT hanya bisa dihapus ADMIN/MASTER.
+        if (!in_array($activeRole, ['MASTER', 'ADMIN', 'UNIT'], true)) {
+            return redirect()->route('simkerma.index', ['menu' => 4, 'doc' => $document->doc_id])
+                ->with('flash', [
+                    'type' => 'danger',
+                    'msg' => "Penghapusan ditolak: Peran aktif tidak berwenang menghapus naskah dokumen {$document->doc_id}."
+                ]);
+        }
+
+        if ($activeRole === 'UNIT' && auth()->check() && !$document->belongsToUnitUser(auth()->user())) {
+            return redirect()->route('simkerma.index', ['menu' => 4, 'doc' => $document->doc_id])
+                ->with('flash', [
+                    'type' => 'danger',
+                    'msg' => "Penghapusan ditolak: Hanya Unit Pengusul pemilik naskah ({$document->unit}) atau Administrator yang dapat menghapus draf ini."
+                ]);
+        }
         if ($document->isInAddendumCycle() && $activeRole !== 'MASTER' && $activeRole !== 'ADMIN') {
             return redirect()->route('simkerma.index', ['menu' => 4, 'doc' => $document->doc_id])
                 ->with('flash', [
@@ -2423,19 +2632,47 @@ class SimkermaController extends Controller
      */
     public function updateDocument(Request $request)
     {
-        if ($resp = $this->requireAdminOrMaster(3, 'memperbarui informasi dokumen')) {
-            return $resp;
-        }
         $docId = $request->input('doc_id');
         $document = Document::where('doc_id', $docId)->orWhere('id', $docId)->firstOrFail();
-        $activeRole = session('active_role', auth()->check() ? auth()->user()->role : 'ADMIN');
+        $activeRole = $this->resolveActiveRole();
+        $isAdminMaster = in_array($activeRole, ['MASTER', 'ADMIN'], true);
+
+        $isInReviewOrSignLock = in_array($document->status, ['REVIEW', 'VERIFIED', 'LEGAL_REVIEW', 'APPROVED'], true);
+        if ($isInReviewOrSignLock) {
+            return redirect()->route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $document->doc_id])
+                ->with('flash', [
+                    'type' => 'danger',
+                    'msg' => 'Akses dikunci: Dokumen ' . $document->doc_id . ' sedang berada pada tahap Pemeriksaan / Siap Tanda Tangan sehingga informasi dan detailnya tidak dapat diubah. Gunakan tombol "Kembalikan ke Draf" di Menu Pengajuan jika perlu melakukan perbaikan.'
+                ]);
+        }
+
+        $isOwningUnitDraft = $activeRole === 'UNIT'
+            && $document->status === 'DRAFT'
+            && (!auth()->check() || $document->belongsToUnitUser(auth()->user()));
+
+        if (!$isAdminMaster && !$isOwningUnitDraft) {
+            return redirect()->route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $document->doc_id])
+                ->with('flash', [
+                    'type' => 'danger',
+                    'msg' => 'Akses dibatasi: Hanya Unit Pengusul pemilik naskah (saat berstatus DRAFT) atau Administrator yang dapat mengubah data dokumen ini.'
+                ]);
+        }
 
         // Freeze Text Protection: Dokumen berstatus VERIFIED atau ACTIVE tidak diperkenankan
         // mengubah identitas legal (Nomor Dokumen, Mitra, Jenis Dokumen) kecuali oleh Role MASTER / ADMIN.
-        $isFrozen = in_array($document->status, ['VERIFIED', 'ACTIVE']) && !in_array($activeRole, ['MASTER', 'ADMIN']);
+        $isFrozen = in_array($document->status, ['VERIFIED', 'ACTIVE']) && !$isAdminMaster;
 
-        $startDate = $request->input('start_date') ?: $document->start_date;
-        $endDate = $request->input('end_date') ?: $document->end_date;
+        $request->validate([
+            'start_date' => 'nullable|date',
+            'end_date' => 'nullable|date|after_or_equal:start_date',
+        ], [
+            'start_date.date' => 'Format Tanggal Mulai berlaku tidak valid.',
+            'end_date.date' => 'Format Tanggal Berakhir tidak valid.',
+            'end_date.after_or_equal' => 'Tanggal Berakhir tidak boleh lebih awal dari Tanggal Mulai berlaku.',
+        ]);
+
+        $startDate = $request->has('start_date') ? ($request->input('start_date') ?: null) : $document->start_date;
+        $endDate = $request->has('end_date') ? ($request->input('end_date') ?: null) : $document->end_date;
         $validityYears = $request->input('validity_years');
         $validity = $request->input('validity', $document->validity);
 
@@ -2446,9 +2683,34 @@ class SimkermaController extends Controller
                     $endDate = \Carbon\Carbon::parse($startDate)->addYears((int)$validityYears)->format('Y-m-d');
                 } catch (\Exception $e) {}
             }
+        } elseif ($startDate && $endDate) {
+            $sStr = $startDate instanceof \Carbon\CarbonInterface ? $startDate->format('Y-m-d') : (string) $startDate;
+            $eStr = $endDate instanceof \Carbon\CarbonInterface ? $endDate->format('Y-m-d') : (string) $endDate;
+            $computedVal = FSMWorkflowEngineService::formatValidityFromDates($sStr, $eStr);
+            if ($computedVal) {
+                $validity = $computedVal;
+            }
+        }
+
+        // Normalisasi Ruang Lingkup Tridharma (mendukung checkbox array scope[] maupun string teks)
+        $rawScope = $request->input('scope');
+        $scopeExtra = trim((string) $request->input('scope_extra', ''));
+        if (is_array($rawScope)) {
+            $scopeParts = array_values(array_filter(array_map('trim', $rawScope), fn($v) => $v !== ''));
+            if ($scopeExtra !== '') {
+                $scopeParts[] = $scopeExtra;
+            }
+            $scope = count($scopeParts) > 0 ? implode(', ', $scopeParts) : $document->scope;
+        } elseif (is_string($rawScope) && trim($rawScope) !== '') {
+            $scope = trim($rawScope);
+        } else {
+            $scope = $document->scope;
         }
 
         $category = $request->input('category') ?: $request->input('partner_category', $document->partner_category);
+        $nominalValue = $request->has('nominal_value')
+            ? (trim((string) $request->input('nominal_value', '')) ?: null)
+            : $document->nominal_value;
 
         $updateData = [
             'title' => $request->input('title', $document->title),
@@ -2461,7 +2723,8 @@ class SimkermaController extends Controller
             'second_party_position' => $request->input('second_party_position', $document->second_party_position),
             'pic_first_party' => $request->input('pic_first_party', $document->pic_first_party),
             'pic_second_party' => $request->input('pic_second_party', $document->pic_second_party),
-            'scope' => $request->input('scope', $document->scope),
+            'scope' => $scope,
+            'nominal_value' => $nominalValue,
             'description' => $request->input('description', $document->description),
             'start_date' => $startDate,
             'end_date' => $endDate,
@@ -2477,12 +2740,36 @@ class SimkermaController extends Controller
             $val = trim((string)$request->input('partner_doc_number', ''));
             $updateData['partner_doc_number'] = ($val !== '') ? $val : '-';
         }
+
+        $targetDocType = (!$isFrozen && $request->has('doc_type'))
+            ? $request->input('doc_type')
+            : $document->doc_type;
+
         if ($request->has('parent_mou')) {
             $pVal = trim((string)$request->input('parent_mou', ''));
-            $updateData['parent_mou'] = ($pVal !== '') ? $pVal : '-';
+            if ($targetDocType !== 'MoU' && !$document->is_legacy && ($pVal === '' || $pVal === '-')) {
+                return redirect()->back()
+                    ->with('flash', [
+                        'type' => 'danger',
+                        'msg' => "Pembaruan ditolak: Untuk dokumen {$targetDocType}, wajib memilih Dokumen Induk rujukan yang berstatus Aktif Berlaku."
+                    ]);
+            }
+            if ($pVal !== '' && $pVal !== '-' && $pVal !== $document->parent_mou) {
+                $newParent = Document::where('doc_id', $pVal)->orWhere('doc_number', $pVal)->first();
+                if (!$newParent || $newParent->doc_type === 'IA' || !$newParent->hasActiveParentCoverage()) {
+                    return redirect()->back()
+                        ->with('flash', [
+                            'type' => 'danger',
+                            'msg' => 'Pembaruan ditolak: Dokumen Induk rujukan yang dipilih harus berstatus Aktif Berlaku (dan bukan bertipe IA).'
+                        ]);
+                }
+            }
+            $updateData['parent_mou'] = ($targetDocType === 'MoU') ? '-' : (($pVal !== '') ? $pVal : '-');
+        } elseif ($targetDocType === 'MoU') {
+            $updateData['parent_mou'] = '-';
         }
         if (!$isFrozen && $request->has('doc_type')) {
-            $updateData['doc_type'] = $request->input('doc_type');
+            $updateData['doc_type'] = $targetDocType;
         }
 
         $fieldLabels = [
@@ -2494,7 +2781,14 @@ class SimkermaController extends Controller
             'unit' => 'Unit',
             'partner_name' => 'Mitra',
             'first_party_signer' => 'Penandatangan UNIPAR',
+            'first_party_position' => 'Jabatan UNIPAR',
+            'pic_first_party' => 'PIC UNIPAR',
             'second_party_signer' => 'Penandatangan Mitra',
+            'second_party_position' => 'Jabatan Mitra',
+            'pic_second_party' => 'PIC Mitra',
+            'scope' => 'Ruang Lingkup',
+            'nominal_value' => 'Perkiraan Nilai',
+            'description' => 'Deskripsi',
             'validity' => 'Masa Berlaku',
             'start_date' => 'Tgl Mulai',
             'end_date' => 'Tgl Akhir',
@@ -2553,9 +2847,35 @@ class SimkermaController extends Controller
      */
     public function uploadDocumentFile(Request $request)
     {
-        if ($resp = $this->requireAdminOrMaster(3, 'mengunggah berkas dokumen')) {
-            return $resp;
+        $docId = $request->input('doc_id');
+        $document = Document::where('doc_id', $docId)->orWhere('id', $docId)->firstOrFail();
+        $activeRole = $this->resolveActiveRole();
+        $isAdminMaster = in_array($activeRole, ['MASTER', 'ADMIN'], true);
+
+        $isInReviewOrSignLockUpload = in_array($document->status, ['REVIEW', 'VERIFIED', 'LEGAL_REVIEW', 'APPROVED'], true);
+        if ($isInReviewOrSignLockUpload) {
+            $errFlash = [
+                'type' => 'danger',
+                'msg' => 'Akses dikunci: Dokumen ' . $document->doc_id . ' sedang dalam tahap Pemeriksaan / Siap Tanda Tangan. Unggah atau perubahan berkas melalui halaman detail dibekukan untuk mencegah ketidaksinkronan naskah.'
+            ];
+            if ((int) $request->input('redirect_menu') === 3) {
+                return redirect()->route('simkerma.index', ['menu' => 3, 'open_attachments' => $document->doc_id])->with('flash', $errFlash);
+            }
+            return redirect()->route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $document->doc_id, 'tab' => 'docs'])->with('flash', $errFlash);
         }
+
+        $isOwningUnitDraftUpload = $activeRole === 'UNIT'
+            && $document->status === 'DRAFT'
+            && (!auth()->check() || $document->belongsToUnitUser(auth()->user()));
+
+        if (!$isAdminMaster && !$isOwningUnitDraftUpload) {
+            return redirect()->route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $document->doc_id, 'tab' => 'docs'])
+                ->with('flash', [
+                    'type' => 'danger',
+                    'msg' => 'Akses dibatasi: Hanya Unit Pengusul pemilik naskah (saat berstatus DRAFT) atau Administrator yang dapat mengunggah atau merevisi berkas draf.'
+                ]);
+        }
+
         $request->validate([
             'file' => 'required|file|mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png|max:15360',
             'file_type' => 'required|in:draft,signed,proposal,rencana_kegiatan,dokumen_pendukung,laporan_pelaksanaan',
@@ -2565,10 +2885,14 @@ class SimkermaController extends Controller
             'file.max' => 'Ukuran berkas maksimal 15 MB.',
         ]);
 
-        $docId = $request->input('doc_id');
-        $document = Document::where('doc_id', $docId)->orWhere('id', $docId)->firstOrFail();
         $fileType = $request->input('file_type', 'draft');
-        $activeRole = session('active_role', 'ADMIN');
+        if (!$isAdminMaster && $fileType === 'signed') {
+            return redirect()->route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $document->doc_id, 'tab' => 'docs'])
+                ->with('flash', [
+                    'type' => 'danger',
+                    'msg' => 'Akses dibatasi: Unggah naskah asli bertandatangan hanya dilakukan pada tahap pengesahan oleh Pimpinan/Admin.'
+                ]);
+        }
 
         $dest = public_path('uploads/documents');
         if (!file_exists($dest)) {
@@ -2642,16 +2966,39 @@ class SimkermaController extends Controller
      */
     public function deleteDocumentAttachment(Request $request)
     {
-        if ($resp = $this->requireAdminOrMaster(3, 'menghapus lampiran dokumen')) {
-            return $resp;
-        }
         $request->validate([
             'attachment_id' => 'required|exists:document_attachments,id',
         ]);
 
         $attachment = DocumentAttachment::with('document')->findOrFail($request->input('attachment_id'));
         $document = $attachment->document;
-        $activeRole = session('active_role', 'ADMIN');
+        $activeRole = $this->resolveActiveRole();
+        $isAdminMaster = in_array($activeRole, ['MASTER', 'ADMIN'], true);
+
+        $isInReviewOrSignLockAtt = $document && in_array($document->status, ['REVIEW', 'VERIFIED', 'LEGAL_REVIEW', 'APPROVED'], true);
+        if ($isInReviewOrSignLockAtt) {
+            $errFlash = [
+                'type' => 'danger',
+                'msg' => 'Akses dikunci: Lampiran pada dokumen ' . $document->doc_id . ' tidak dapat dihapus ketika sedang dalam tahap Pemeriksaan / Siap Tanda Tangan.'
+            ];
+            if ((int) $request->input('redirect_menu') === 3) {
+                return redirect()->route('simkerma.index', ['menu' => 3, 'open_attachments' => $document->doc_id])->with('flash', $errFlash);
+            }
+            return redirect()->route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $document->doc_id, 'tab' => 'docs'])->with('flash', $errFlash);
+        }
+
+        $isOwningUnitDraftAttachment = $activeRole === 'UNIT'
+            && $document
+            && $document->status === 'DRAFT'
+            && (!auth()->check() || $document->belongsToUnitUser(auth()->user()));
+
+        if (!$isAdminMaster && !$isOwningUnitDraftAttachment) {
+            return redirect()->route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $document ? $document->doc_id : null, 'tab' => 'docs'])
+                ->with('flash', [
+                    'type' => 'danger',
+                    'msg' => 'Akses dibatasi: Hanya Unit Pengusul pemilik naskah (saat berstatus DRAFT) atau Administrator yang dapat menghapus lampiran dokumen.'
+                ]);
+        }
 
         if ($attachment->file_path) {
             $fullPath = public_path($attachment->file_path);

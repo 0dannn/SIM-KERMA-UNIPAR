@@ -72,6 +72,14 @@ class Document extends Model
     }
 
     /**
+     * Relasi ke Pengguna Pengusul (Creator)
+     */
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
      * Relasi ke Dokumen Turunan (Child Documents / Hierarki IKU 6)
      * Mencakup child yang menginduk via doc_number ATAU doc_id
      */
@@ -169,5 +177,102 @@ class Document extends Model
                 'tooltip' => (string) $this->doc_type,
             ],
         };
+    }
+
+    /**
+     * Normalisasi nama unit agar pencocokan unit akun vs dokumen (mis. "Program Studi S1 Teknik Informatika" vs "Program Studi Teknik Informatika") tetap akurat.
+     */
+    public static function normalizeUnitName(?string $unit): string
+    {
+        $text = strtolower(trim((string) $unit));
+        if ($text === '') {
+            return '';
+        }
+        $text = preg_replace('/\b(s1|s2|s3|d3|d4|prodi)\b/i', ' ', $text);
+        $text = preg_replace('/\s+/', ' ', (string) $text);
+        return trim((string) $text);
+    }
+
+    /**
+     * Cek apakah dokumen termasuk milik pengguna/unit pengusul tersebut.
+     */
+    public function belongsToUnitUser(?User $user): bool
+    {
+        if (!$user) {
+            return true;
+        }
+        if ($this->created_by && (int) $this->created_by === (int) $user->id) {
+            return true;
+        }
+        $uNorm = self::normalizeUnitName($user->unit);
+        $docNorm = self::normalizeUnitName($this->unit);
+        if ($uNorm !== '' && $docNorm !== '') {
+            return $uNorm === $docNorm || str_contains($docNorm, $uNorm) || str_contains($uNorm, $docNorm);
+        }
+        return false;
+    }
+
+    /**
+     * Apakah dokumen berstatus DRAFT hasil pengembalian/revisi (RETURN_TO_DRAFT).
+     */
+    public function isRevisionReturned(): bool
+    {
+        if ($this->status !== 'DRAFT') {
+            return false;
+        }
+        $latest = $this->relationLoaded('auditTrails')
+            ? $this->auditTrails->sortByDesc('id')->first()
+            : $this->auditTrails()->latest('id')->first();
+        return $latest && $latest->event === 'RETURN_TO_DRAFT';
+    }
+
+    /**
+     * Filter daftar dokumen untuk sub-menu "Tindak Lanjut" sesuai peran aktif.
+     */
+    public static function filterFollowUpForRole(\Illuminate\Support\Collection $documents, string $role, ?User $user = null): \Illuminate\Support\Collection
+    {
+        $role = strtoupper(trim($role));
+
+        if (in_array($role, ['MASTER', 'ADMIN'], true)) {
+            $prio = ['DRAFT' => 1, 'REVIEW' => 2, 'LEGAL_REVIEW' => 2, 'VERIFIED' => 3, 'APPROVED' => 3, 'WARNING' => 4, 'WARNING_EXPIRY' => 4, 'EXPIRED' => 5];
+            return $documents
+                ->filter(fn($d) => isset($prio[$d->status]))
+                ->sortBy(fn($d) => ($prio[$d->status] ?? 9) * 10 + ($d->status === 'DRAFT' && $d->isRevisionReturned() ? 0 : 1))
+                ->values();
+        }
+
+        if ($role === 'UNIT') {
+            $prio = ['DRAFT' => 1, 'WARNING' => 2, 'WARNING_EXPIRY' => 2, 'EXPIRED' => 3, 'CANCELLED' => 4];
+            return $documents
+                ->filter(fn($d) => isset($prio[$d->status]) && $d->belongsToUnitUser($user))
+                ->sortBy(fn($d) => ($prio[$d->status] ?? 9) * 10 + ($d->status === 'DRAFT' && $d->isRevisionReturned() ? 0 : 1))
+                ->values();
+        }
+
+        if ($role === 'LEGAL') {
+            return $documents
+                ->filter(fn($d) => in_array($d->status, ['REVIEW', 'LEGAL_REVIEW'], true))
+                ->values();
+        }
+
+        if ($role === 'LEADER') {
+            $prio = ['VERIFIED' => 1, 'APPROVED' => 1, 'REVIEW' => 2, 'LEGAL_REVIEW' => 2];
+            return $documents
+                ->filter(fn($d) => isset($prio[$d->status]))
+                ->sortBy(fn($d) => $prio[$d->status] ?? 9)
+                ->values();
+        }
+
+        return collect();
+    }
+
+    /**
+     * Filter daftar dokumen untuk sub-menu "Kerja Sama" (seluruh usulan lintas role yang sudah diajukan & berstatus aktif).
+     */
+    public static function filterCooperationAllSubmitted(\Illuminate\Support\Collection $documents): \Illuminate\Support\Collection
+    {
+        return $documents
+            ->filter(fn($d) => $d->status !== 'DRAFT' || $d->isInAddendumCycle())
+            ->values();
     }
 }

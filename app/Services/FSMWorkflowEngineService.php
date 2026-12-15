@@ -35,7 +35,7 @@ class FSMWorkflowEngineService
             ],
             'CANCEL' => [
                 'to' => 'CANCELLED',
-                'roles' => ['ADMIN', 'MASTER'],
+                'roles' => ['UNIT', 'ADMIN', 'MASTER'],
                 'label' => 'Batalkan Pengusulan Naskah (CANCEL)',
                 'icon' => 'bi-x-octagon',
                 'btn' => 'btn-outline-danger'
@@ -44,14 +44,14 @@ class FSMWorkflowEngineService
         'REVIEW' => [
             'VERIFY' => [
                 'to' => 'VERIFIED',
-                'roles' => ['ADMIN', 'MASTER'],
-                'label' => 'Setujui & Verifikasi Kelayakan Draf (Administrator)',
+                'roles' => ['LEGAL', 'LEADER', 'ADMIN', 'MASTER'],
+                'label' => 'Setujui & Verifikasi Kelayakan Draf (Tim Legal / Pimpinan)',
                 'icon' => 'bi-patch-check-fill',
                 'btn' => 'btn-info text-white'
             ],
             'RETURN_TO_DRAFT' => [
                 'to' => 'DRAFT',
-                'roles' => ['ADMIN', 'MASTER'],
+                'roles' => ['LEGAL', 'LEADER', 'ADMIN', 'MASTER'],
                 'label' => 'Kembalikan ke Pengusul (Ditolak / Perlu Perbaikan)',
                 'icon' => 'bi-arrow-return-left',
                 'btn' => 'btn-warning text-dark'
@@ -60,14 +60,14 @@ class FSMWorkflowEngineService
         'VERIFIED' => [
             'ACTIVATE' => [
                 'to' => 'ACTIVE',
-                'roles' => ['ADMIN', 'MASTER'],
+                'roles' => ['LEADER', 'ADMIN', 'MASTER'],
                 'label' => 'Sahkan Naskah & Aktifkan (Teken Basah + Scan)',
                 'icon' => 'bi-patch-check-fill',
                 'btn' => 'btn-success'
             ],
             'RETURN_TO_DRAFT' => [
                 'to' => 'DRAFT',
-                'roles' => ['ADMIN', 'MASTER'],
+                'roles' => ['LEGAL', 'LEADER', 'ADMIN', 'MASTER'],
                 'label' => 'Batalkan Verifikasi & Kembalikan ke Draf',
                 'icon' => 'bi-outline-warning text-dark',
                 'btn' => 'btn-outline-warning text-dark'
@@ -83,7 +83,7 @@ class FSMWorkflowEngineService
             ],
             'RENEW' => [
                 'to' => 'DRAFT',
-                'roles' => ['ADMIN', 'MASTER'],
+                'roles' => ['UNIT', 'ADMIN', 'MASTER'],
                 'label' => 'Inisiasi Draf Adendum / Perpanjangan (Kembali ke Draf)',
                 'icon' => 'bi-arrow-repeat',
                 'btn' => 'btn-primary'
@@ -92,7 +92,7 @@ class FSMWorkflowEngineService
         'WARNING' => [
             'RENEW' => [
                 'to' => 'DRAFT',
-                'roles' => ['ADMIN', 'MASTER'],
+                'roles' => ['UNIT', 'ADMIN', 'MASTER'],
                 'label' => 'Inisiasi Draf Adendum (Kembali ke Draf)',
                 'icon' => 'bi-arrow-repeat',
                 'btn' => 'btn-primary'
@@ -108,7 +108,7 @@ class FSMWorkflowEngineService
         'EXPIRED' => [
             'RENEW' => [
                 'to' => 'DRAFT',
-                'roles' => ['ADMIN', 'MASTER'],
+                'roles' => ['UNIT', 'ADMIN', 'MASTER'],
                 'label' => 'Inisiasi Draf Reaktivasi (Kembali ke Draf)',
                 'icon' => 'bi-arrow-repeat',
                 'btn' => 'btn-dark'
@@ -235,6 +235,7 @@ class FSMWorkflowEngineService
                 $document->active_snapshot = [
                     'previous_status' => $currentStatus,
                     'addendum_type' => $additionalData['addendum_type'] ?? ($currentStatus === 'EXPIRED' ? 'Reaktivasi & Perpanjangan' : 'Perpanjangan / Adendum Naskah'),
+                    'addendum_aspects' => !empty($additionalData['addendum_aspects']) && is_array($additionalData['addendum_aspects']) ? array_values($additionalData['addendum_aspects']) : [],
                     'addendum_reason' => trim((string) $notes) !== '' ? trim((string) $notes) : null,
                     'proposed_validity' => $additionalData['validity'] ?? $document->validity,
                     'proposed_duration_years' => isset($additionalData['duration_years']) ? (int) $additionalData['duration_years'] : null,
@@ -285,10 +286,6 @@ class FSMWorkflowEngineService
                 if (empty($document->date_approved)) {
                     $document->date_approved = now()->toDateString();
                 }
-                // Pastikan dokumen memiliki referensi berkas draf naskah resmi
-                if (empty($document->draft_file) && empty($document->docx_path)) {
-                    $document->draft_file = 'draft_' . strtolower(str_replace([' ', '/', '-'], '_', $document->doc_id)) . '.pdf';
-                }
             }
 
             // Jika masuk status ACTIVE: validasi kelengkapan data pengesahan (Nomor Naskah Mitra, Tanggal Mulai, Masa Berlaku)
@@ -310,29 +307,45 @@ class FSMWorkflowEngineService
                 }
 
                 $finalValidity = !empty($additionalData['validity']) ? $additionalData['validity'] : $document->validity;
-                if (empty($finalValidity)) {
-                    throw new IllegalTransitionException(
-                        "Dokumen belum dapat diaktifkan: Masa Berlaku dokumen wajib ditetapkan sebelum pengesahan."
-                    );
-                }
+                $finalEndDate = !empty($additionalData['end_date'])
+                    ? $additionalData['end_date']
+                    : (!empty($existingSnapshot['proposed_end_date']) ? $existingSnapshot['proposed_end_date'] : $document->end_date);
 
-                $document->partner_doc_number = $finalPartnerDocNum;
-                $document->start_date = $finalStartDate;
-                $document->validity = $finalValidity;
-                if (!empty($additionalData['end_date'])) {
-                    $document->end_date = $additionalData['end_date'];
-                } elseif (!empty($existingSnapshot['proposed_end_date'])) {
-                    $document->end_date = $existingSnapshot['proposed_end_date'];
-                } elseif (empty($document->end_date)) {
-                    $computedEnd = self::calculateEndDateFromValidity(
+                if (empty($finalEndDate) && !empty($finalValidity)) {
+                    $finalEndDate = self::calculateEndDateFromValidity(
                         (string) $finalStartDate,
                         (string) $finalValidity,
                         isset($existingSnapshot['proposed_duration_years']) ? (int) $existingSnapshot['proposed_duration_years'] : null
                     );
-                    if ($computedEnd) {
-                        $document->end_date = $computedEnd;
-                    }
                 }
+
+                if (empty($finalEndDate)) {
+                    throw new IllegalTransitionException(
+                        "Dokumen belum dapat diaktifkan: Tanggal Berakhir berlaku dokumen wajib ditetapkan sebelum pengesahan."
+                    );
+                }
+
+                try {
+                    if (Carbon::parse($finalEndDate)->lt(Carbon::parse($finalStartDate))) {
+                        throw new IllegalTransitionException(
+                            "Tanggal Berakhir tidak boleh lebih awal dari Tanggal Mulai berlaku dokumen."
+                        );
+                    }
+                } catch (IllegalTransitionException $e) {
+                    throw $e;
+                } catch (\Throwable $e) {
+                    throw new IllegalTransitionException("Format Tanggal Mulai atau Tanggal Berakhir tidak valid.");
+                }
+
+                // Hitung Masa Berlaku otomatis dari selisih tanggal agar selalu sinkron & bebas bug input teks
+                if (empty($additionalData['validity']) && (!empty($additionalData['end_date']) || empty($finalValidity))) {
+                    $finalValidity = self::formatValidityFromDates((string) $finalStartDate, (string) $finalEndDate) ?: $finalValidity;
+                }
+
+                $document->partner_doc_number = $finalPartnerDocNum;
+                $document->start_date = $finalStartDate;
+                $document->end_date = $finalEndDate;
+                $document->validity = $finalValidity;
 
                 if (empty($document->date_approved)) {
                     $document->date_approved = now()->toDateString();
@@ -340,8 +353,19 @@ class FSMWorkflowEngineService
                 if (empty($document->date_signed) || !empty($additionalData['date_signed'])) {
                     $document->date_signed = $additionalData['date_signed'] ?? now()->toDateString();
                 }
-                if (empty($document->signed_file)) {
-                    $document->signed_file = 'uploads/documents/signed_scan_' . strtolower(str_replace([' ', '/', '-'], '_', $document->doc_id)) . '.pdf';
+
+                // Wajibkan berkas scan PDF sah nyata (diunggah saat aktivasi atau sudah tersedia di arsip fisik)
+                $hasSignedFile = !empty($additionalData['signed_file']);
+                if (!$hasSignedFile && !empty($document->signed_file)) {
+                    $sPath = str_starts_with($document->signed_file, 'uploads/')
+                        ? public_path($document->signed_file)
+                        : public_path('uploads/documents/' . $document->signed_file);
+                    $hasSignedFile = file_exists($sPath) && is_file($sPath);
+                }
+                if (!$hasSignedFile) {
+                    throw new IllegalTransitionException(
+                        "Dokumen belum dapat diaktifkan: Berkas scan PDF naskah asli yang telah ditandatangani basah dan bermeterai wajib diunggah terlebih dahulu."
+                    );
                 }
 
                 // Jika baru selesai siklus Adendum: arsipkan scan sah periode lama ke lampiran & tambah penghitung Adendum
@@ -476,6 +500,38 @@ class FSMWorkflowEngineService
 
             return $document;
         });
+    }
+
+    /**
+     * Format masa berlaku yang akurat dari rentang tanggal mulai dan berakhir (mis. "3 Tahun", "6 Bulan").
+     */
+    public static function formatValidityFromDates(string $startDate, string $endDate): ?string
+    {
+        try {
+            $start = Carbon::parse($startDate)->startOfDay();
+            $end = Carbon::parse($endDate)->startOfDay();
+            if ($end->lt($start)) {
+                return null;
+            }
+            $diff = $start->diff($end);
+            if ($diff->y >= 1 && $diff->m === 0 && $diff->d === 0) {
+                return $diff->y . ' Tahun';
+            }
+            if ($diff->y >= 1 && $diff->m > 0) {
+                return $diff->y . ' Tahun ' . $diff->m . ' Bulan';
+            }
+            if ($diff->y >= 1) {
+                return $diff->y . ' Tahun';
+            }
+            $totalMonths = ($diff->y * 12) + $diff->m;
+            if ($totalMonths >= 1) {
+                return $totalMonths . ' Bulan';
+            }
+            $days = max(1, (int) $start->diffInDays($end));
+            return $days . ' Hari';
+        } catch (\Throwable $e) {
+            return null;
+        }
     }
 
     /**

@@ -49,7 +49,20 @@
                     </div>
 
                     <div class="d-flex align-items-center flex-wrap gap-2">
-                        @if ($detailOriginMenu === 3 && in_array($currentDoc->status, ['DRAFT', 'REVIEW', 'VERIFIED', 'ACTIVE', 'WARNING', 'EXPIRED']))
+                        @php
+                            $isUnitOwnerDetailHeader = ($activeRole !== 'UNIT') || !auth()->check() || $currentDoc->belongsToUnitUser(auth()->user());
+                            $detailFsmRowHeader = ($fullFsmMatrix ?? [])[$currentDoc->status] ?? [];
+                            $canHeaderActM3 = in_array($activeRole, ['MASTER', 'ADMIN'], true);
+                            if (!$canHeaderActM3 && !($activeRole === 'UNIT' && !$isUnitOwnerDetailHeader)) {
+                                foreach ($detailFsmRowHeader as $evMetaH) {
+                                    if (in_array($activeRole, $evMetaH['roles'] ?? [], true)) {
+                                        $canHeaderActM3 = true;
+                                        break;
+                                    }
+                                }
+                            }
+                        @endphp
+                        @if ($detailOriginMenu === 3 && $canHeaderActM3 && in_array($currentDoc->status, ['DRAFT', 'REVIEW', 'VERIFIED', 'ACTIVE', 'WARNING', 'EXPIRED']))
                             @php
                                 $headerModalQuery = ['menu' => 4, 'open_modal' => $currentDoc->doc_id, 'doc' => $currentDoc->doc_id];
                                 if (in_array($currentDoc->status, ['ACTIVE', 'WARNING', 'EXPIRED'], true)) {
@@ -58,24 +71,22 @@
                             @endphp
                             <a href="{{ route('simkerma.index', $headerModalQuery) }}" class="btn btn-outline-primary btn-sm fw-semibold px-3 py-1.5 shadow-2xs d-flex align-items-center gap-1.5" style="font-size: 0.8rem;" title="{{ $currentDoc->status === 'ACTIVE' ? 'Ajukan Adendum / Perpanjangan atau kelola status di Menu Pengajuan' : 'Buka konsol proses status di Menu Pengajuan & Persetujuan' }}">
                                 <i class="bi {{ $currentDoc->status === 'ACTIVE' ? 'bi-arrow-repeat' : 'bi-diagram-3' }}"></i>
-                                {{ $currentDoc->status === 'ACTIVE' ? 'Ajukan Adendum / Status' : 'Proses di Pengajuan' }}
+                                {{ in_array($currentDoc->status, ['ACTIVE', 'WARNING', 'EXPIRED'], true) ? 'Ajukan Adendum / Status' : 'Proses di Pengajuan' }}
                             </a>
                         @endif
 
                         @php
-                            $canDeriveChild = !in_array($currentDoc->status, ['CANCELLED', 'EXPIRED']);
-                            $isParentUnverified = in_array($currentDoc->status, ['DRAFT', 'REVIEW']);
+                            $isParentActiveForDerive = $currentDoc->hasActiveParentCoverage();
+                            $canDeriveChild = $isParentActiveForDerive && in_array($activeRole, ['UNIT', 'ADMIN', 'MASTER'], true);
+                            $isParentUnverified = !$isParentActiveForDerive;
                         @endphp
                         <!-- Action Buttons Dinamis Berdasarkan Tingkat Dokumen (MoU / MoA / IA) -->
                         @if ($currentDoc->doc_type === 'MoU')
-                            <!-- MoU: Dapat Menurunkan MoA (Fakultas) & IA (Prodi) -->
+                            <!-- MoU: Dapat Menurunkan MoA (Fakultas) & IA (Prodi) HANYA jika sudah Aktif Berlaku -->
                             @if ($canDeriveChild)
                                 <div class="dropdown">
                                     <button class="btn btn-primary btn-sm fw-semibold px-3 py-1.5 shadow-sm dropdown-toggle d-flex align-items-center gap-1.5" type="button" data-bs-toggle="dropdown" aria-expanded="false" style="font-size: 0.8rem; background-color: #1e40af; border-color: #1e40af;">
                                         <i class="bi bi-plus-lg"></i> Tambah Dokumen Turunan
-                                        @if ($isParentUnverified)
-                                            <span class="badge bg-warning text-dark ms-1" style="font-size: 0.65rem;">Induk {{ $currentDoc->status }}</span>
-                                        @endif
                                     </button>
                                     <ul class="dropdown-menu dropdown-menu-end shadow border-0 small py-1" style="min-width: 230px;">
                                         <li>
@@ -98,8 +109,8 @@
                                         </li>
                                     </ul>
                                 </div>
-                            @else
-                                <button type="button" class="btn btn-outline-secondary btn-sm fw-semibold px-3 py-1.5 d-flex align-items-center gap-1.5" disabled title="Dokumen induk berstatus {{ $mapStatusIndo($currentDoc->status) }}, tidak dapat membuat turunan baru">
+                            @elseif (!$isParentActiveForDerive)
+                                <button type="button" class="btn btn-outline-secondary btn-sm fw-semibold px-3 py-1.5 d-flex align-items-center gap-1.5" disabled title="Dokumen induk berstatus {{ $mapStatusIndo($currentDoc->status) }} (belum Aktif Berlaku), tidak dapat membuat turunan baru">
                                     <i class="bi bi-lock"></i> Turunan Terkunci ({{ $mapStatusIndo($currentDoc->status) }})
                                 </button>
                             @endif
@@ -109,13 +120,13 @@
                                 <i class="bi bi-calendar-plus"></i> Catat Pelaksanaan (IKU 6)
                             </button>
                         @else
-                            <!-- MoA / PKS: Menurunkan IA (Implementation Arrangement) -->
+                            <!-- MoA / PKS: Menurunkan IA (Implementation Arrangement) HANYA jika sudah Aktif Berlaku -->
                             @if ($canDeriveChild)
                                 <a href="{{ route('simkerma.index', ['menu' => 4, 'view' => 'new_derive', 'parent_id' => $currentDoc->doc_id, 'derive_type' => 'IA']) }}" class="btn btn-sm fw-semibold px-3 py-1.5 shadow-sm d-flex align-items-center gap-1.5 text-white" style="font-size: 0.8rem; background-color: #0284c7; border-color: #0284c7;">
                                     <i class="bi bi-plus-lg"></i> Tambah IA (Implementation)
                                 </a>
-                            @else
-                                <button type="button" class="btn btn-outline-secondary btn-sm fw-semibold px-3 py-1.5 d-flex align-items-center gap-1.5" disabled title="Dokumen induk berstatus {{ $mapStatusIndo($currentDoc->status) }}, tidak dapat membuat IA baru">
+                            @elseif (!$isParentActiveForDerive)
+                                <button type="button" class="btn btn-outline-secondary btn-sm fw-semibold px-3 py-1.5 d-flex align-items-center gap-1.5" disabled title="Dokumen induk berstatus {{ $mapStatusIndo($currentDoc->status) }} (belum Aktif Berlaku), tidak dapat membuat IA baru">
                                     <i class="bi bi-lock"></i> IA Terkunci ({{ $mapStatusIndo($currentDoc->status) }})
                                 </button>
                             @endif
@@ -400,10 +411,14 @@
                                     };
 
                                     // Cek otoritas aksi peran aktif untuk panduan "Tindakan Selanjutnya"
+                                    $isUnitOwnerDetailTab = ($activeRole !== 'UNIT') || !auth()->check() || $currentDoc->belongsToUnitUser(auth()->user());
                                     $detailFsmRow = ($fullFsmMatrix ?? [])[$docStatus] ?? [];
-                                    $canDetailEvent = function (string $ev) use ($activeRole, $detailFsmRow): bool {
+                                    $canDetailEvent = function (string $ev) use ($activeRole, $detailFsmRow, $isUnitOwnerDetailTab): bool {
                                         if (in_array($activeRole, ['MASTER', 'ADMIN'], true)) {
                                             return !empty($detailFsmRow[$ev]);
+                                        }
+                                        if ($activeRole === 'UNIT' && !$isUnitOwnerDetailTab) {
+                                            return false;
                                         }
                                         return in_array($activeRole, $detailFsmRow[$ev]['roles'] ?? [], true);
                                     };
@@ -435,7 +450,7 @@
                                             'btnLabel' => 'Kelola Status / Adendum',
                                             'btnIcon' => 'bi-sliders',
                                             'btnClass' => 'btn-outline-primary',
-                                            'waitRole' => 'Admin / Pimpinan',
+                                            'waitRole' => 'Unit Pengusul / Admin',
                                         ],
                                         'WARNING', 'EXPIRED' => [
                                             'canAct' => $canDetailEvent('RENEW'),
@@ -460,14 +475,14 @@
                                             'border' => '#bfdbfe',
                                             'color' => '#1e40af',
                                             'icon' => 'bi-info-circle-fill text-primary',
-                                            'text' => 'Tahap 1 (Draf Usulan): Lengkapi data dan unggah draf naskah, lalu klik "Ajukan ke Pemeriksaan" untuk ditelaah Tim Legal.',
+                                            'text' => 'Tahap 1 (Draf Usulan): Lengkapi data dan unggah draf naskah (PDF/DOCX), lalu klik "Ajukan ke Pemeriksaan" untuk ditelaah Tim Legal & Pimpinan.',
                                         ],
                                         'REVIEW' => [
                                             'bg' => '#eff6ff',
                                             'border' => '#bfdbfe',
                                             'color' => '#1e40af',
                                             'icon' => 'bi-hourglass-split text-primary',
-                                            'text' => 'Tahap 2 (Pemeriksaan Legal): Naskah sedang ditelaah substansi dan hukumnya oleh LPPM / Tim Legal sebelum disetujui.',
+                                            'text' => 'Tahap 2 (Pemeriksaan Legal): Naskah sedang ditelaah substansi dan hukumnya oleh Tim Legal & Pimpinan sebelum disetujui.',
                                         ],
                                         'VERIFIED' => [
                                             'bg' => '#f0fdf4',
@@ -481,21 +496,21 @@
                                             'border' => '#bbf7d0',
                                             'color' => '#166534',
                                             'icon' => 'bi-check-circle-fill text-success',
-                                            'text' => 'Tahap 4 (Aktif Berlaku): Dokumen telah disahkan dan berlaku' . ($currentDoc->end_date ? ' hingga ' . \Carbon\Carbon::parse($currentDoc->end_date)->translatedFormat('d F Y') : '') . '. Untuk perpanjangan atau penyesuaian klausul sebelum berakhir, klik "Ajukan Adendum / Status".',
+                                            'text' => 'Tahap 4 (Aktif Berlaku): Dokumen telah disahkan dan berlaku' . ($currentDoc->end_date ? ' hingga ' . \Carbon\Carbon::parse($currentDoc->end_date)->translatedFormat('d F Y') : '') . '.' . ($guidedCta['canAct'] ? ' Untuk perpanjangan atau penyesuaian klausul sebelum berakhir, klik "Ajukan Adendum di Pengajuan".' : ' Pengajuan adendum / reaktivasi khusus untuk Unit Pengusul (' . ($currentDoc->unit ?: '-') . ') atau Administrator.'),
                                         ],
                                         'WARNING' => [
                                             'bg' => '#fffbeb',
                                             'border' => '#fde68a',
                                             'color' => '#92400e',
                                             'icon' => 'bi-exclamation-triangle-fill text-warning',
-                                            'text' => 'Tahap 5 (Akan Berakhir H-90): Masa berlaku tinggal < 90 hari' . ($currentDoc->end_date ? ' (berakhir ' . \Carbon\Carbon::parse($currentDoc->end_date)->translatedFormat('d F Y') . ')' : '') . '. Segera inisiasi perpanjangan.',
+                                            'text' => 'Tahap 5 (Akan Berakhir H-90): Masa berlaku tinggal < 90 hari' . ($currentDoc->end_date ? ' (berakhir ' . \Carbon\Carbon::parse($currentDoc->end_date)->translatedFormat('d F Y') . ')' : '') . '.' . ($guidedCta['canAct'] ? ' Segera inisiasi perpanjangan.' : ' Pengajuan adendum / perpanjangan hanya dapat dilakukan oleh Unit Pengusul (' . ($currentDoc->unit ?: '-') . ') atau Administrator.'),
                                         ],
                                         'EXPIRED' => [
                                             'bg' => '#fef2f2',
                                             'border' => '#fecaca',
                                             'color' => '#991b1b',
                                             'icon' => 'bi-x-circle-fill text-danger',
-                                            'text' => 'Tahap 6 (Kedaluwarsa): Masa berlaku berakhir' . ($currentDoc->end_date ? ' pada ' . \Carbon\Carbon::parse($currentDoc->end_date)->translatedFormat('d F Y') : '') . '. Anda dapat mengajukan perpanjangan agar menjadi draf baru.',
+                                            'text' => 'Tahap 6 (Kedaluwarsa): Masa berlaku berakhir' . ($currentDoc->end_date ? ' pada ' . \Carbon\Carbon::parse($currentDoc->end_date)->translatedFormat('d F Y') : '') . '.' . ($guidedCta['canAct'] ? ' Unit Pengusul atau Administrator dapat mengajukan reaktivasi agar menjadi draf adendum.' : ' Pengajuan reaktivasi hanya dapat dilakukan oleh Unit Pengusul (' . ($currentDoc->unit ?: '-') . ') atau Administrator.'),
                                         ],
                                         'CANCELLED' => [
                                             'bg' => '#fef2f2',
@@ -684,7 +699,7 @@
                                                 <i class="bi {{ $alertConfig['icon'] }} me-2 fs-5 flex-shrink-0"></i>
                                                 <span class="detail-kv-measure">{{ $alertConfig['text'] }}</span>
                                             </div>
-                                            @if ($detailOriginMenu === 3 && $docStatus !== 'CANCELLED')
+                                            @if ($detailOriginMenu === 3 && $docStatus !== 'CANCELLED' && $guidedCta['canAct'])
                                                 @php
                                                     $alertModalQuery = ['menu' => 4, 'open_modal' => $currentDoc->doc_id, 'doc' => $currentDoc->doc_id];
                                                     if (in_array($docStatus, ['ACTIVE', 'WARNING', 'EXPIRED'], true)) {
@@ -693,11 +708,29 @@
                                                 @endphp
                                                 <div class="flex-shrink-0">
                                                     <a href="{{ route('simkerma.index', $alertModalQuery) }}" class="btn btn-outline-primary btn-sm fw-semibold px-3 py-1.5 shadow-2xs text-nowrap">
-                                                        {{ $docStatus === 'ACTIVE' ? 'Ajukan Adendum di Pengajuan' : 'Proses di Menu Pengajuan' }} <i class="bi bi-arrow-right ms-1"></i>
+                                                        {{ in_array($docStatus, ['ACTIVE', 'WARNING', 'EXPIRED'], true) ? 'Ajukan Adendum di Pengajuan' : 'Proses di Menu Pengajuan' }} <i class="bi bi-arrow-right ms-1"></i>
                                                     </a>
                                                 </div>
                                             @endif
                                         </div>
+
+                                        @if ($docStatus === 'DRAFT')
+                                            @php
+                                                $detailLatestAudit = $currentDoc->auditTrails ? $currentDoc->auditTrails->sortByDesc('id')->first() : null;
+                                            @endphp
+                                            @if ($detailLatestAudit && $detailLatestAudit->event === 'RETURN_TO_DRAFT')
+                                                <div class="alert alert-warning border-warning mt-3 mb-0 py-2.5 px-3 small">
+                                                    <div class="d-flex align-items-start gap-2">
+                                                        <i class="bi bi-exclamation-triangle-fill text-warning-emphasis fs-5 flex-shrink-0 mt-0.5"></i>
+                                                        <div>
+                                                            <div class="fw-bold text-dark">Perlu Revisi &mdash; Dikembalikan oleh {{ $detailLatestAudit->actor }} ({{ \App\Services\FSMWorkflowEngineService::getRoleLabel($detailLatestAudit->role) }})</div>
+                                                            <div class="text-muted mb-1" style="font-size: 0.75rem;">{{ $detailLatestAudit->timestamp_wita }}</div>
+                                                            <div class="text-dark"><strong>Catatan Revisi:</strong> {{ $detailLatestAudit->notes }}</div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            @endif
+                                        @endif
 
                                         @if ($currentDoc->isInAddendumCycle())
                                             @php
@@ -738,16 +771,26 @@
 
                                 <!-- KARTU 2: INFORMASI UMUM -->
                                 @php
-                                    $isFrozenUi = !in_array($activeRole, ['MASTER', 'ADMIN'], true);
-                                    $canEditDocUi = in_array($activeRole, ['MASTER', 'ADMIN'], true);
+                                    $isInReviewOrSignLock = in_array($currentDoc->status, ['REVIEW', 'VERIFIED', 'LEGAL_REVIEW', 'APPROVED'], true);
+                                    $canEditDocUi = !$isInReviewOrSignLock && (
+                                        in_array($activeRole, ['MASTER', 'ADMIN'], true)
+                                        || ($activeRole === 'UNIT' && $currentDoc->status === 'DRAFT' && (!auth()->check() || $currentDoc->belongsToUnitUser(auth()->user())))
+                                    );
+                                    $isFrozenUi = !$canEditDocUi;
+                                    $frozenLockBadgeText = $isInReviewOrSignLock
+                                        ? 'Terkunci (Dalam Pemeriksaan / Siap TTD)'
+                                        : 'Naskah Terkunci';
+                                    $frozenLockBadgeTitle = $isInReviewOrSignLock
+                                        ? 'Informasi dan berkas dikunci selama tahap Pemeriksaan / Siap Tanda Tangan. Gunakan Kembalikan ke Draf jika perlu revisi.'
+                                        : 'Identitas legal dikunci pada tahap ' . $currentDoc->status;
                                 @endphp
                                 <div class="card detail-card mb-0">
                                     <div class="card-header d-flex justify-content-between align-items-center">
                                         <div class="detail-card-title">
                                             <i class="bi bi-info-circle text-primary"></i> Informasi Umum
                                             @if ($isFrozenUi)
-                                                <span class="badge badge-soft-warning text-warning-emphasis border border-warning-subtle" style="font-size: 0.68rem;" title="Identitas legal dikunci pada tahap {{ $currentDoc->status }}">
-                                                    <i class="bi bi-lock-fill me-0.5"></i>Naskah Terkunci
+                                                <span class="badge badge-soft-warning text-warning-emphasis border border-warning-subtle" style="font-size: 0.68rem;" title="{{ $frozenLockBadgeTitle }}">
+                                                    <i class="bi bi-lock-fill me-0.5"></i>{{ $frozenLockBadgeText }}
                                                 </span>
                                             @endif
                                         </div>
@@ -947,7 +990,7 @@
                                         <div class="detail-card-title">
                                             <i class="bi bi-paperclip text-primary"></i> Dokumen &amp; Lampiran
                                         </div>
-                                        @if ($currentDoc->status !== 'CANCELLED')
+                                        @if ($currentDoc->status !== 'CANCELLED' && $canEditDocUi)
                                             <button type="button" class="btn btn-outline-primary btn-sm py-1 px-2 fw-bold" style="font-size: 0.78rem;" data-bs-toggle="modal" data-bs-target="#uploadDocModal_{{ $currentDoc->id }}" title="Unggah Berkas Baru">
                                                 <i class="bi bi-cloud-arrow-up me-1"></i>Unggah
                                             </button>
@@ -1292,9 +1335,11 @@
                                     <div class="detail-card-title"><i class="bi bi-files text-primary"></i> Manajemen Berkas &amp; Pratinjau Naskah {{ $currentDoc->doc_type }}</div>
                                     <div class="text-muted mt-1" style="font-size: 0.78rem;">Unggah atau periksa draf pengajuan serta naskah asli bertandatangan basah/elektronik</div>
                                 </div>
-                                <button type="button" class="btn btn-primary btn-sm fw-semibold py-1.5 px-3" style="font-size: 0.8rem;" data-bs-toggle="modal" data-bs-target="#uploadDocModal_{{ $currentDoc->id }}">
-                                    <i class="bi bi-upload me-1"></i> Unggah Berkas Baru
-                                </button>
+                                @if ($canEditDocUi && $currentDoc->status !== 'CANCELLED')
+                                    <button type="button" class="btn btn-primary btn-sm fw-semibold py-1.5 px-3" style="font-size: 0.8rem;" data-bs-toggle="modal" data-bs-target="#uploadDocModal_{{ $currentDoc->id }}">
+                                        <i class="bi bi-upload me-1"></i> Unggah Berkas Baru
+                                    </button>
+                                @endif
                             </div>
                             <div class="card-body">
                                 <div class="row g-3">
@@ -1426,7 +1471,7 @@
                                                             <td class="text-center text-nowrap">
                                                                 <a href="{{ asset($att->file_path) }}" target="_blank" class="btn btn-outline-secondary btn-sm py-1 px-2" title="Lihat"><i class="bi bi-eye"></i></a>
                                                                 <a href="{{ asset($att->file_path) }}" download class="btn btn-secondary btn-sm py-1 px-2" title="Unduh"><i class="bi bi-download"></i></a>
-                                                                @if (!empty($canEditDocUi) || in_array($activeRole ?? '', ['MASTER', 'ADMIN'], true))
+                                                                @if (!empty($canEditDocUi))
                                                                     <form method="POST" action="{{ route('simkerma.delete-attachment') }}" class="d-inline" onsubmit="return confirm('Hapus berkas lampiran ini?');">
                                                                         @csrf
                                                                         <input type="hidden" name="attachment_id" value="{{ $att->id }}">
@@ -1476,20 +1521,32 @@
                                     <div class="text-muted mt-1" style="font-size: 0.78rem;">Naskah turunan pelaksanaan yang berinduk secara hukum ke dokumen {{ $currentDoc->doc_type }} ini</div>
                                 </div>
                                 @if ($currentDoc->doc_type === 'MoU')
-                                    <div class="d-flex gap-2">
-                                        <a href="{{ route('simkerma.index', ['menu' => 4, 'view' => 'new_derive', 'parent_id' => $currentDoc->doc_id, 'derive_type' => 'MoA / PKS']) }}" class="btn btn-primary btn-sm fw-semibold py-1.5 px-3" style="font-size: 0.8rem;">
-                                            <i class="bi bi-plus-lg me-1"></i> + Tambah MoA / PKS
-                                        </a>
-                                        <a href="{{ route('simkerma.index', ['menu' => 4, 'view' => 'new_derive', 'parent_id' => $currentDoc->doc_id, 'derive_type' => 'IA']) }}" class="btn btn-success btn-sm fw-semibold py-1.5 px-3" style="font-size: 0.8rem;">
-                                            <i class="bi bi-plus-lg me-1"></i> + Tambah IA
-                                        </a>
-                                    </div>
+                                    @if ($canDeriveChild)
+                                        <div class="d-flex gap-2">
+                                            <a href="{{ route('simkerma.index', ['menu' => 4, 'view' => 'new_derive', 'parent_id' => $currentDoc->doc_id, 'derive_type' => 'MoA / PKS']) }}" class="btn btn-primary btn-sm fw-semibold py-1.5 px-3" style="font-size: 0.8rem;">
+                                                <i class="bi bi-plus-lg me-1"></i> + Tambah MoA / PKS
+                                            </a>
+                                            <a href="{{ route('simkerma.index', ['menu' => 4, 'view' => 'new_derive', 'parent_id' => $currentDoc->doc_id, 'derive_type' => 'IA']) }}" class="btn btn-success btn-sm fw-semibold py-1.5 px-3" style="font-size: 0.8rem;">
+                                                <i class="bi bi-plus-lg me-1"></i> + Tambah IA
+                                            </a>
+                                        </div>
+                                    @elseif (!$isParentActiveForDerive)
+                                        <span class="badge bg-light text-secondary border px-2.5 py-1.5">
+                                            <i class="bi bi-lock me-1"></i>Turunan terkunci hingga induk Aktif Berlaku
+                                        </span>
+                                    @endif
                                 @elseif ($currentDoc->doc_type !== 'IA')
-                                    <div class="d-flex gap-2">
-                                        <a href="{{ route('simkerma.index', ['menu' => 4, 'view' => 'new_derive', 'parent_id' => $currentDoc->doc_id, 'derive_type' => 'IA']) }}" class="btn btn-success btn-sm fw-semibold py-1.5 px-3" style="font-size: 0.8rem;">
-                                            <i class="bi bi-plus-lg me-1"></i> + Tambah IA (Implementation)
-                                        </a>
-                                    </div>
+                                    @if ($canDeriveChild)
+                                        <div class="d-flex gap-2">
+                                            <a href="{{ route('simkerma.index', ['menu' => 4, 'view' => 'new_derive', 'parent_id' => $currentDoc->doc_id, 'derive_type' => 'IA']) }}" class="btn btn-success btn-sm fw-semibold py-1.5 px-3" style="font-size: 0.8rem;">
+                                                <i class="bi bi-plus-lg me-1"></i> + Tambah IA (Implementation)
+                                            </a>
+                                        </div>
+                                    @elseif (!$isParentActiveForDerive)
+                                        <span class="badge bg-light text-secondary border px-2.5 py-1.5">
+                                            <i class="bi bi-lock me-1"></i>Turunan terkunci hingga induk Aktif Berlaku
+                                        </span>
+                                    @endif
                                 @endif
                             </div>
                             <div class="card-body">
@@ -1753,40 +1810,67 @@
             </div>
 
             <!-- ===================================================================================== -->
-            <!-- MODAL EDIT INFORMASI UMUM DOKUMEN (SESUAI FIELD PENGAJUAN AWAL)                      -->
+            <!-- MODAL EDIT INFORMASI UMUM DOKUMEN (SINKRON 5 BAGIAN DENGAN PENGAJUAN BARU)            -->
             <!-- ===================================================================================== -->
             @php
-                $unitOptions = [
-                    'Biro Kerja Sama & Urusan Internasional (BKUI)',
-                    'Program Studi Teknik Informatika',
-                    'Program Studi Sistem Informasi',
-                    'Program Studi Sistem Komputer',
-                    'Program Studi Bisnis Digital',
-                    'Program Studi Kewirausahaan',
-                    'Program Studi Hukum Bisnis',
-                    'Fakultas Ilmu Komputer',
-                    'Fakultas Ekonomi dan Bisnis',
-                    'LPPM',
-                    'Biro Administrasi Akademik & Kemahasiswaan',
-                    'Rektorat'
-                ];
+                $editUnitOptions = (isset($campusUnits) && $campusUnits->isNotEmpty())
+                    ? $campusUnits->pluck('name')->toArray()
+                    : [
+                        'Biro Kerja Sama & Urusan Internasional (BKUI)',
+                        'Program Studi Teknik Informatika',
+                        'Program Studi Sistem Informasi',
+                        'Program Studi Sistem Komputer',
+                        'Program Studi Bisnis Digital',
+                        'Program Studi Kewirausahaan',
+                        'Program Studi Hukum Bisnis',
+                        'Fakultas Ilmu Komputer',
+                        'Fakultas Ekonomi dan Bisnis',
+                    ];
 
-                $categoryOptions = [
+                $editCategoryOptions = [
                     'Perguruan Tinggi',
-                    'Perguruan Tinggi Dalam Negeri',
-                    'Perguruan Tinggi Luar Negeri',
                     'DUDI / Swasta',
                     'BUMN',
-                    'BUMN / BUMD',
                     'Instansi Pemerintah',
                     'Lembaga Keagamaan / Komunitas',
-                    'Organisasi Non-Profit / NGO',
                     'Kesehatan',
-                    'Lainnya'
+                    'Lainnya',
                 ];
+                $rawPartnerCat = (string) ($currentDoc->partner_category ?? '');
+                $mappedShortCat = match (true) {
+                    stripos($rawPartnerCat, 'Perguruan Tinggi') !== false => 'Perguruan Tinggi',
+                    stripos($rawPartnerCat, 'BUMN') !== false => 'BUMN',
+                    stripos($rawPartnerCat, 'Pemerintah') !== false || stripos($rawPartnerCat, 'Pemda') !== false => 'Instansi Pemerintah',
+                    stripos($rawPartnerCat, 'Kesehatan') !== false || stripos($rawPartnerCat, 'Rumah Sakit') !== false => 'Kesehatan',
+                    stripos($rawPartnerCat, 'Komunitas') !== false || stripos($rawPartnerCat, 'Keagamaan') !== false || stripos($rawPartnerCat, 'Organisasi') !== false => 'Lembaga Keagamaan / Komunitas',
+                    stripos($rawPartnerCat, 'DUDI') !== false || stripos($rawPartnerCat, 'Swasta') !== false => 'DUDI / Swasta',
+                    default => $rawPartnerCat,
+                };
 
-                preg_match('/(\d+)/', (string)($currentDoc->validity ?? ''), $vMatch);
-                $currentValYears = isset($vMatch[1]) ? (int)$vMatch[1] : '';
+                $standardScopesEdit = [
+                    'Pendidikan' => 'Pendidikan / Pengajaran',
+                    'Penelitian' => 'Penelitian & Publikasi',
+                    'Pengabdian kepada Masyarakat' => 'Pengabdian kepada Masyarakat (PkM)',
+                    'Pengembangan SDM' => 'Pengembangan SDM & MBKM',
+                ];
+                $existingScopeItems = array_values(array_filter(array_map('trim', explode(',', (string) ($currentDoc->scope ?? ''))), fn($s) => $s !== ''));
+                $checkedScopesEdit = [];
+                $extraScopesEdit = [];
+                foreach ($existingScopeItems as $scItem) {
+                    $matchedKey = null;
+                    foreach (array_keys($standardScopesEdit) as $stdKey) {
+                        if (strcasecmp($scItem, $stdKey) === 0 || ($stdKey === 'Pengabdian kepada Masyarakat' && stripos($scItem, 'Pengabdian') !== false)) {
+                            $matchedKey = $stdKey;
+                            break;
+                        }
+                    }
+                    if ($matchedKey !== null) {
+                        $checkedScopesEdit[$matchedKey] = true;
+                    } else {
+                        $extraScopesEdit[] = $scItem;
+                    }
+                }
+                $extraScopeTextEdit = implode(', ', $extraScopesEdit);
             @endphp
             <div class="modal fade" id="editInfoModal_{{ $currentDoc->id }}" tabindex="-1" aria-labelledby="editInfoModalLabel_{{ $currentDoc->id }}" aria-hidden="true">
                 <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
@@ -1797,12 +1881,12 @@
                                     <i class="bi bi-pencil-square text-primary me-1.5"></i> Edit Informasi Kerja Sama
                                 </h6>
                                 <div class="text-muted small" style="font-size: 0.72rem;">
-                                    Sesuaikan data dokumen {{ $currentDoc->doc_number && $currentDoc->doc_number !== '-' ? $currentDoc->doc_number : $currentDoc->doc_id }} agar tetap sinkron dengan draf pengajuan.
+                                    Sesuaikan data dokumen {{ $currentDoc->doc_number && $currentDoc->doc_number !== '-' ? $currentDoc->doc_number : $currentDoc->doc_id }} (struktur 5 bagian sinkron dengan Pengajuan Baru).
                                 </div>
                             </div>
                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                         </div>
-                        <form method="POST" action="{{ route('simkerma.update-document') }}" class="d-flex flex-column overflow-hidden flex-grow-1" style="min-height: 0;">
+                        <form method="POST" action="{{ route('simkerma.update-document') }}" class="d-flex flex-column overflow-hidden flex-grow-1" style="min-height: 0;" onsubmit="return validateEditInfoForm_{{ $currentDoc->id }}();">
                             @csrf
                             <input type="hidden" name="doc_id" value="{{ $currentDoc->doc_id }}">
                             <div class="modal-body p-3.5 small">
@@ -1816,47 +1900,79 @@
                                     </div>
                                 @endif
 
-                                <!-- 0. JENIS DOKUMEN & INDUK DOKUMEN -->
-                                <div class="row g-2 mb-3">
-                                    <div class="col-md-6">
-                                        <label class="form-label fw-bold text-dark mb-1" style="font-size: 0.8rem;">
-                                            Jenis Dokumen Kerja Sama : <span class="text-danger">*</span>
-                                        </label>
-                                        <select name="doc_type" id="edit_doc_type_{{ $currentDoc->id }}" class="form-select form-select-sm {{ $isFrozenUi ? 'bg-light' : '' }}" {{ $isFrozenUi ? 'disabled' : 'required' }} onchange="toggleEditParent_{{ $currentDoc->id }}()">
-                                            <option value="MoU" {{ $currentDoc->doc_type === 'MoU' ? 'selected' : '' }}>MoU (Memorandum of Understanding / Universitas)</option>
-                                            <option value="MoA / PKS" {{ stripos($currentDoc->doc_type, 'MoA') !== false ? 'selected' : '' }}>MoA / PKS (Perjanjian Kerja Sama / Fakultas)</option>
-                                            <option value="IA" {{ $currentDoc->doc_type === 'IA' ? 'selected' : '' }}>IA (Implementation Arrangement / Prodi)</option>
-                                        </select>
-                                    </div>
-                                    <div class="col-md-6" id="edit_parent_box_{{ $currentDoc->id }}" style="{{ $currentDoc->doc_type === 'MoU' ? 'display: none;' : '' }}">
-                                        <label class="form-label fw-bold text-dark mb-1" style="font-size: 0.8rem;">
-                                            Dokumen Induk (Rujukan Payung Hukum) :
-                                        </label>
-                                        <select name="parent_mou" class="form-select form-select-sm">
-                                            <option value="">-- Naskah Mandiri / Tanpa Induk --</option>
-                                            @foreach ($registeredMous as $rm)
-                                                @if ($rm->id !== $currentDoc->id)
-                                                    <option value="{{ $rm->doc_number ?: $rm->doc_id }}" {{ ($currentDoc->parent_mou === ($rm->doc_number ?: $rm->doc_id) || $currentDoc->parent_mou === $rm->doc_id || $currentDoc->parent_mou === $rm->doc_number) ? 'selected' : '' }}>
-                                                        [{{ $rm->doc_type }}] {{ $rm->partner_name }} - No: {{ $rm->doc_number ?: $rm->doc_id }}
-                                                    </option>
-                                                @endif
-                                            @endforeach
-                                        </select>
-                                    </div>
-                                </div>
-
-                                <!-- 1. JUDUL / TOPIK KERJA SAMA -->
-                                <div class="mb-3">
-                                    <label class="form-label fw-bold text-dark mb-1" style="font-size: 0.8rem;">
-                                        Judul / Topik Kerja Sama : <span class="text-danger">*</span>
-                                    </label>
-                                    <input type="text" name="title" class="form-control" value="{{ $currentDoc->title }}" required>
-                                </div>
-
-                                <!-- 2. IDENTITAS PIHAK PERTAMA (UNIPAR) -->
+                                <!-- BAGIAN 1: KLASIFIKASI & INFORMASI DOKUMEN -->
                                 <div class="p-3 bg-light rounded-3 border mb-3">
                                     <div class="fw-bold text-dark mb-2 pb-1 border-bottom d-flex align-items-center gap-1.5" style="font-size: 0.82rem;">
-                                        <i class="bi bi-building text-primary"></i> IDENTITAS PIHAK PERTAMA (UNIPAR)
+                                        <span class="badge bg-primary text-white rounded-pill px-2 py-0.5">Bagian 1</span>
+                                        <span>Klasifikasi &amp; Informasi Dokumen Kerja Sama</span>
+                                    </div>
+                                    <div class="row g-2 mb-2">
+                                        <div class="col-md-6">
+                                            <label class="form-label text-muted fw-semibold mb-0.5" style="font-size: 0.76rem;">
+                                                Jenis Dokumen Kerja Sama : <span class="text-danger">*</span>
+                                            </label>
+                                            <select name="doc_type" id="edit_doc_type_{{ $currentDoc->id }}" class="form-select form-select-sm {{ $isFrozenUi ? 'bg-light' : '' }}" {{ $isFrozenUi ? 'disabled' : 'required' }} onchange="toggleEditParent_{{ $currentDoc->id }}()">
+                                                <option value="MoU" {{ $currentDoc->doc_type === 'MoU' ? 'selected' : '' }}>MoU (Nota Kesepahaman / Institusi)</option>
+                                                <option value="MoA / PKS" {{ stripos($currentDoc->doc_type, 'MoA') !== false ? 'selected' : '' }}>MoA / PKS (Perjanjian Kerja Sama / Fakultas)</option>
+                                                <option value="IA" {{ $currentDoc->doc_type === 'IA' ? 'selected' : '' }}>IA (Implementation Arrangement / Prodi)</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-6" id="edit_parent_box_{{ $currentDoc->id }}" style="{{ $currentDoc->doc_type === 'MoU' ? 'display: none;' : '' }}">
+                                            <label class="form-label text-muted fw-semibold mb-0.5" style="font-size: 0.76rem;">
+                                                Dokumen Induk Rujukan : <span class="text-danger">*</span>
+                                            </label>
+                                            <select name="parent_mou" id="edit_parent_mou_{{ $currentDoc->id }}" class="form-select form-select-sm" {{ ($currentDoc->doc_type !== 'MoU' && !$currentDoc->is_legacy) ? 'required' : '' }}>
+                                                <option value="">-- Pilih Dokumen Induk (MoU / MoA Aktif) --</option>
+                                                @foreach ($registeredMous as $rm)
+                                                    @if ($rm->id !== $currentDoc->id)
+                                                        @php $rmRef = (!empty($rm->doc_number) && $rm->doc_number !== '-') ? $rm->doc_number : $rm->doc_id; @endphp
+                                                        <option value="{{ $rmRef }}" {{ ($currentDoc->parent_mou === $rmRef || $currentDoc->parent_mou === $rm->doc_id || $currentDoc->parent_mou === $rm->doc_number) ? 'selected' : '' }}>
+                                                            [{{ $rm->doc_type }}] {{ $rmRef }} &bull; {{ $rm->partner_name }}
+                                                        </option>
+                                                    @endif
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="mb-2">
+                                        <label class="form-label text-muted fw-semibold mb-0.5" style="font-size: 0.76rem;">
+                                            Judul / Topik Kerja Sama : <span class="text-danger">*</span>
+                                        </label>
+                                        <input type="text" name="title" class="form-control form-control-sm" value="{{ $currentDoc->title }}" required>
+                                    </div>
+                                    <div class="row g-2 mb-2">
+                                        <div class="col-md-6">
+                                            <label class="form-label text-muted fw-semibold mb-0.5" style="font-size: 0.76rem;">
+                                                Nomor Naskah UNIPAR : <span class="badge bg-white text-secondary border fw-normal">Opsional</span>
+                                                @if ($isFrozenUi)
+                                                    <i class="bi bi-lock-fill text-warning ms-1" title="Dikunci setelah lolos pemeriksaan"></i>
+                                                @endif
+                                            </label>
+                                            <input type="text" name="doc_number" class="form-control form-control-sm font-monospace {{ $isFrozenUi ? 'bg-light' : '' }}" value="{{ (!empty($currentDoc->doc_number) && $currentDoc->doc_number !== '-') ? $currentDoc->doc_number : '' }}" placeholder="-" {{ $isFrozenUi ? 'readonly' : '' }}>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label text-muted fw-semibold mb-0.5" style="font-size: 0.76rem;">
+                                                Nomor Naskah Mitra : <span class="badge bg-white text-secondary border fw-normal">Opsional</span>
+                                                @if ($isFrozenUi)
+                                                    <i class="bi bi-lock-fill text-warning ms-1" title="Dikunci setelah lolos pemeriksaan"></i>
+                                                @endif
+                                            </label>
+                                            <input type="text" name="partner_doc_number" class="form-control form-control-sm font-monospace {{ $isFrozenUi ? 'bg-light' : '' }}" value="{{ (!empty($currentDoc->partner_doc_number) && $currentDoc->partner_doc_number !== '-') ? $currentDoc->partner_doc_number : '' }}" placeholder="-" {{ $isFrozenUi ? 'readonly' : '' }}>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label class="form-label text-muted fw-semibold mb-0.5" style="font-size: 0.76rem;">
+                                            Deskripsi / Urgensi Kerja Sama :
+                                        </label>
+                                        <textarea name="description" class="form-control form-control-sm" rows="2" placeholder="Uraikan ringkasan substansi, pokok kesepakatan, atau urgensi kerja sama...">{{ $currentDoc->description }}</textarea>
+                                    </div>
+                                </div>
+
+                                <!-- BAGIAN 2: IDENTITAS INTERNAL UNIPAR -->
+                                <div class="p-3 bg-light rounded-3 border mb-3">
+                                    <div class="fw-bold text-dark mb-2 pb-1 border-bottom d-flex align-items-center gap-1.5" style="font-size: 0.82rem;">
+                                        <span class="badge bg-primary text-white rounded-pill px-2 py-0.5">Bagian 2</span>
+                                        <span>Identitas Internal UNIPAR</span>
                                     </div>
                                     <div class="row g-2 mb-2">
                                         <div class="col-md-6">
@@ -1864,10 +1980,10 @@
                                                 Unit Pengusul : <span class="text-danger">*</span>
                                             </label>
                                             <select name="unit" class="form-select form-select-sm" required>
-                                                @foreach ($unitOptions as $u)
+                                                @foreach ($editUnitOptions as $u)
                                                     <option value="{{ $u }}" {{ $currentDoc->unit === $u ? 'selected' : '' }}>{{ $u }}</option>
                                                 @endforeach
-                                                @if (!in_array($currentDoc->unit, $unitOptions) && !empty($currentDoc->unit))
+                                                @if (!in_array($currentDoc->unit, $editUnitOptions, true) && !empty($currentDoc->unit))
                                                     <option value="{{ $currentDoc->unit }}" selected>{{ $currentDoc->unit }}</option>
                                                 @endif
                                             </select>
@@ -1879,7 +1995,7 @@
                                             <input type="text" name="first_party_signer" class="form-control form-control-sm" value="{{ $currentDoc->first_party_signer }}" placeholder="Nama lengkap & gelar penandatangan UNIPAR">
                                         </div>
                                     </div>
-                                    <div class="row g-2 mb-2">
+                                    <div class="row g-2">
                                         <div class="col-md-6">
                                             <label class="form-label text-muted fw-semibold mb-0.5" style="font-size: 0.76rem;">
                                                 Jabatan Penandatangan :
@@ -1890,47 +2006,34 @@
                                             <label class="form-label text-muted fw-semibold mb-0.5" style="font-size: 0.76rem;">
                                                 PIC / Narahubung UNIPAR :
                                             </label>
-                                            <input type="text" name="pic_first_party" class="form-control form-control-sm" value="{{ $currentDoc->pic_first_party }}" placeholder="Nama narahubung UNIPAR">
-                                        </div>
-                                    </div>
-                                    <div class="row g-2">
-                                        <div class="col-md-6">
-                                            <label class="form-label text-muted fw-semibold mb-0.5" style="font-size: 0.76rem;">
-                                                Nomor Naskah UNIPAR : <span class="badge bg-white text-secondary border fw-normal">Opsional</span>
-                                                @if ($isFrozenUi)
-                                                    <i class="bi bi-lock-fill text-warning ms-1" title="Dikunci setelah lolos pemeriksaan"></i>
-                                                @endif
-                                            </label>
-                                            <input type="text" name="doc_number" class="form-control form-control-sm font-monospace {{ $isFrozenUi ? 'bg-light' : '' }}" value="{{ (!empty($currentDoc->doc_number) && $currentDoc->doc_number !== '-') ? $currentDoc->doc_number : '' }}" placeholder="-" {{ $isFrozenUi ? 'readonly' : '' }}>
-                                            <div class="text-muted" style="font-size: 0.68rem;">Kosongkan jika belum ada (dicatat sebagai '-')</div>
+                                            <input type="text" name="pic_first_party" class="form-control form-control-sm" value="{{ $currentDoc->pic_first_party }}" placeholder="Nama & kontak narahubung UNIPAR">
                                         </div>
                                     </div>
                                 </div>
 
-                                <!-- 3. IDENTITAS PIHAK KEDUA (MITRA) -->
+                                <!-- BAGIAN 3: IDENTITAS MITRA KERJA SAMA -->
                                 <div class="p-3 bg-light rounded-3 border mb-3">
                                     <div class="fw-bold text-dark mb-2 pb-1 border-bottom d-flex align-items-center gap-1.5" style="font-size: 0.82rem;">
-                                        <i class="bi bi-briefcase text-primary"></i> IDENTITAS PIHAK KEDUA (MITRA)
+                                        <span class="badge bg-primary text-white rounded-pill px-2 py-0.5">Bagian 3</span>
+                                        <span>Identitas Mitra Kerja Sama</span>
                                     </div>
                                     <div class="row g-2 mb-2">
-                                        <div class="col-md-6">
+                                        <div class="col-md-5">
                                             <label class="form-label text-muted fw-semibold mb-0.5" style="font-size: 0.76rem;">
                                                 Kategori / Sektor Mitra : <span class="text-danger">*</span>
                                             </label>
                                             <select name="category" id="edit_category_{{ $currentDoc->id }}" class="form-select form-select-sm" required>
-                                                @foreach ($categoryOptions as $cat)
-                                                    <option value="{{ $cat }}" {{ ($currentDoc->partner_category === $cat) ? 'selected' : '' }}>{{ $cat }}</option>
+                                                @foreach ($editCategoryOptions as $cat)
+                                                    <option value="{{ $cat }}" {{ ($currentDoc->partner_category === $cat || $mappedShortCat === $cat) ? 'selected' : '' }}>{{ $cat }}</option>
                                                 @endforeach
-                                                @if (!in_array($currentDoc->partner_category, $categoryOptions) && !empty($currentDoc->partner_category))
+                                                @if (!in_array($currentDoc->partner_category, $editCategoryOptions, true) && !in_array($mappedShortCat, $editCategoryOptions, true) && !empty($currentDoc->partner_category))
                                                     <option value="{{ $currentDoc->partner_category }}" selected>{{ $currentDoc->partner_category }}</option>
                                                 @endif
                                             </select>
                                         </div>
-                                    </div>
-                                    <div class="row g-2 mb-2">
-                                        <div class="col-12">
+                                        <div class="col-md-7">
                                             <label class="form-label text-muted fw-semibold mb-0.5" style="font-size: 0.76rem;">
-                                                Nama Lembaga Mitra : <span class="text-danger">*</span>
+                                                Nama Mitra : <span class="text-danger">*</span>
                                                 @if ($isFrozenUi)
                                                     <i class="bi bi-lock-fill text-warning ms-1" title="Dikunci setelah lolos pemeriksaan"></i>
                                                 @endif
@@ -1941,14 +2044,14 @@
                                                         <i class="partner-input-icon bi bi-mortarboard-fill text-primary fs-5"></i>
                                                     </span>
                                                     <input type="text" name="partner_name" id="edit_partner_name_{{ $currentDoc->id }}" class="form-control border-start-0 {{ $isFrozenUi ? 'bg-light' : 'smart-partner-input' }}" 
-                                                           placeholder="Ketik nama kampus (contoh: Sam Ratulangi, ITB, Parna Raya)..." 
+                                                           placeholder="Ketik nama mitra atau kampus..." 
                                                            value="{{ $currentDoc->partner_name }}"
                                                            list="editPartnerDatalist_{{ $currentDoc->id }}"
                                                            autocomplete="off" {{ $isFrozenUi ? 'readonly' : 'required' }}>
                                                     @if (!$isFrozenUi)
                                                         <button class="btn btn-outline-secondary btn-clear-partner {{ empty($currentDoc->partner_name) ? 'd-none' : '' }}" type="button" title="Hapus / Reset Pilihan"><i class="bi bi-x-lg"></i></button>
-                                                        <button class="btn btn-primary btn-sm px-3 fw-bold btn-open-quick-add" type="button" title="Tambah Mitra Baru ke Master Data">
-                                                            <i class="bi bi-plus-lg me-1"></i> Tambah Mitra
+                                                        <button class="btn btn-primary btn-sm px-2.5 fw-bold btn-open-quick-add" type="button" title="Tambah Mitra Baru ke Master Data">
+                                                            <i class="bi bi-plus-lg"></i>
                                                         </button>
                                                     @endif
                                                 </div>
@@ -1957,108 +2060,97 @@
                                                         <option value="{{ $p->name }}">{{ $p->category }} &bull; {{ $p->city ?: 'Manado' }}</option>
                                                     @endforeach
                                                 </datalist>
-                                                <!-- Floating Dropdown Suggestions -->
                                                 <div class="partner-dropdown-menu shadow-lg bg-white border rounded mt-1 d-none position-absolute w-100" style="z-index: 1060; max-height: 280px; overflow-y: auto;"></div>
-                                                <!-- Verified Info Banner -->
-                                                <div class="partner-verified-info small mt-1.5 {{ empty($currentDoc->partner_name) ? 'd-none' : '' }}">
-                                                    @if (!empty($currentDoc->partner_name))
-                                                        <div class="alert alert-success py-1 px-2.5 small mb-0 d-inline-flex align-items-center gap-2 border shadow-sm" style="font-size: 0.72rem;">
-                                                            <i class="bi bi-patch-check-fill text-success fs-6"></i>
-                                                            <div>
-                                                                <strong>Mitra Terpilih:</strong> {{ $currentDoc->partner_name }}
-                                                                @if (!empty($currentDoc->partner_category))
-                                                                    &bull; {{ $currentDoc->partner_category }}
-                                                                @endif
-                                                            </div>
-                                                        </div>
-                                                    @endif
-                                                </div>
-                                                <!-- Helper Tools -->
-                                                <div class="d-flex flex-wrap justify-content-between align-items-center mt-1">
-                                                    <small class="partner-mode-desc text-muted"><i class="bi bi-database-check text-success me-1"></i>Direktori Resmi PDDikti Kemendikbudristek (4.650+ PT)</small>
-                                                    <a href="javascript:void(0)" class="small text-decoration-none text-primary btn-toggle-manual"><i class="bi bi-pencil-square me-1"></i>Ketik Manual / Luar Negeri</a>
-                                                </div>
+                                                <div class="partner-verified-info small mt-1 {{ empty($currentDoc->partner_name) ? 'd-none' : '' }}"></div>
                                             </div>
                                         </div>
                                     </div>
-                                    <div class="row g-2 mb-2">
-                                        <div class="col-md-6">
+                                    <div class="row g-2">
+                                        <div class="col-md-4">
                                             <label class="form-label text-muted fw-semibold mb-0.5" style="font-size: 0.76rem;">
                                                 Penandatangan Mitra :
                                             </label>
-                                            <input type="text" name="second_party_signer" class="form-control form-control-sm" value="{{ $currentDoc->second_party_signer }}" placeholder="Nama lengkap & gelar penandatangan Mitra">
+                                            <input type="text" name="second_party_signer" class="form-control form-control-sm" value="{{ $currentDoc->second_party_signer }}" placeholder="Nama & gelar Mitra">
                                         </div>
-                                        <div class="col-md-6">
+                                        <div class="col-md-4">
                                             <label class="form-label text-muted fw-semibold mb-0.5" style="font-size: 0.76rem;">
                                                 Jabatan Penandatangan :
                                             </label>
-                                            <input type="text" name="second_party_position" class="form-control form-control-sm" value="{{ $currentDoc->second_party_position }}" placeholder="Contoh: Direktur Utama, Rektor, Kepala Dinas">
+                                            <input type="text" name="second_party_position" class="form-control form-control-sm" value="{{ $currentDoc->second_party_position }}" placeholder="Direktur, Rektor, Kepala Dinas">
                                         </div>
-                                    </div>
-                                    <div class="row g-2">
-                                        <div class="col-md-6">
+                                        <div class="col-md-4">
                                             <label class="form-label text-muted fw-semibold mb-0.5" style="font-size: 0.76rem;">
                                                 PIC / Narahubung Mitra :
                                             </label>
-                                            <input type="text" name="pic_second_party" class="form-control form-control-sm" value="{{ $currentDoc->pic_second_party }}" placeholder="Nama narahubung Mitra">
-                                        </div>
-                                        <div class="col-md-6">
-                                            <label class="form-label text-muted fw-semibold mb-0.5" style="font-size: 0.76rem;">
-                                                Nomor Naskah Mitra : <span class="badge bg-white text-secondary border fw-normal">Opsional</span>
-                                                @if ($isFrozenUi)
-                                                    <i class="bi bi-lock-fill text-warning ms-1" title="Dikunci setelah lolos pemeriksaan"></i>
-                                                @endif
-                                            </label>
-                                            <input type="text" name="partner_doc_number" class="form-control form-control-sm font-monospace {{ $isFrozenUi ? 'bg-light' : '' }}" value="{{ (!empty($currentDoc->partner_doc_number) && $currentDoc->partner_doc_number !== '-') ? $currentDoc->partner_doc_number : '' }}" placeholder="-" {{ $isFrozenUi ? 'readonly' : '' }}>
-                                            <div class="text-muted" style="font-size: 0.68rem;">Kosongkan jika belum ada (dicatat sebagai '-')</div>
+                                            <input type="text" name="pic_second_party" class="form-control form-control-sm" value="{{ $currentDoc->pic_second_party }}" placeholder="Nama & kontak Mitra">
                                         </div>
                                     </div>
                                 </div>
 
-                                <!-- 4. PERIODE BERLAKU -->
+                                <!-- BAGIAN 4: RUANG LINGKUP KEGIATAN & NILAI KERJA SAMA -->
                                 <div class="p-3 bg-light rounded-3 border mb-3">
                                     <div class="fw-bold text-dark mb-2 pb-1 border-bottom d-flex align-items-center gap-1.5" style="font-size: 0.82rem;">
-                                        <i class="bi bi-calendar3 text-primary"></i> PERIODE BERLAKU DOKUMEN
+                                        <span class="badge bg-primary text-white rounded-pill px-2 py-0.5">Bagian 4</span>
+                                        <span>Ruang Lingkup Kegiatan &amp; Nilai Kerja Sama</span>
+                                    </div>
+                                    <div class="mb-2.5">
+                                        <label class="form-label text-muted fw-semibold mb-1" style="font-size: 0.76rem;">
+                                            Ruang Lingkup Kemitraan : <span class="text-danger">*</span>
+                                        </label>
+                                        <div class="d-flex flex-wrap gap-3 p-2 bg-white rounded border">
+                                            @foreach ($standardScopesEdit as $scVal => $scLabel)
+                                                @php $scId = 'edit_scope_' . $currentDoc->id . '_' . $loop->index; @endphp
+                                                <div class="form-check mb-0">
+                                                    <input class="form-check-input edit-scope-check-{{ $currentDoc->id }}" type="checkbox" name="scope[]" value="{{ $scVal }}" id="{{ $scId }}" {{ !empty($checkedScopesEdit[$scVal]) ? 'checked' : '' }}>
+                                                    <label class="form-check-label fw-medium text-dark" for="{{ $scId }}">{{ $scLabel }}</label>
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                        <input type="text" name="scope_extra" id="edit_scope_extra_{{ $currentDoc->id }}" class="form-control form-control-sm mt-1.5" value="{{ $extraScopeTextEdit }}" placeholder="Keterangan ruang lingkup spesifik tambahan (opsional)...">
+                                    </div>
+                                    <div>
+                                        <label class="form-label text-muted fw-semibold mb-0.5" style="font-size: 0.76rem;">
+                                            Perkiraan Nilai Kerja Sama : <span class="badge bg-white text-secondary border fw-normal">Opsional</span>
+                                        </label>
+                                        <div class="input-group input-group-sm">
+                                            <span class="input-group-text bg-white text-muted">Rp</span>
+                                            <input type="text" name="nominal_value" class="form-control" value="{{ $currentDoc->nominal_value }}" placeholder="Contoh: 50.000.000 (Kosongkan jika non-finansial)">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- BAGIAN 5: PERIODE MASA BERLAKU -->
+                                <div class="p-3 bg-light rounded-3 border">
+                                    <div class="fw-bold text-dark mb-2 pb-1 border-bottom d-flex align-items-center justify-content-between gap-2" style="font-size: 0.82rem;">
+                                        <div class="d-flex align-items-center gap-1.5">
+                                            <span class="badge bg-primary text-white rounded-pill px-2 py-0.5">Bagian 5</span>
+                                            <span>Periode Masa Berlaku Dokumen</span>
+                                        </div>
+                                        <span class="text-muted fw-normal" style="font-size: 0.72rem;">Masa berlaku saat ini: <strong>{{ $currentDoc->validity ?: 'Belum ditetapkan' }}</strong></span>
                                     </div>
                                     <div class="row g-2">
-                                        <div class="col-md-4">
+                                        <div class="col-md-6">
                                             <label class="form-label text-muted fw-semibold mb-0.5" style="font-size: 0.76rem;">
                                                 Tanggal Mulai Berlaku :
                                             </label>
-                                            <input type="date" name="start_date" id="editStartDate_{{ $currentDoc->id }}" class="form-control form-control-sm" value="{{ $currentDoc->start_date ? \Carbon\Carbon::parse($currentDoc->start_date)->format('Y-m-d') : '' }}" onchange="calcEditEndDate_{{ $currentDoc->id }}()">
+                                            <input type="date" name="start_date" id="editStartDate_{{ $currentDoc->id }}" class="form-control form-control-sm" value="{{ $currentDoc->start_date ? \Carbon\Carbon::parse($currentDoc->start_date)->format('Y-m-d') : '' }}">
                                         </div>
-                                        <div class="col-md-4">
-                                            <label class="form-label text-muted fw-semibold mb-0.5" style="font-size: 0.76rem;">
-                                                Masa Berlaku (Tahun) :
-                                            </label>
-                                            <div class="input-group input-group-sm">
-                                                <input type="number" min="1" max="10" name="validity_years" id="editValidityYears_{{ $currentDoc->id }}" class="form-control" value="{{ $currentValYears }}" oninput="calcEditEndDate_{{ $currentDoc->id }}()">
-                                                <span class="input-group-text bg-white text-muted">Tahun</span>
-                                            </div>
-                                            <input type="hidden" name="validity" id="editValidity_{{ $currentDoc->id }}" value="{{ $currentDoc->validity }}">
-                                        </div>
-                                        <div class="col-md-4">
+                                        <div class="col-md-6">
                                             <label class="form-label text-muted fw-semibold mb-0.5" style="font-size: 0.76rem;">
                                                 Tanggal Berakhir :
                                             </label>
                                             <input type="date" name="end_date" id="editEndDate_{{ $currentDoc->id }}" class="form-control form-control-sm bg-white" value="{{ $currentDoc->end_date ? \Carbon\Carbon::parse($currentDoc->end_date)->format('Y-m-d') : '' }}">
+                                            <div class="d-flex flex-wrap gap-1 mt-1">
+                                                <button type="button" class="btn btn-light border py-0 px-1.5 text-muted" style="font-size: 0.68rem;" onclick="setEditEndYears_{{ $currentDoc->id }}(1)">+1 Thn</button>
+                                                <button type="button" class="btn btn-light border py-0 px-1.5 text-muted" style="font-size: 0.68rem;" onclick="setEditEndYears_{{ $currentDoc->id }}(2)">+2 Thn</button>
+                                                <button type="button" class="btn btn-light border py-0 px-1.5 text-muted" style="font-size: 0.68rem;" onclick="setEditEndYears_{{ $currentDoc->id }}(3)">+3 Thn</button>
+                                                <button type="button" class="btn btn-light border py-0 px-1.5 text-muted" style="font-size: 0.68rem;" onclick="setEditEndYears_{{ $currentDoc->id }}(5)">+5 Thn</button>
+                                            </div>
                                         </div>
                                     </div>
-                                </div>
-
-                                <!-- 5. RUANG LINGKUP & DESKRIPSI -->
-                                <div class="mb-2">
-                                    <label class="form-label fw-bold text-dark mb-1" style="font-size: 0.8rem;">
-                                        Ruang Lingkup Kegiatan :
-                                    </label>
-                                    <textarea name="scope" class="form-control form-control-sm" rows="2" placeholder="Bidang/kegiatan Tridharma...">{{ $currentDoc->scope }}</textarea>
-                                </div>
-
-                                <div class="mb-2">
-                                    <label class="form-label fw-bold text-dark mb-1" style="font-size: 0.8rem;">
-                                        Deskripsi / Urgensi Kerja Sama :
-                                    </label>
-                                    <textarea name="description" class="form-control form-control-sm" rows="2" placeholder="Catatan atau deskripsi kerja sama...">{{ $currentDoc->description }}</textarea>
+                                    <div class="text-muted mt-1.5" style="font-size: 0.7rem;">
+                                        <i class="bi bi-info-circle me-1"></i> Teks masa berlaku (tahun/bulan) otomatis dihitung dari selisih Tanggal Mulai dan Tanggal Berakhir.
+                                    </div>
                                 </div>
                             </div>
                             <div class="modal-footer py-2 px-3 bg-light border-top">
@@ -2071,45 +2163,55 @@
             </div>
 
             <script>
-            function calcEditEndDate_{{ $currentDoc->id }}() {
+            function setEditEndYears_{{ $currentDoc->id }}(years) {
                 const startEl = document.getElementById('editStartDate_{{ $currentDoc->id }}');
-                const yearsEl = document.getElementById('editValidityYears_{{ $currentDoc->id }}');
                 const endEl = document.getElementById('editEndDate_{{ $currentDoc->id }}');
-                const validityEl = document.getElementById('editValidity_{{ $currentDoc->id }}');
-
-                if (!startEl || !yearsEl || !endEl) return;
-
-                const years = parseInt(yearsEl.value, 10);
-                if (validityEl) {
-                    validityEl.value = (years && !isNaN(years)) ? (years + ' Tahun') : '';
-                }
-
-                if (!startEl.value || isNaN(years) || years <= 0) {
+                if (!startEl || !endEl) return;
+                if (!startEl.value) {
+                    startEl.focus();
+                    alert('Isi Tanggal Mulai terlebih dahulu sebelum menggunakan tombol pintas.');
                     return;
                 }
-
-                const startDate = new Date(startEl.value);
-                if (isNaN(startDate.getTime())) {
-                    return;
+                const parts = startEl.value.split('-');
+                if (parts.length === 3) {
+                    const y = parseInt(parts[0], 10) + years;
+                    endEl.value = `${y}-${parts[1]}-${parts[2]}`;
                 }
-
-                const endDate = new Date(startDate);
-                endDate.setFullYear(endDate.getFullYear() + years);
-                const yyyy = endDate.getFullYear();
-                const mm = String(endDate.getMonth() + 1).padStart(2, '0');
-                const dd = String(endDate.getDate()).padStart(2, '0');
-                endEl.value = `${yyyy}-${mm}-${dd}`;
             }
 
             function toggleEditParent_{{ $currentDoc->id }}() {
                 const docTypeEl = document.getElementById('edit_doc_type_{{ $currentDoc->id }}');
                 const parentBoxEl = document.getElementById('edit_parent_box_{{ $currentDoc->id }}');
+                const parentSelEl = document.getElementById('edit_parent_mou_{{ $currentDoc->id }}');
                 if (!docTypeEl || !parentBoxEl) return;
                 if (docTypeEl.value === 'MoU') {
                     parentBoxEl.style.display = 'none';
+                    if (parentSelEl) parentSelEl.removeAttribute('required');
                 } else {
                     parentBoxEl.style.display = 'block';
+                    @if (!$currentDoc->is_legacy)
+                        if (parentSelEl) parentSelEl.setAttribute('required', 'required');
+                    @endif
                 }
+            }
+
+            function validateEditInfoForm_{{ $currentDoc->id }}() {
+                const scopeChecks = document.querySelectorAll('.edit-scope-check-{{ $currentDoc->id }}');
+                let hasScope = false;
+                scopeChecks.forEach(function(cb) { if (cb.checked) hasScope = true; });
+                const extraEl = document.getElementById('edit_scope_extra_{{ $currentDoc->id }}');
+                if (!hasScope && (!extraEl || extraEl.value.trim() === '')) {
+                    alert('Pilih minimal satu Ruang Lingkup Kemitraan atau isi keterangan ruang lingkup tambahan.');
+                    return false;
+                }
+                const startEl = document.getElementById('editStartDate_{{ $currentDoc->id }}');
+                const endEl = document.getElementById('editEndDate_{{ $currentDoc->id }}');
+                if (startEl && endEl && startEl.value && endEl.value && endEl.value < startEl.value) {
+                    endEl.focus();
+                    alert('Tanggal Berakhir tidak boleh lebih awal dari Tanggal Mulai berlaku.');
+                    return false;
+                }
+                return true;
             }
             </script>
 
@@ -2131,7 +2233,9 @@
                                     <label class="form-label text-muted fw-semibold mb-0.5">Jenis Berkas</label>
                                     <select name="file_type" id="detailUploadFileType_{{ $currentDoc->id }}" class="form-select form-select-sm" required onchange="syncDetailUploadField_{{ $currentDoc->id }}()">
                                         <option value="draft">Naskah Draf Pengusul (PDF/DOCX)</option>
-                                        <option value="signed">Naskah Asli Bertandatangan Basah &amp; Bermeterai (PDF)</option>
+                                        @if (in_array($activeRole, ['MASTER', 'ADMIN'], true))
+                                            <option value="signed">Naskah Asli Bertandatangan Basah &amp; Bermeterai (PDF)</option>
+                                        @endif
                                         <option value="proposal">Proposal Kerja Sama (PDF/Word)</option>
                                         <option value="rencana_kegiatan">Rencana Kegiatan / TOR (PDF/Word/Excel)</option>
                                         <option value="dokumen_pendukung">Dokumen Pendukung (Notula/Surat Tugas/Legalitas)</option>

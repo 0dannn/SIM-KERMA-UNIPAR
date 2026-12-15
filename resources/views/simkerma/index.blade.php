@@ -1303,14 +1303,10 @@
                     'Jenis Dokumen',
                     'Status Kemitraan'
                 ];
-                let html = '<table border="1"><thead><tr>';
-                headers.forEach(h => { html += '<th>' + escapePartnerHtml(h) + '</th>'; });
-                html += '</tr></thead><tbody>';
-
-                lastMatchedPartners.forEach(function(row, idx) {
+                const rows = lastMatchedPartners.map(function(row, idx) {
                     const ds = row.dataset;
-                    const cols = [
-                        String(idx + 1),
+                    return [
+                        idx + 1,
                         ds.exportName || '-',
                         ds.exportCity || '-',
                         ds.exportScopeCoverage || '-',
@@ -1325,20 +1321,24 @@
                         ds.exportDocTypes || '-',
                         ds.exportStatus || '-'
                     ];
-                    html += '<tr>' + cols.map(c => '<td>' + escapePartnerHtml(c) + '</td>').join('') + '</tr>';
                 });
-                html += '</tbody></table>';
 
-                const blob = new Blob(['\ufeff', html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
                 const today = new Date().toISOString().slice(0, 10);
-                a.href = url;
-                a.download = `Data_Master_Mitra_${today}.xls`;
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-                URL.revokeObjectURL(url);
+                const filterParts = [];
+                if (searchInput && searchInput.value.trim()) filterParts.push('Kata kunci: "' + searchInput.value.trim() + '"');
+                if (catFilter && catFilter.value) filterParts.push('Kategori: ' + catFilter.value);
+                if (verFilter && verFilter.value) filterParts.push('Verifikasi: ' + verFilter.value);
+                if (scopeFilter && scopeFilter.value) filterParts.push('Lingkup: ' + scopeFilter.value);
+
+                window.SimkermaXlsxExporter.exportWorkbook({
+                    filename: `Data_Master_Mitra_${today}.xlsx`,
+                    name: 'Master Mitra',
+                    title: 'DAFTAR DATA MASTER MITRA KERJA SAMA (DIREKTORI INSTANSI)',
+                    subtitle: filterParts.length ? ('Filter: ' + filterParts.join(' • ')) : 'Filter: Semua Mitra Terdaftar',
+                    headers: headers,
+                    rows: rows,
+                    forceTextCols: [5, 12]
+                });
             };
 
             sortableHeaders.forEach(function(th) {
@@ -1778,10 +1778,18 @@
                                 ])));
 
                                 // Susun payload JSON ringan untuk modal dinamis bersama
+                                $isInReviewOrSignLockSrm = in_array($doc->status, ['REVIEW', 'VERIFIED', 'LEGAL_REVIEW', 'APPROVED'], true);
+                                $canManageSrmFiles = !$isInReviewOrSignLockSrm && (
+                                    in_array($activeRole, ['MASTER', 'ADMIN'], true)
+                                    || ($activeRole === 'UNIT' && $doc->status === 'DRAFT' && (!auth()->check() || $doc->belongsToUnitUser(auth()->user())))
+                                );
                                 $repoDocIdMap[$doc->doc_id] = $doc->id;
                                 $repoPayloads[$doc->id] = [
                                     'id' => $doc->id,
                                     'doc_id' => $doc->doc_id,
+                                    'status' => $doc->status,
+                                    'can_manage_files' => $canManageSrmFiles,
+                                    'is_review_sign_lock' => $isInReviewOrSignLockSrm,
                                     'doc_type' => $doc->doc_type,
                                     'doc_number' => $docNumDisplay !== '-' ? $docNumDisplay : $doc->doc_id,
                                     'partner_name' => $doc->partner_name,
@@ -2062,7 +2070,11 @@
                         </div>
 
                         <!-- Bagian C: Form Unggah Cepat -->
-                        <div class="p-3 border rounded bg-light">
+                        <div class="alert alert-warning border-warning-subtle py-2 px-3 small mb-0 d-none" id="srmLockedNotice">
+                            <i class="bi bi-lock-fill me-1"></i>
+                            <span id="srmLockedNoticeText">Pengunggahan dan penghapusan berkas dikunci selama dokumen berada pada tahap Pemeriksaan / Siap Tanda Tangan.</span>
+                        </div>
+                        <div class="p-3 border rounded bg-light" id="srmUploadSection">
                             <div class="fw-bold text-dark mb-2" style="font-size: 0.78rem;">
                                 <i class="bi bi-cloud-arrow-up text-primary me-1"></i> Unggah Berkas / Lampiran Baru
                             </div>
@@ -2555,7 +2567,20 @@
                 document.getElementById('srmAttDetailLink').href = doc.detail_url || '#';
                 document.getElementById('srmUploadDocId').value = doc.doc_id || '';
 
-                // Reset input unggah
+                // Reset input unggah & atur status kunci
+                const uploadSection = document.getElementById('srmUploadSection');
+                const lockedNotice = document.getElementById('srmLockedNotice');
+                const lockedNoticeText = document.getElementById('srmLockedNoticeText');
+                const canManageSrm = !!doc.can_manage_files;
+                if (uploadSection) uploadSection.classList.toggle('d-none', !canManageSrm);
+                if (lockedNotice) {
+                    lockedNotice.classList.toggle('d-none', canManageSrm);
+                    if (!canManageSrm && lockedNoticeText) {
+                        lockedNoticeText.textContent = doc.is_review_sign_lock
+                            ? 'Pengunggahan dan penghapusan berkas dikunci selama dokumen berada pada tahap Pemeriksaan / Siap Tanda Tangan. Gunakan tombol "Kembalikan ke Draf" jika perlu revisi.'
+                            : 'Hanya Unit Pengusul pemilik naskah (saat berstatus Draf Usulan) atau Administrator yang dapat mengunggah maupun menghapus lampiran.';
+                    }
+                }
                 const fileInput = document.getElementById('srmUploadFileInput');
                 const titleInput = document.getElementById('srmUploadTitle');
                 const submitBtn = document.getElementById('srmUploadSubmitBtn');
@@ -2648,6 +2673,15 @@
                                <a href="${escapeHtml(att.url)}" download class="btn btn-light border btn-sm py-0.5 px-1.5" title="Unduh" aria-label="Unduh ${escapeHtml(att.title)}"><i class="bi bi-download"></i></a>`
                             : `<span class="text-muted fst-italic me-1" style="font-size: 0.68rem;">Hilang</span>`;
 
+                        const deleteFormHtml = doc.can_manage_files
+                            ? `<form method="POST" action="${escapeHtml(deleteAttachmentUrl)}" class="d-inline m-0">
+                                   <input type="hidden" name="_token" value="${escapeHtml(csrfToken)}">
+                                   <input type="hidden" name="attachment_id" value="${escapeHtml(att.id)}">
+                                   <input type="hidden" name="redirect_menu" value="3">
+                                   <button type="button" class="btn btn-light border btn-sm py-0.5 px-1.5 text-danger js-confirm-delete-att" data-armed="0" title="Hapus lampiran" aria-label="Hapus lampiran ${escapeHtml(att.title)}"><i class="bi bi-trash3"></i></button>
+                               </form>`
+                            : '';
+
                         rowsHtml += `
                             <tr>
                                 <td class="py-1 px-2"><span class="badge border ${bCls}" style="font-size: 0.68rem;">${escapeHtml(att.category_label)}</span></td>
@@ -2658,12 +2692,7 @@
                                 <td class="py-1 px-2 text-center text-nowrap">
                                     <div class="d-inline-flex align-items-center gap-1">
                                         ${actionLinks}
-                                        <form method="POST" action="${escapeHtml(deleteAttachmentUrl)}" class="d-inline m-0">
-                                            <input type="hidden" name="_token" value="${escapeHtml(csrfToken)}">
-                                            <input type="hidden" name="attachment_id" value="${escapeHtml(att.id)}">
-                                            <input type="hidden" name="redirect_menu" value="3">
-                                            <button type="button" class="btn btn-light border btn-sm py-0.5 px-1.5 text-danger js-confirm-delete-att" data-armed="0" title="Hapus lampiran" aria-label="Hapus lampiran ${escapeHtml(att.title)}"><i class="bi bi-trash3"></i></button>
-                                        </form>
+                                        ${deleteFormHtml}
                                     </div>
                                 </td>
                             </tr>
@@ -2930,12 +2959,13 @@
                 renderRepo();
             };
 
-            // Ekspor baris terfilter ke Excel (kolom terstruktur bersih tanpa teks tombol UI)
+            // Ekspor baris terfilter ke Excel (.xlsx terformat rapi tanpa HTML badge)
             window.exportFilteredRepoToExcel = function() {
                 const matched = getFilteredAndSortedRows();
                 if (!matched.length) return;
 
                 const headers = [
+                    'No.',
                     'No. Naskah UNIPAR',
                     'No. Naskah Mitra',
                     'Jenis Dokumen',
@@ -2954,13 +2984,10 @@
                     'Jumlah Riwayat Audit'
                 ];
 
-                let html = '<table border="1"><thead><tr>';
-                headers.forEach(h => { html += '<th>' + escapeHtml(h) + '</th>'; });
-                html += '</tr></thead><tbody>';
-
-                matched.forEach(function(row) {
+                const rows = matched.map(function(row, idx) {
                     const ds = row.dataset;
-                    const cols = [
+                    return [
+                        idx + 1,
                         ds.exportDocNum || '-',
                         ds.exportPartnerNum || '-',
                         ds.exportType || '-',
@@ -2978,20 +3005,18 @@
                         ds.exportAttachments || '0',
                         ds.exportAudit || '0'
                     ];
-                    html += '<tr>' + cols.map(c => '<td>' + escapeHtml(c) + '</td>').join('') + '</tr>';
                 });
-                html += '</tbody></table>';
 
-                const blob = new Blob(['\ufeff', html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
                 const today = new Date().toISOString().slice(0, 10);
-                a.href = url;
-                a.download = `Repositori_Dokumen_Kerja_Sama_${today}.xls`;
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-                URL.revokeObjectURL(url);
+                window.SimkermaXlsxExporter.exportWorkbook({
+                    filename: `Repositori_Dokumen_Kerja_Sama_${today}.xlsx`,
+                    name: 'Repositori Dokumen',
+                    title: 'REPOSITORI DOKUMEN KERJA SAMA (MoU, MoA/PKS, IA)',
+                    subtitle: 'Tab: ' + (typeof activeTypeTab !== 'undefined' && activeTypeTab ? activeTypeTab : 'Semua Jenis'),
+                    headers: headers,
+                    rows: rows,
+                    forceTextCols: [1, 2, 9, 11]
+                });
             };
 
             // Pulihkan state filter/tab/halaman & inisialisasi tabel
@@ -3040,7 +3065,41 @@
                 'EXPIRED' => ['6. EXPIRED', 'bg-danger text-white'],
                 'CANCELLED' => ['7. CANCELLED', 'bg-dark text-white']
             ];
+            $curSub4 = $activeSubMenu4 ?? 'tindak_lanjut';
+            $canCreateM4 = $canCreateSubmission4 ?? in_array($activeRole, ['UNIT', 'ADMIN', 'MASTER'], true);
         @endphp
+
+        <!-- SUB-MENU HEADER MENU 4 (PENGAJUAN | TINDAK LANJUT | KERJA SAMA) -->
+        <div class="card border shadow-2xs mb-3 bg-white">
+            <div class="card-body py-2.5 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div class="nav nav-pills gap-1.5" role="navigation" aria-label="Sub-menu Pengajuan dan Persetujuan">
+                    @if ($canCreateM4)
+                        <a href="{{ route('simkerma.index', ['menu' => 4, 'sub' => 'pengajuan']) }}"
+                           class="nav-link btn-sm py-1.5 px-3 fw-semibold d-inline-flex align-items-center gap-1.5 {{ $curSub4 === 'pengajuan' ? 'active' : 'border text-dark bg-light-subtle' }}">
+                            <i class="bi bi-file-earmark-plus"></i>
+                            <span>Pengajuan</span>
+                        </a>
+                    @endif
+                    <a href="{{ route('simkerma.index', ['menu' => 4, 'sub' => 'tindak_lanjut']) }}"
+                       class="nav-link btn-sm py-1.5 px-3 fw-semibold d-inline-flex align-items-center gap-1.5 {{ $curSub4 === 'tindak_lanjut' ? 'active' : 'border text-dark bg-light-subtle' }}">
+                        <i class="bi bi-inbox-fill"></i>
+                        <span>Tindak Lanjut</span>
+                        @if (($menu4FollowUpCount ?? 0) > 0)
+                            <span class="badge rounded-pill {{ $curSub4 === 'tindak_lanjut' ? 'bg-white text-primary' : 'bg-warning text-dark' }}">{{ $menu4FollowUpCount }}</span>
+                        @endif
+                    </a>
+                    <a href="{{ route('simkerma.index', ['menu' => 4, 'sub' => 'kerja_sama']) }}"
+                       class="nav-link btn-sm py-1.5 px-3 fw-semibold d-inline-flex align-items-center gap-1.5 {{ $curSub4 === 'kerja_sama' ? 'active' : 'border text-dark bg-light-subtle' }}">
+                        <i class="bi bi-collection-fill"></i>
+                        <span>Kerja Sama</span>
+                        <span class="badge rounded-pill {{ $curSub4 === 'kerja_sama' ? 'bg-white text-primary' : 'bg-light text-secondary border' }}">{{ ($menu4CooperationDocs ?? collect())->count() }}</span>
+                    </a>
+                </div>
+                <div class="small text-muted">
+                    <i class="bi bi-person-badge text-primary me-1"></i>Peran: <strong class="text-dark">{{ \App\Services\FSMWorkflowEngineService::getRoleLabel($activeRole) }}</strong>
+                </div>
+            </div>
+        </div>
 
         {{-- ===================================================================================== --}}
         {{-- 1. FORMULIR PENGAJUAN DOKUMEN BARU (MoU / MoA / IA DENGAN DOKUMEN INDUK)              --}}
@@ -3057,8 +3116,8 @@
                             Pengajuan naskah kerja sama kemitraan institusi (<strong>MoU</strong>, <strong>MoA / PKS</strong>, atau <strong>IA</strong>) diterbitkan dengan status awal <strong>DRAFT</strong> untuk penelaahan internal naskah. Naskah turunan (MoA / IA) wajib merujuk pada dokumen induk yang telah terdaftar.
                         </div>
                     </div>
-                    <a href="{{ route('simkerma.index', ['menu' => 4]) }}" class="btn btn-outline-secondary btn-sm fw-semibold">
-                        <i class="bi bi-arrow-left me-1"></i> Kembali ke Daftar Pengajuan
+                    <a href="{{ route('simkerma.index', ['menu' => 4, 'sub' => 'tindak_lanjut']) }}" class="btn btn-outline-secondary btn-sm fw-semibold">
+                        <i class="bi bi-arrow-left me-1"></i> Kembali ke Tindak Lanjut
                     </a>
                 </div>
                 <div class="card-body p-4">
@@ -3099,14 +3158,15 @@
                                     </label>
                                     <div class="col-md-9">
                                         <select name="parent_mou" id="inputParentMou" class="form-select" onchange="autoFillFromParent()">
-                                            <option value="">-- Pilih Dokumen Induk (MoU / MoA yang telah terdaftar) --</option>
+                                            <option value="">-- Pilih Dokumen Induk (MoU / MoA yang Aktif Berlaku) --</option>
                                             @foreach ($registeredMous as $rMou)
-                                                <option value="{{ $rMou->doc_number ?: $rMou->doc_id }}" 
+                                                @php $rMouRef = (!empty($rMou->doc_number) && $rMou->doc_number !== '-') ? $rMou->doc_number : $rMou->doc_id; @endphp
+                                                <option value="{{ $rMouRef }}" 
                                                         data-partner="{{ $rMou->partner_name }}"
                                                         data-category="{{ $rMou->partner_category }}"
                                                         data-scope="{{ $rMou->scope }}"
                                                         data-unit="{{ $rMou->unit }}">
-                                                    [{{ $rMou->doc_type }}] {{ $rMou->doc_number ?: $rMou->doc_id }} &bull; {{ $rMou->partner_name }} ({{ Str::limit($rMou->title, 45) }})
+                                                    [{{ $rMou->doc_type }}] {{ $rMouRef }} &bull; {{ $rMou->partner_name }} ({{ Str::limit($rMou->title, 45) }})
                                                 </option>
                                             @endforeach
                                         </select>
@@ -3159,7 +3219,7 @@
                                         Deskripsi / Urgensi Kerja Sama :
                                     </label>
                                     <div class="col-md-9">
-                                        <textarea name="description" class="form-control" rows="3" placeholder="Uraikan ringkasan substansi, tujuan, atau urgensi pelaksanaan kerja sama ini..."></textarea>
+                                        <textarea name="description" class="form-control" rows="3" placeholder="Uraikan ringkasan substansi, pokok-pokok kesepakatan, tujuan, atau urgensi pelaksanaan kerja sama ini..."></textarea>
                                     </div>
                                 </div>
                             </div>
@@ -3367,7 +3427,7 @@
                                 </div>
 
                                 <!-- NILAI REALISASI KERJA SAMA (OPSIONAL) -->
-                                <div class="row mb-3 align-items-center">
+                                <div class="row mb-0 align-items-center">
                                     <label class="col-md-3 col-form-label fw-bold text-dark">
                                         Perkiraan Nilai Kerja Sama :
                                         <span class="badge bg-light text-secondary border fw-normal ms-1">Opsional</span>
@@ -3378,16 +3438,6 @@
                                             <input type="text" name="nominal_value" class="form-control" placeholder="Contoh: 50.000.000 (Kosongkan jika non-finansial)">
                                         </div>
                                         <div class="form-text text-muted">Diisi jika naskah kerja sama memiliki komitmen pendanaan kegiatan atau hibah.</div>
-                                    </div>
-                                </div>
-
-                                <!-- DESKRIPSI RINGKASAN -->
-                                <div class="row mb-0">
-                                    <label class="col-md-3 col-form-label fw-bold text-dark">
-                                        Ringkasan / Catatan Naskah :
-                                    </label>
-                                    <div class="col-md-9">
-                                        <textarea name="description" class="form-control" rows="2" placeholder="Tuliskan pokok-pokok kesepakatan atau latar belakang inisiasi kerja sama ini..."></textarea>
                                     </div>
                                 </div>
                             </div>
@@ -3443,14 +3493,14 @@
                                     </div>
                                 </div>
 
-                                <!-- UPLOAD DRAF NASKAH PDF -->
+                                <!-- UPLOAD DRAF NASKAH (PDF / DOCX) -->
                                 <div class="row mb-3 align-items-center">
                                     <label class="col-md-3 col-form-label fw-bold text-dark" id="labelUploadDraft">
-                                        Upload Draf Naskah (PDF) : <span class="text-danger">*</span>
+                                        Upload Draf Naskah (PDF / Word .docx) : <span class="text-danger">*</span>
                                     </label>
                                     <div class="col-md-9">
-                                        <input type="file" name="draft_file" class="form-control" accept=".pdf" required>
-                                        <div class="form-text text-muted">Format berkas: <strong>PDF (.pdf)</strong>. Berkas draf awal untuk ditelaah dan diverifikasi oleh Bagian Kerja Sama/Legal.</div>
+                                        <input type="file" name="draft_file" class="form-control" accept=".pdf,.docx" required>
+                                        <div class="form-text text-muted">Format berkas: <strong>PDF (.pdf)</strong> atau <strong>Word (.docx)</strong>. Berkas draf awal untuk ditelaah oleh Tim Legal &amp; Pimpinan.</div>
                                     </div>
                                 </div>
 
@@ -3490,12 +3540,15 @@
 
                         <!-- TOMBOL AKSI SIMPAN -->
                         <div class="row pt-2">
-                            <div class="col-12 d-flex justify-content-end gap-2">
-                                <a href="{{ route('simkerma.index', ['menu' => 4]) }}" class="btn btn-outline-secondary px-4 py-2">
+                            <div class="col-12 d-flex flex-wrap justify-content-end gap-2">
+                                <a href="{{ route('simkerma.index', ['menu' => 4, 'sub' => 'tindak_lanjut']) }}" class="btn btn-outline-secondary px-4 py-2">
                                     <i class="bi bi-x-circle me-1"></i> Batal
                                 </a>
-                                <button type="submit" class="btn btn-primary fw-bold px-4 py-2 shadow-sm" id="btnSubmitSubmission">
-                                    <i class="bi bi-save me-1"></i> Simpan Sebagai DRAF Dokumen
+                                <button type="submit" name="submit_action" value="draft" class="btn btn-outline-primary fw-bold px-4 py-2" id="btnSaveDraftSubmission">
+                                    <i class="bi bi-save me-1"></i> Simpan Sebagai Draf
+                                </button>
+                                <button type="submit" name="submit_action" value="submit_review" class="btn btn-primary fw-bold px-4 py-2 shadow-sm" id="btnSubmitSubmission">
+                                    <i class="bi bi-send-check me-1"></i> Simpan &amp; Ajukan ke Pemeriksaan
                                 </button>
                             </div>
                         </div>
@@ -3507,6 +3560,7 @@
                 const docType = document.getElementById('inputDocType').value;
                 const parentRow = document.getElementById('parentDocRow');
                 const parentSelect = document.getElementById('inputParentMou');
+                const btnDraft = document.getElementById('btnSaveDraftSubmission');
                 const btnSubmit = document.getElementById('btnSubmitSubmission');
                 const labelTitle = document.getElementById('labelDocTitle');
                 const labelDraft = document.getElementById('labelUploadDraft');
@@ -3515,15 +3569,17 @@
                     parentRow.style.display = 'none';
                     parentSelect.removeAttribute('required');
                     parentSelect.value = '';
-                    if (btnSubmit) btnSubmit.innerHTML = '<i class="bi bi-save me-1"></i> Simpan Sebagai DRAF MoU';
+                    if (btnDraft) btnDraft.innerHTML = '<i class="bi bi-save me-1"></i> Simpan Sebagai Draf MoU';
+                    if (btnSubmit) btnSubmit.innerHTML = '<i class="bi bi-send-check me-1"></i> Simpan &amp; Ajukan MoU ke Pemeriksaan';
                     if (labelTitle) labelTitle.innerHTML = 'Judul / Topik Kerja Sama MoU : <span class="text-danger">*</span>';
-                    if (labelDraft) labelDraft.innerHTML = 'Upload Draf Naskah MoU (PDF) : <span class="text-danger">*</span>';
+                    if (labelDraft) labelDraft.innerHTML = 'Upload Draf Naskah MoU (PDF / Word .docx) : <span class="text-danger">*</span>';
                 } else {
                     parentRow.style.display = 'flex';
                     parentSelect.setAttribute('required', 'required');
-                    if (btnSubmit) btnSubmit.innerHTML = '<i class="bi bi-save me-1"></i> Simpan Sebagai DRAF ' + docType;
+                    if (btnDraft) btnDraft.innerHTML = '<i class="bi bi-save me-1"></i> Simpan Sebagai Draf ' + docType;
+                    if (btnSubmit) btnSubmit.innerHTML = '<i class="bi bi-send-check me-1"></i> Simpan &amp; Ajukan ' + docType + ' ke Pemeriksaan';
                     if (labelTitle) labelTitle.innerHTML = 'Judul / Topik ' + docType + ' : <span class="text-danger">*</span>';
-                    if (labelDraft) labelDraft.innerHTML = 'Upload Draf Naskah ' + docType + ' (PDF) : <span class="text-danger">*</span>';
+                    if (labelDraft) labelDraft.innerHTML = 'Upload Draf Naskah ' + docType + ' (PDF / Word .docx) : <span class="text-danger">*</span>';
                 }
             }
 
@@ -3698,6 +3754,55 @@
                             </div>
                         </div>
 
+                        <!-- 4b. PEJABAT PENANDATANGAN & PIC TURUNAN (DEKAN / KAPRODI & MITRA) -->
+                        <div class="row mb-3 align-items-center">
+                            <label class="col-md-3 col-form-label fw-bold text-dark">
+                                Penandatangan &amp; Jabatan UNIPAR :
+                            </label>
+                            <div class="col-md-9">
+                                <div class="row g-2">
+                                    <div class="col-sm-6">
+                                        <input type="text" name="first_party_signer" class="form-control form-control-sm" placeholder="Nama lengkap &amp; gelar pejabat UNIPAR">
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <input type="text" name="first_party_position" class="form-control form-control-sm" placeholder="Contoh: Dekan Fakultas / Kaprodi / Kepala Unit">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row mb-3 align-items-center">
+                            <label class="col-md-3 col-form-label fw-bold text-dark">
+                                Penandatangan &amp; Jabatan Mitra :
+                            </label>
+                            <div class="col-md-9">
+                                <div class="row g-2">
+                                    <div class="col-sm-6">
+                                        <input type="text" name="second_party_signer" class="form-control form-control-sm" placeholder="Nama lengkap &amp; gelar pejabat Mitra">
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <input type="text" name="second_party_position" class="form-control form-control-sm" placeholder="Contoh: Direktur / Manager / Kepala Bagian">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row mb-3 align-items-center">
+                            <label class="col-md-3 col-form-label fw-bold text-dark">
+                                PIC / Narahubung Kedua Pihak :
+                            </label>
+                            <div class="col-md-9">
+                                <div class="row g-2">
+                                    <div class="col-sm-6">
+                                        <input type="text" name="pic_first_party" class="form-control form-control-sm" placeholder="PIC Internal UNIPAR (Nama &amp; Kontak)">
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <input type="text" name="pic_second_party" class="form-control form-control-sm" placeholder="PIC Pihak Mitra (Nama &amp; Kontak)">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
                         <!-- 5. RUANG LINGKUP SPESIFIK -->
                         <div class="row mb-3 align-items-start">
                             <label class="col-md-3 col-form-label fw-bold text-dark pt-1">
@@ -3718,13 +3823,13 @@
                             </div>
                         </div>
 
-                        <!-- 7. UPLOAD DRAFT PDF -->
+                        <!-- 7. UPLOAD DRAFT PDF / DOCX -->
                         <div class="row mb-3 align-items-center">
                             <label class="col-md-3 col-form-label fw-bold text-dark">
-                                Upload Draf Dokumen (PDF) : <span class="text-danger">*</span>
+                                Upload Draf Dokumen (PDF / Word .docx) : <span class="text-danger">*</span>
                             </label>
                             <div class="col-md-9">
-                                <input type="file" name="draft_file" class="form-control" accept=".pdf" required>
+                                <input type="file" name="draft_file" class="form-control" accept=".pdf,.docx" required>
                             </div>
                         </div>
 
@@ -3767,11 +3872,14 @@
 
                         <!-- TOMBOL AKSI -->
                         <div class="row pt-2">
-                            <div class="col-md-9 offset-md-3">
-                                <button type="submit" class="btn btn-primary fw-bold px-4 py-2 shadow-sm">
-                                    <i class="bi bi-save me-1"></i> Simpan Draf Dokumen Turunan (Terbitkan QR Code)
+                            <div class="col-md-9 offset-md-3 d-flex flex-wrap gap-2">
+                                <button type="submit" name="submit_action" value="draft" class="btn btn-outline-primary fw-bold px-4 py-2">
+                                    <i class="bi bi-save me-1"></i> Simpan Sebagai Draf
                                 </button>
-                                <a href="{{ route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $prefillParentId]) }}" class="btn btn-outline-secondary ms-2 px-3 py-2">Batal</a>
+                                <button type="submit" name="submit_action" value="submit_review" class="btn btn-primary fw-bold px-4 py-2 shadow-sm">
+                                    <i class="bi bi-send-check me-1"></i> Simpan &amp; Ajukan ke Pemeriksaan
+                                </button>
+                                <a href="{{ route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $prefillParentId]) }}" class="btn btn-outline-secondary px-3 py-2">Batal</a>
                             </div>
                         </div>
                     </form>
@@ -3793,8 +3901,8 @@
                             Pencatatan naskah kerja sama fisik (MoU / MoA / IA) yang telah ditandatangani sebelum implementasi SIM-KERMA. Status ditentukan otomatis (<strong>ACTIVE</strong> jika masa berlaku masih aktif, atau <strong>EXPIRED</strong> jika telah berakhir). Dokumen dapat sewaktu-waktu diperpanjang / direaktivasi kembali ke status <strong>DRAFT</strong>.
                         </div>
                     </div>
-                    <a href="{{ route('simkerma.index', ['menu' => 4]) }}" class="btn btn-outline-secondary btn-sm fw-semibold">
-                        <i class="bi bi-arrow-left me-1"></i> Kembali ke Daftar Pengajuan
+                    <a href="{{ route('simkerma.index', ['menu' => 4, 'sub' => 'tindak_lanjut']) }}" class="btn btn-outline-secondary btn-sm fw-semibold">
+                        <i class="bi bi-arrow-left me-1"></i> Kembali ke Tindak Lanjut
                     </a>
                 </div>
                 <div class="card-body p-4">
@@ -4158,10 +4266,11 @@
             {{-- ================================================================================= --}}
 
             @php
-                $cntAllM4 = $documents->count();
-                $cntProcessM4 = $documents->whereIn('status', ['DRAFT', 'REVIEW', 'LEGAL_REVIEW', 'VERIFIED', 'APPROVED'])->count();
-                $cntRenewM4 = $documents->whereIn('status', ['WARNING', 'WARNING_EXPIRY', 'EXPIRED'])->count();
-                $cntActiveM4 = $documents->where('status', 'ACTIVE')->count();
+                $displayDocsM4 = $menu4SubDocuments ?? $documents;
+                $cntAllM4 = $displayDocsM4->count();
+                $cntProcessM4 = $displayDocsM4->whereIn('status', ['DRAFT', 'REVIEW', 'LEGAL_REVIEW', 'VERIFIED', 'APPROVED'])->count();
+                $cntRenewM4 = $displayDocsM4->whereIn('status', ['WARNING', 'WARNING_EXPIRY', 'EXPIRED'])->count();
+                $cntActiveM4 = $displayDocsM4->where('status', 'ACTIVE')->count();
 
                 // Pin sementara dokumen target Adendum ke baris paling atas (No. 1) tanpa mengubah urutan permanen DB
                 $pinnedFocusDocId = trim((string) (
@@ -4169,35 +4278,54 @@
                     ?: request()->query('pin_doc')
                     ?: (request()->query('intent') === 'renew' ? request()->query('doc') : '')
                 ));
-                $pinnedDocModel = $pinnedFocusDocId !== '' ? $documents->firstWhere('doc_id', $pinnedFocusDocId) : null;
+                $pinnedDocModel = $pinnedFocusDocId !== '' ? $displayDocsM4->firstWhere('doc_id', $pinnedFocusDocId) : null;
                 $tableDocuments = $pinnedDocModel
-                    ? $documents->reject(fn($d) => $d->id === $pinnedDocModel->id)->prepend($pinnedDocModel)->values()
-                    : $documents;
+                    ? $displayDocsM4->reject(fn($d) => $d->id === $pinnedDocModel->id)->prepend($pinnedDocModel)->values()
+                    : $displayDocsM4;
+
+                $followUpRoleNote = match($activeRole) {
+                    'UNIT' => 'Menampilkan berkas milik unit Anda yang berstatus Draf, Perlu Revisi, Akan Berakhir/Kedaluwarsa, atau Dibatalkan untuk segera ditindaklanjuti.',
+                    'LEGAL' => 'Menampilkan seluruh usulan kerja sama yang menunggu pemeriksaan kelengkapan dan kejelasan oleh Tim Legal.',
+                    'LEADER' => 'Menampilkan naskah yang menunggu penandatanganan/pengesahan Pimpinan (Siap Tanda Tangan) serta pemeriksaan.',
+                    default => 'Menampilkan seluruh antrean pengajuan yang sedang berjalan maupun kerja sama yang membutuhkan perpanjangan.',
+                };
             @endphp
 
             <!-- HEADER TABEL & FILTER PENCARIAN -->
             <div class="card">
-                <!-- TAB ANTREAN CEPAT PENGAJUAN -->
+                <!-- TAB ANTREAN CEPAT PENGAJUAN / KONTEKS TINDAK LANJUT -->
                 <div class="card-header bg-white border-bottom pb-2 pt-3">
-                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-                        <div class="nav nav-pills gap-1" id="menu4QueueTabs" role="tablist">
-                            <button type="button" class="nav-link active btn-sm py-1 px-3 fw-semibold" data-queue="all" onclick="setQueueTab('all', this)">
-                                Semua Dokumen <span class="badge bg-white text-primary ms-1">{{ $cntAllM4 }}</span>
-                            </button>
-                            <button type="button" class="nav-link btn-sm py-1 px-3 fw-semibold border" data-queue="process" onclick="setQueueTab('process', this)">
-                                Dalam Proses Pengajuan <span class="badge {{ $cntProcessM4 > 0 ? 'bg-primary text-white' : 'bg-light text-secondary' }} ms-1">{{ $cntProcessM4 }}</span>
-                            </button>
-                            <button type="button" class="nav-link btn-sm py-1 px-3 fw-semibold border" data-queue="renew" onclick="setQueueTab('renew', this)">
-                                Butuh Perpanjangan <span class="badge {{ $cntRenewM4 > 0 ? 'bg-warning text-dark' : 'bg-light text-secondary' }} ms-1">{{ $cntRenewM4 }}</span>
-                            </button>
-                            <button type="button" class="nav-link btn-sm py-1 px-3 fw-semibold border" data-queue="active" onclick="setQueueTab('active', this)">
-                                Aktif Berlaku <span class="badge bg-success-subtle text-success ms-1">{{ $cntActiveM4 }}</span>
-                            </button>
+                    @if ($curSub4 === 'tindak_lanjut')
+                        <div class="alert alert-light border py-2 px-3 mb-3 small d-flex flex-wrap align-items-center justify-content-between gap-2" style="background-color: #f8fafc;">
+                            <div class="d-flex align-items-center gap-2">
+                                <i class="bi bi-inbox-fill text-primary fs-6"></i>
+                                <div>
+                                    <strong class="text-dark">Antrean Tindak Lanjut ({{ \App\Services\FSMWorkflowEngineService::getRoleLabel($activeRole) }}):</strong>
+                                    <span class="text-muted">{{ $followUpRoleNote }}</span>
+                                </div>
+                            </div>
                         </div>
-                        <span class="small text-muted d-none d-lg-inline">
-                            <i class="bi bi-info-circle me-1 text-primary"></i> Klik <strong>judul dokumen</strong> untuk Detail lengkap, atau klik tombol <strong>Proses / Status</strong> untuk ubah alur via pop-up.
-                        </span>
-                    </div>
+                    @else
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                            <div class="nav nav-pills gap-1" id="menu4QueueTabs" role="tablist">
+                                <button type="button" class="nav-link active btn-sm py-1 px-3 fw-semibold" data-queue="all" onclick="setQueueTab('all', this)">
+                                    Semua Diajukan &amp; Aktif <span class="badge bg-white text-primary ms-1">{{ $cntAllM4 }}</span>
+                                </button>
+                                <button type="button" class="nav-link btn-sm py-1 px-3 fw-semibold border" data-queue="process" onclick="setQueueTab('process', this)">
+                                    Dalam Proses <span class="badge {{ $cntProcessM4 > 0 ? 'bg-primary text-white' : 'bg-light text-secondary' }} ms-1">{{ $cntProcessM4 }}</span>
+                                </button>
+                                <button type="button" class="nav-link btn-sm py-1 px-3 fw-semibold border" data-queue="renew" onclick="setQueueTab('renew', this)">
+                                    Butuh Perpanjangan <span class="badge {{ $cntRenewM4 > 0 ? 'bg-warning text-dark' : 'bg-light text-secondary' }} ms-1">{{ $cntRenewM4 }}</span>
+                                </button>
+                                <button type="button" class="nav-link btn-sm py-1 px-3 fw-semibold border" data-queue="active" onclick="setQueueTab('active', this)">
+                                    Aktif Berlaku <span class="badge bg-success-subtle text-success ms-1">{{ $cntActiveM4 }}</span>
+                                </button>
+                            </div>
+                            <span class="small text-muted d-none d-lg-inline">
+                                <i class="bi bi-info-circle me-1 text-primary"></i> Gabungan seluruh usulan yang telah diajukan &amp; berstatus aktif.
+                            </span>
+                        </div>
+                    @endif
 
                     <!-- 1. FILTER DOKUMEN -->
                     <div class="row g-3">
@@ -4214,7 +4342,7 @@
                             <label class="form-label fw-semibold mb-1">Unit Pelaksana</label>
                             <select class="form-select form-select-sm" id="tableUnitFilter" onchange="filterDocumentsTable()">
                                 <option value="">Semua Unit Pelaksana</option>
-                                @foreach ($documents->pluck('unit')->filter()->unique()->sort() as $uName)
+                                @foreach ($displayDocsM4->pluck('unit')->filter()->unique()->sort() as $uName)
                                     <option value="{{ $uName }}">{{ $uName }}</option>
                                 @endforeach
                             </select>
@@ -4254,7 +4382,7 @@
                                     Menampilkan dokumen <strong class="text-dark">{{ $pinnedDocModel->doc_id }} &bull; {{ $pinnedDocModel->partner_name }}</strong> di baris paling atas (No. 1) untuk memudahkan proses Adendum.
                                 </div>
                             </div>
-                            <a href="{{ route('simkerma.index', ['menu' => 4]) }}" class="btn btn-outline-primary btn-sm fw-semibold py-0.5 px-2.5 bg-white" id="btnResetPinnedOrderM4">
+                            <a href="{{ route('simkerma.index', ['menu' => 4, 'sub' => $curSub4]) }}" class="btn btn-outline-primary btn-sm fw-semibold py-0.5 px-2.5 bg-white" id="btnResetPinnedOrderM4">
                                 <i class="bi bi-arrow-counterclockwise me-1"></i>Reset Urutan Normal
                             </a>
                         </div>
@@ -4262,10 +4390,12 @@
 
                     <div class="mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
                         <div class="d-flex flex-wrap align-items-center gap-2">
-                            <a href="{{ route('simkerma.index', ['menu' => 4, 'view' => 'new_mou']) }}" class="btn btn-primary waves-effect waves-light" id="tambahBtn">
-                                <i class="bi bi-plus-lg me-1"></i> Tambah
-                            </a>
-                            @if (in_array($activeRole, ['MASTER', 'ADMIN'], true))
+                            @if ($canCreateM4)
+                                <a href="{{ route('simkerma.index', ['menu' => 4, 'sub' => 'pengajuan']) }}" class="btn btn-primary waves-effect waves-light" id="tambahBtn">
+                                    <i class="bi bi-plus-lg me-1"></i> Pengajuan Baru
+                                </a>
+                            @endif
+                            @if ($curSub4 === 'kerja_sama' && in_array($activeRole, ['MASTER', 'ADMIN'], true))
                                 <a href="{{ route('simkerma.index', ['menu' => 4, 'view' => 'legacy']) }}" class="btn btn-secondary waves-effect waves-light">
                                     <i class="bi bi-clock-history me-1"></i> Kerja Sama Lampau
                                 </a>
@@ -4279,7 +4409,7 @@
                         </div>
                         <div>
                             <span class="badge bg-light text-dark border px-3 py-2 fw-semibold">
-                                Total: <span id="visibleDocCount" class="fw-bold text-primary">{{ $documents->count() }}</span> Dokumen
+                                Total: <span id="visibleDocCount" class="fw-bold text-primary">{{ $displayDocsM4->count() }}</span> Dokumen
                             </span>
                         </div>
                     </div>
@@ -4328,7 +4458,7 @@
                                             }
                                         }
                                     @endphp
-                                    <tr class="doc-row {{ $isPinnedM4Row ? 'm4-pinned-row' : '' }}" @if($isPinnedM4Row) style="background-color: #eef0fb; box-shadow: inset 4px 0 0 #5156be;" @endif data-doc-id="{{ $doc->doc_id }}" data-status="{{ $doc->status }}" data-type="{{ $doc->doc_type }}" data-unit="{{ $doc->unit }}" data-legacy="{{ $doc->is_legacy ? '1' : '0' }}" data-track="{{ $doc->track }}">
+                                    <tr class="doc-row {{ $isPinnedM4Row ? 'm4-pinned-row' : '' }}" @if($isPinnedM4Row) style="background-color: #eef0fb; box-shadow: inset 4px 0 0 #5156be;" @endif data-doc-id="{{ $doc->doc_id }}" data-status="{{ $doc->status }}" data-type="{{ $doc->doc_type }}" data-unit="{{ $doc->unit }}" data-legacy="{{ $doc->is_legacy ? '1' : '0' }}" data-track="{{ $doc->track }}" data-export-docnum="{{ (!empty($doc->doc_number) && $doc->doc_number !== '-') ? $doc->doc_number : '-' }}" data-export-partnernum="{{ (!empty($doc->partner_doc_number) && $doc->partner_doc_number !== '-') ? $doc->partner_doc_number : '-' }}" data-export-title="{{ $doc->title ?: $doc->partner_name }}" data-export-type="{{ $doc->doc_type }}" data-export-unit="{{ $doc->unit }}" data-export-partner="{{ $doc->partner_name }}" data-export-category="{{ $doc->partner_category ?: '-' }}" data-export-start="{{ $doc->start_date ? $doc->start_date->format('Y-m-d') : ($doc->date_signed ? $doc->date_signed->format('Y-m-d') : '-') }}" data-export-end="{{ $doc->end_date ? $doc->end_date->format('Y-m-d') : '-' }}" data-export-validity="{{ $doc->validity ?: '-' }}" data-export-status="{{ $stLabelId }}">
                                         <!-- 1. No. -->
                                         <td class="text-center">
                                             {{ $loop->iteration }}
@@ -4393,6 +4523,17 @@
                                             <span class="badge {{ $stBadge }} py-1 px-2 d-inline-block fw-bold" style="font-size: 0.74rem;" title="Status Dokumen: {{ $stLabelId }}">
                                                 {{ $stLabelId }}
                                             </span>
+                                            @php
+                                                $m4LatestAudit = $doc->auditTrails ? $doc->auditTrails->sortByDesc('id')->first() : null;
+                                                $m4NeedsRevision = ($doc->status === 'DRAFT' && $m4LatestAudit && $m4LatestAudit->event === 'RETURN_TO_DRAFT');
+                                            @endphp
+                                            @if ($m4NeedsRevision)
+                                                <div class="mt-1">
+                                                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle py-0.5 px-2" style="font-size: 0.68rem;" title="Dikembalikan pemeriksa untuk direvisi">
+                                                        <i class="bi bi-exclamation-circle me-1"></i>Perlu Revisi
+                                                    </span>
+                                                </div>
+                                            @endif
                                             @if ($doc->addendum_badge_label)
                                                 <div class="mt-1">
                                                     <span class="badge py-0.5 px-2" style="font-size: 0.68rem; background-color: #e0e7ff; color: #3730a3; border: 1px solid #c7d2fe;" title="Siklus Adendum / Pembaruan Kontrak">
@@ -4405,8 +4546,21 @@
                                         <!-- 6. Action -->
                                         <td class="text-center align-middle">
                                             <div class="d-inline-flex align-items-center justify-content-center gap-1 flex-nowrap">
-                                                @php $isAdminM4 = in_array($activeRole, ['MASTER', 'ADMIN'], true); @endphp
-                                                @if ($isAdminM4 || ($doc->status === 'DRAFT' && !$doc->isInAddendumCycle()))
+                                                @php
+                                                    $isAdminM4 = in_array($activeRole, ['MASTER', 'ADMIN'], true);
+                                                    $isUnitOwnerM4 = ($activeRole !== 'UNIT') || !auth()->check() || $doc->belongsToUnitUser(auth()->user());
+                                                    $canActM4 = $isAdminM4;
+                                                    if (!$canActM4 && $isUnitOwnerM4) {
+                                                        foreach ($docAvailEvents as $evMetaM4) {
+                                                            if (in_array($activeRole, $evMetaM4['roles'] ?? [], true)) {
+                                                                $canActM4 = true;
+                                                                break;
+                                                            }
+                                                        }
+                                                    }
+                                                    $canDeleteRowM4 = $isAdminM4 || ($activeRole === 'UNIT' && $isUnitOwnerM4 && $doc->status === 'DRAFT' && !$doc->isInAddendumCycle());
+                                                @endphp
+                                                @if ($canActM4)
                                                     @if (in_array($doc->status, ['DRAFT', 'REVIEW', 'LEGAL_REVIEW', 'VERIFIED', 'APPROVED', 'WARNING', 'WARNING_EXPIRY', 'EXPIRED']))
                                                         <button type="button" 
                                                                 class="btn btn-sm btn-primary fw-semibold px-2.5 py-1 d-inline-flex align-items-center justify-content-center gap-1 shadow-sm text-nowrap" 
@@ -4414,9 +4568,9 @@
                                                                 data-bs-toggle="modal" 
                                                                 data-bs-target="#fsmModal_{{ $doc->id }}" 
                                                                 data-bs-placement="top" 
-                                                                title="{{ $isAdminM4 ? 'Proses alur status dokumen' : 'Ajukan draf ke pemeriksaan Admin' }}">
+                                                                title="Proses alur status dokumen sesuai peran">
                                                             <i class="bi bi-sliders"></i>
-                                                            <span>{{ $isAdminM4 ? 'Proses' : 'Ajukan' }}</span>
+                                                            <span>{{ (!$isAdminM4 && $doc->status === 'DRAFT') ? ($m4NeedsRevision ? 'Revisi' : 'Ajukan') : 'Proses' }}</span>
                                                         </button>
                                                     @else
                                                         <button type="button" 
@@ -4431,16 +4585,24 @@
                                                         </button>
                                                     @endif
                                                 @else
-                                                    <a href="{{ route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $doc->doc_id]) }}"
-                                                       class="btn btn-sm btn-outline-secondary fw-semibold px-2.5 py-1 d-inline-flex align-items-center justify-content-center gap-1 text-nowrap"
-                                                       style="height: 31px; border-radius: 4px; font-size: 0.76rem;"
-                                                       title="Lihat detail naskah (Hanya Admin/Master yang memproses alur)">
-                                                        <i class="bi bi-eye"></i>
-                                                        <span>Lihat</span>
-                                                    </a>
+                                                    @php
+                                                        $disabledProcessHint = ($activeRole === 'UNIT' && !$isUnitOwnerM4)
+                                                            ? 'Tidak dapat diproses: Naskah milik unit ' . ($doc->unit ?: 'lain') . ' / wewenang unit pengusul atau Administrator'
+                                                            : 'Tidak dapat diproses oleh peran Anda pada tahap ' . $stLabelId . ' (klik judul dokumen untuk melihat detail)';
+                                                    @endphp
+                                                    <span class="d-inline-block" style="cursor: not-allowed;" title="{{ $disabledProcessHint }}">
+                                                        <button type="button"
+                                                                class="btn btn-sm btn-secondary opacity-50 fw-semibold px-2.5 py-1 d-inline-flex align-items-center justify-content-center gap-1 text-nowrap"
+                                                                style="height: 31px; border-radius: 4px; font-size: 0.76rem; pointer-events: none;"
+                                                                disabled
+                                                                aria-disabled="true">
+                                                            <i class="bi bi-sliders"></i>
+                                                            <span>Proses</span>
+                                                        </button>
+                                                    </span>
                                                 @endif
 
-                                                @if ($isAdminM4)
+                                                @if ($canDeleteRowM4)
                                                     <form method="POST" action="{{ route('simkerma.delete-draft') }}" class="d-inline m-0 p-0" onsubmit="return confirm('KONFIRMASI PENGHAPUSAN DOKUMEN:\n\nApakah Anda yakin ingin menghapus dokumen {{ $doc->doc_id }} [{{ $stLabelId }}] ({{ addslashes($doc->partner_name) }}) secara permanen?\n\nPERHATIAN: Dokumen yang dihapus tidak dapat dipulihkan kembali.')">
                                                         @csrf
                                                         <input type="hidden" name="doc_id" value="{{ $doc->doc_id }}">
@@ -4472,9 +4634,21 @@
                             @empty
                                 <tr id="tableEmptyRow">
                                     <td colspan="6" class="text-center py-5 text-muted">
-                                        <i class="bi bi-folder2-open fs-1 d-block mb-2 text-secondary"></i>
-                                        <strong class="text-dark">Belum Ada Pengajuan Dokumen Kerja Sama</strong>
-                                        <div class="small mt-1">Gunakan tombol <strong>+ Pengajuan MoU Baru</strong> di atas untuk membuat usulan dokumen MoU baru.</div>
+                                        @if ($curSub4 === 'tindak_lanjut')
+                                            <i class="bi bi-check2-circle fs-1 d-block mb-2 text-success"></i>
+                                            <strong class="text-dark">Tidak Ada Berkas yang Perlu Ditindaklanjuti</strong>
+                                            <div class="small mt-1">
+                                                @if ($canCreateM4)
+                                                    Semua tugas Anda sudah beres. Klik <strong>Pengajuan</strong> untuk membuat usulan baru atau lihat <strong>Kerja Sama</strong> untuk memantau seluruh dokumen.
+                                                @else
+                                                    Semua usulan pada peran Anda sudah diproses. Anda dapat memantau seluruh kerja sama pada sub-menu <strong>Kerja Sama</strong>.
+                                                @endif
+                                            </div>
+                                        @else
+                                            <i class="bi bi-folder2-open fs-1 d-block mb-2 text-secondary"></i>
+                                            <strong class="text-dark">Belum Ada Kerja Sama yang Diajukan atau Aktif</strong>
+                                            <div class="small mt-1">Usulan yang telah dikirim ke pemeriksaan serta kerja sama yang aktif akan muncul di sini.</div>
+                                        @endif
                                     </td>
                                 </tr>
                             @endforelse
@@ -4605,32 +4779,65 @@
         }
 
         function exportTableToExcel(tableID, filename = ''){
-            const downloadLink = document.createElement("a");
-            const dataType = 'application/vnd.ms-excel';
-            const tableSelect = document.getElementById(tableID);
-            if (!tableSelect) return;
+            const tableEl = document.getElementById(tableID);
+            if (!tableEl) return;
 
-            // Clone table and remove the action column (last column)
-            const clone = tableSelect.cloneNode(true);
-            clone.querySelectorAll('tr').forEach(row => {
-                if (row.cells.length > 1) {
-                    row.deleteCell(row.cells.length - 1);
-                }
+            const visibleRows = Array.from(tableEl.querySelectorAll('tbody tr.doc-row'))
+                .filter(row => row.style.display !== 'none');
+
+            if (!visibleRows.length) {
+                alert('Tidak ada baris data yang ditampilkan untuk diekspor.');
+                return;
+            }
+
+            const headers = [
+                'No.',
+                'Kode Sistem',
+                'No. Naskah Pihak I (UNIPAR)',
+                'No. Naskah Pihak II (Mitra)',
+                'Judul Kerja Sama',
+                'Jenis',
+                'Unit Pelaksana',
+                'Instansi Mitra',
+                'Kategori Mitra',
+                'Tanggal Mulai / TTD',
+                'Tanggal Berakhir',
+                'Masa Berlaku',
+                'Status Dokumen'
+            ];
+
+            const rows = visibleRows.map(function(row, idx) {
+                const ds = row.dataset;
+                return [
+                    idx + 1,
+                    ds.docId || '-',
+                    ds.exportDocnum || '-',
+                    ds.exportPartnernum || '-',
+                    ds.exportTitle || '-',
+                    ds.exportType || '-',
+                    ds.exportUnit || '-',
+                    ds.exportPartner || '-',
+                    ds.exportCategory || '-',
+                    ds.exportStart || '-',
+                    ds.exportEnd || '-',
+                    ds.exportValidity || '-',
+                    ds.exportStatus || '-'
+                ];
             });
 
-            const tableHTML = clone.outerHTML.replace(/ /g, '%20');
-            filename = filename ? filename + '.xls' : 'data_kerja_sama.xls';
+            const today = new Date().toISOString().slice(0, 10);
+            const base = (filename ? filename : 'Data_Pengajuan_Kerja_Sama').replace(/\.xls[x]?$/i, '');
+            const queueNames = { all: 'Semua Dokumen', process: 'Dalam Proses Pengajuan', renew: 'Butuh Perpanjangan', active: 'Aktif Berlaku' };
 
-            document.body.appendChild(downloadLink);
-            if (navigator.msSaveOrOpenBlob) {
-                const blob = new Blob(['\ufeff', clone.outerHTML], { type: dataType });
-                navigator.msSaveOrOpenBlob(blob, filename);
-            } else {
-                downloadLink.href = 'data:' + dataType + ', ' + tableHTML;
-                downloadLink.download = filename;
-                downloadLink.click();
-            }
-            document.body.removeChild(downloadLink);
+            window.SimkermaXlsxExporter.exportWorkbook({
+                filename: `${base}_${today}.xlsx`,
+                name: 'Pengajuan & Status FSM',
+                title: 'DAFTAR PENGAJUAN, PERSETUJUAN & STATUS KERJA SAMA',
+                subtitle: 'Antrean: ' + (queueNames[activeQueueGroupM4] || 'Semua Dokumen'),
+                headers: headers,
+                rows: rows,
+                forceTextCols: [1, 2, 3, 9, 10]
+            });
         }
 
         document.addEventListener('DOMContentLoaded', function () {
@@ -4648,6 +4855,10 @@
                     const targetSel = modalTrigger.getAttribute('data-bs-target') || '';
                     const numericId = targetSel.replace('#fsmModal_', '');
                     const renewCol = document.getElementById('renewCollapse_' + numericId);
+                    const notesBox = document.getElementById('fsmReturnNotesBox_' + numericId);
+                    if (notesBox) {
+                        notesBox.classList.remove('d-none');
+                    }
                     if (renewCol) {
                         if (window.bootstrap && bootstrap.Collapse) {
                             (bootstrap.Collapse.getInstance(renewCol) || new bootstrap.Collapse(renewCol, { toggle: false })).show();
@@ -5032,7 +5243,11 @@
                                                         <a href="{{ route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $doc->doc_id, 'tab' => 'act']) }}" class="text-decoration-none fw-medium text-primary" style="font-size: 0.76rem;">
                                                             <i class="bi bi-file-earmark-text me-1"></i>Detail Naskah
                                                         </a>
-                                                        @if ($doc->status === 'WARNING')
+                                                        @php
+                                                            $canRenewM5 = in_array($activeRole, ['MASTER', 'ADMIN'], true)
+                                                                || ($activeRole === 'UNIT' && (!auth()->check() || $doc->belongsToUnitUser(auth()->user())));
+                                                        @endphp
+                                                        @if ($doc->status === 'WARNING' && $canRenewM5)
                                                             <a href="{{ route('simkerma.index', ['menu' => 4, 'open_modal' => $doc->doc_id, 'intent' => 'renew', 'doc' => $doc->doc_id]) }}" class="text-warning-emphasis fw-semibold text-decoration-underline" style="font-size: 0.75rem;">
                                                                 Perpanjang
                                                             </a>
@@ -6310,16 +6525,20 @@
                                                 </span>
                                             @endif
                                         </div>
+                                        @php
+                                            $canRenewWDocM6 = in_array($activeRole, ['MASTER', 'ADMIN'], true)
+                                                || ($activeRole === 'UNIT' && (!auth()->check() || $wDoc->belongsToUnitUser(auth()->user())));
+                                        @endphp
                                         <div class="mt-2.5 d-flex flex-wrap gap-2">
                                             @if ($canManageMenu6)
                                                 <button type="button" class="btn btn-primary btn-sm m6-btn-action" onclick="selectDocForEvaluation('{{ $wDoc->id }}')">
                                                     <i class="bi bi-clipboard2-pulse me-1"></i>Evaluasi
                                                 </button>
-                                                @if (!$isTerminatedDecision)
+                                                @if (!$isTerminatedDecision && $canRenewWDocM6)
                                                     <a href="{{ route('simkerma.index', ['menu' => 4, 'open_modal' => $wDoc->doc_id, 'intent' => 'renew', 'doc' => $wDoc->doc_id]) }}" class="btn btn-outline-dark btn-sm m6-btn-action">
                                                         <i class="bi bi-arrow-repeat me-1"></i>Ajukan Adendum
                                                     </a>
-                                                @else
+                                                @elseif ($isTerminatedDecision)
                                                     <a href="{{ route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $wDoc->doc_id]) }}" class="btn btn-outline-secondary btn-sm m6-btn-action">
                                                         <i class="bi bi-file-text me-1"></i>Lihat Arsip
                                                     </a>
@@ -6331,7 +6550,7 @@
                                                 <a href="{{ route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $wDoc->doc_id]) }}" class="btn btn-outline-primary btn-sm m6-btn-action">
                                                     <i class="bi bi-eye me-1"></i>Detail Naskah
                                                 </a>
-                                                @if (!$isTerminatedDecision)
+                                                @if (!$isTerminatedDecision && $canRenewWDocM6)
                                                     <a href="{{ route('simkerma.index', ['menu' => 4, 'open_modal' => $wDoc->doc_id, 'intent' => 'renew', 'doc' => $wDoc->doc_id]) }}" class="btn btn-outline-dark btn-sm m6-btn-action">
                                                         <i class="bi bi-arrow-repeat me-1"></i>Ajukan Perpanjangan
                                                     </a>
@@ -6588,8 +6807,11 @@
                         <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
                         <input type="text" id="evalHistorySearch" class="form-control border-start-0" placeholder="Cari mitra, skor, periode...">
                     </div>
-                    <a href="{{ route('simkerma.export-evaluations') }}" class="btn btn-outline-success btn-sm fw-semibold py-1 px-2.5" title="Unduh Rekap Excel / CSV">
-                        <i class="bi bi-file-earmark-spreadsheet me-1"></i>Ekspor CSV
+                    <button type="button" class="btn btn-success btn-sm fw-semibold py-1 px-2.5 text-white" onclick="exportEvaluationsToXlsx()" title="Unduh Rekap Monev (.xlsx Terformat)">
+                        <i class="bi bi-file-earmark-excel-fill me-1"></i>Excel (.xlsx)
+                    </button>
+                    <a href="{{ route('simkerma.export-evaluations') }}" class="btn btn-outline-dark btn-sm fw-semibold py-1 px-2.5" title="Unduh Data Mentah CSV">
+                        <i class="bi bi-filetype-csv me-1"></i>CSV
                     </a>
                     <button type="button" class="btn btn-outline-secondary btn-sm fw-semibold py-1 px-2.5" onclick="window.print()" title="Cetak Rekap Monev">
                         <i class="bi bi-printer me-1"></i>Cetak Rekap
@@ -6626,8 +6848,26 @@
                                     'follow_up_plan' => $ev->follow_up_plan ?? '',
                                     'recommendation' => $ev->recommendation,
                                 ];
+                                $evExportRow = [
+                                    'doc_id' => $evDoc->doc_id ?? ('#' . $ev->document_id),
+                                    'doc_number' => $evDoc->doc_number ?: '-',
+                                    'doc_type' => $evDoc->doc_type ?? '-',
+                                    'partner' => $evDoc->partner_name ?? '-',
+                                    'period' => $ev->evaluation_period ?: '-',
+                                    'score_realization' => $ev->score_realization,
+                                    'score_benefit' => $ev->score_benefit,
+                                    'score_partner' => $ev->score_partner,
+                                    'average_score' => $ev->average_score ?? round(($ev->score_realization + $ev->score_benefit + $ev->score_partner) / 3, 2),
+                                    'grade' => $ev->score_grade ?? '-',
+                                    'partner_satisfaction' => $ev->partner_satisfaction_score ?: '-',
+                                    'constraints' => $ev->constraints_notes ?: '-',
+                                    'follow_up' => $ev->follow_up_plan ?: '-',
+                                    'recommendation' => $ev->recommendation ?: '-',
+                                    'evaluator' => $ev->evaluator_name ?: '-',
+                                    'evaluated_at' => $ev->created_at ? $ev->created_at->format('Y-m-d') : '-',
+                                ];
                             @endphp
-                            <tr class="eval-history-row">
+                            <tr class="eval-history-row" data-export='@json($evExportRow)'>
                                 <td>
                                     @if ($evDoc)
                                         <a href="{{ route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $evDoc->doc_id]) }}" class="fw-bold text-dark text-decoration-none">
@@ -6682,7 +6922,11 @@
                                 </td>
                                 <td class="text-center text-nowrap m6-no-print">
                                     @if ($evDoc)
-                                        @if ($recMeta['action'] === 'renew' && in_array($evDoc->status, ['ACTIVE', 'WARNING', 'EXPIRED'], true))
+                                        @php
+                                            $canRenewEvDocM6 = in_array($activeRole, ['MASTER', 'ADMIN'], true)
+                                                || ($activeRole === 'UNIT' && (!auth()->check() || $evDoc->belongsToUnitUser(auth()->user())));
+                                        @endphp
+                                        @if ($recMeta['action'] === 'renew' && in_array($evDoc->status, ['ACTIVE', 'WARNING', 'EXPIRED'], true) && $canRenewEvDocM6)
                                             <a href="{{ route('simkerma.index', ['menu' => 4, 'open_modal' => $evDoc->doc_id, 'intent' => 'renew', 'doc' => $evDoc->doc_id]) }}" class="btn btn-dark btn-sm py-0.5 px-2 fw-semibold" style="font-size: 0.72rem;">
                                                 <i class="bi bi-arrow-repeat me-1"></i>Adendum
                                             </a>
@@ -7189,6 +7433,57 @@
                     });
                 });
             }
+
+            window.exportEvaluationsToXlsx = function() {
+                const rows = Array.from(document.querySelectorAll('.eval-history-row'))
+                    .filter(tr => tr.style.display !== 'none');
+                if (!rows.length) {
+                    alert('Belum ada data evaluasi kinerja (Monev) yang tercatat untuk diekspor.');
+                    return;
+                }
+                const headers = [
+                    'No.',
+                    'Kode Dokumen',
+                    'Nomor Naskah',
+                    'Jenis',
+                    'Instansi Mitra',
+                    'Periode Evaluasi',
+                    'Skor Realisasi (1-5)',
+                    'Skor Manfaat (1-5)',
+                    'Skor Mitra (1-5)',
+                    'Rata-Rata Likert',
+                    'Predikat Mutu',
+                    'Kepuasan Mitra (1-5)',
+                    'Kendala Pelaksanaan',
+                    'Rencana Tindak Lanjut',
+                    'Rekomendasi',
+                    'Penilai',
+                    'Tanggal Evaluasi'
+                ];
+                const dataRows = rows.map(function(tr, idx) {
+                    let d = {};
+                    try { d = JSON.parse(tr.getAttribute('data-export') || '{}'); } catch (e) {}
+                    return [
+                        idx + 1, d.doc_id || '-', d.doc_number || '-', d.doc_type || '-',
+                        d.partner || '-', d.period || '-', d.score_realization ?? '-',
+                        d.score_benefit ?? '-', d.score_partner ?? '-',
+                        d.average_score !== undefined ? Number(d.average_score).toFixed(2) : '-',
+                        d.grade || '-', d.partner_satisfaction ?? '-', d.constraints || '-',
+                        d.follow_up || '-', d.recommendation || '-', d.evaluator || '-',
+                        d.evaluated_at || '-'
+                    ];
+                });
+                const today = new Date().toISOString().slice(0, 10);
+                window.SimkermaXlsxExporter.exportWorkbook({
+                    filename: `Rekap_Monev_SIMKERMA_UNIPAR_${today}.xlsx`,
+                    name: 'Rekap Evaluasi Monev',
+                    title: 'LAPORAN MONITORING & EVALUASI KINERJA KERJA SAMA (MONEV)',
+                    subtitle: 'Sumber: Penilaian Likert & Audit Mutu Internal UNIPAR',
+                    headers: headers,
+                    rows: dataRows,
+                    forceTextCols: [1, 2, 16]
+                });
+            };
 
             var searchEvalHist = document.getElementById('evalHistorySearch');
             if (searchEvalHist) {

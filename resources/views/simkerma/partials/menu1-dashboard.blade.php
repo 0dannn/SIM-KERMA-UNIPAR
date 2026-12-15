@@ -671,9 +671,11 @@
                                 </td>
                                 <td class="text-end pe-3 text-nowrap">
                                     <div class="d-inline-flex align-items-center gap-1 flex-nowrap">
-                                        <a href="{{ route('simkerma.index', ['menu' => 4, 'open_modal' => $wDoc->doc_id, 'intent' => 'renew', 'doc' => $wDoc->doc_id]) }}" class="btn btn-dark btn-sm py-0.5 px-2 fw-semibold text-nowrap d-inline-flex align-items-center gap-1" style="font-size: 0.69rem;" title="Inisiasi Adendum / Perpanjangan di Menu 04">
-                                            <i class="bi bi-arrow-repeat"></i><span>Adendum</span>
-                                        </a>
+                                        @if (in_array($activeRole, ['MASTER', 'ADMIN'], true) || ($activeRole === 'UNIT' && (!auth()->check() || $wDoc->belongsToUnitUser(auth()->user()))))
+                                            <a href="{{ route('simkerma.index', ['menu' => 4, 'open_modal' => $wDoc->doc_id, 'intent' => 'renew', 'doc' => $wDoc->doc_id]) }}" class="btn btn-dark btn-sm py-0.5 px-2 fw-semibold text-nowrap d-inline-flex align-items-center gap-1" style="font-size: 0.69rem;" title="Inisiasi Adendum / Perpanjangan di Menu 04">
+                                                <i class="bi bi-arrow-repeat"></i><span>Adendum</span>
+                                            </a>
+                                        @endif
                                         <a href="{{ route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $wDoc->doc_id]) }}" class="btn btn-outline-secondary btn-sm py-0.5 px-1.5" style="font-size: 0.69rem;" title="Buka Detail Naskah di Menu 03" aria-label="Detail {{ $wDoc->doc_id }}">
                                             <i class="bi bi-eye"></i>
                                         </a>
