@@ -358,6 +358,18 @@
             padding: 7px 12px;
             color: #495057;
         }
+        .form-select {
+            padding-right: 2.25rem;
+            text-overflow: ellipsis;
+        }
+        .form-select-sm {
+            padding-top: 0.34rem;
+            padding-bottom: 0.34rem;
+            padding-left: 0.7rem;
+            padding-right: 2.1rem !important;
+            font-size: 0.82rem;
+            text-overflow: ellipsis;
+        }
         .form-control:focus, .form-select:focus {
             border-color: #5156be;
             box-shadow: 0 0 0 0.15rem rgba(81, 86, 190, 0.2);

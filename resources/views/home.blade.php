@@ -474,11 +474,9 @@
             <div class="collapse navbar-collapse" id="navbarResponsive">
                 <ul class="navbar-nav ms-auto my-2 my-lg-0 align-items-lg-center">
                     <li class="nav-item"><a class="nav-link text-shadow" href="#visi-misi">Visi &amp; Misi</a></li>
-                    @auth
-                        <li class="nav-item"><a class="nav-link text-shadow" href="#stats">Statistik</a></li>
-                        <li class="nav-item"><a class="nav-link text-shadow" href="#graphic-stat">Grafik</a></li>
-                        <li class="nav-item"><a class="nav-link text-shadow" href="#info">Kerja Sama</a></li>
-                    @endauth
+                    <li class="nav-item"><a class="nav-link text-shadow" href="#stats">Statistik</a></li>
+                    <li class="nav-item"><a class="nav-link text-shadow" href="#graphic-stat">Grafik</a></li>
+                    <li class="nav-item"><a class="nav-link text-shadow" href="#info">Kerja Sama</a></li>
                     <li class="nav-item"><a class="nav-link text-shadow" href="#contact">Kontak</a></li>
                     @auth
                         <li class="nav-item"><a class="nav-link text-shadow" href="{{ route('simkerma.index') }}">Portal Internal</a></li>
@@ -505,7 +503,7 @@
                     </h1>
                     <hr class="divider">
                     <p class="hero-desc mb-4 text-shadow">
-                        Portal pengelolaan kerja sama internal Universitas Parna Raya untuk mendukung kolaborasi akademik, riset, pengabdian masyarakat, dan program MBKM secara terintegrasi.
+                        Portal pengelolaan dan publikasi kemitraan Universitas Parna Raya untuk mendukung kolaborasi akademik, riset, pengabdian masyarakat, dan program MBKM secara berkelanjutan.
                     </p>
                     @auth
                         <a class="btn btn-unj-cta btn-xl drop-shadow" href="{{ route('simkerma.index') }}">
@@ -513,11 +511,8 @@
                         </a>
                     @else
                         <a class="btn btn-unj-cta btn-xl drop-shadow" href="{{ route('login') }}">
-                            <i class="bi bi-shield-lock-fill me-2"></i>Login Akun Internal
+                            <i class="bi bi-box-arrow-in-right me-2"></i>Masuk SIKERMA
                         </a>
-                        <div class="mt-3 text-white-50 small">
-                            <i class="bi bi-lock-fill me-1"></i>Seluruh data naskah dan alur kerja bersifat rahasia internal Universitas Parna Raya
-                        </div>
                     @endauth
                 </div>
             </div>
@@ -563,7 +558,6 @@
         </div>
     </section>
 
-    @auth
     @php
         $statCards = [
             ['variant' => 'glass-card-mou', 'icon' => 'bi-journal-bookmark-fill', 'title' => 'MoU', 'sub' => 'Memorandum of Understanding', 'total' => $mouCount],
@@ -936,15 +930,18 @@
                     </div>
                 </div>
                 <div class="modal-footer bg-light border-top d-flex justify-content-between">
-                    <a href="#" id="modalVerifyBtn" target="_blank" class="btn btn-primary btn-sm fw-bold" style="background-color: var(--base-500); border-color: var(--base-500);">
-                        <i class="bi bi-qr-code-scan me-1"></i> Cek Sertifikat Verifikasi
-                    </a>
+                    @auth
+                        <a href="#" id="modalVerifyBtn" target="_blank" class="btn btn-primary btn-sm fw-bold" style="background-color: var(--base-500); border-color: var(--base-500);">
+                            <i class="bi bi-qr-code-scan me-1"></i> Cek Sertifikat Verifikasi
+                        </a>
+                    @else
+                        <span></span>
+                    @endauth
                     <button type="button" class="btn btn-detail-unj btn-sm" data-bs-dismiss="modal">Tutup</button>
                 </div>
             </div>
         </div>
     </div>
-    @endauth
 
     <!-- 4. KONTAK (PETA KIRI + INFO ALAMAT KANAN DALAM SOFT PANEL ALA SIKERMA UNJ) -->
     <section class="page-section modern-section" id="contact">
@@ -1021,11 +1018,9 @@
                     <ul class="list-unstyled mb-0">
                         <li class="mb-2"><a href="#page-top" class="footer-link">Beranda</a></li>
                         <li class="mb-2"><a href="#visi-misi" class="footer-link">Visi &amp; Misi</a></li>
-                        @auth
-                            <li class="mb-2"><a href="#stats" class="footer-link">Statistik Dokumen</a></li>
-                            <li class="mb-2"><a href="#graphic-stat" class="footer-link">Grafik Kemitraan</a></li>
-                            <li class="mb-2"><a href="#info" class="footer-link">Daftar Kerja Sama</a></li>
-                        @endauth
+                        <li class="mb-2"><a href="#stats" class="footer-link">Statistik Dokumen</a></li>
+                        <li class="mb-2"><a href="#graphic-stat" class="footer-link">Grafik Kemitraan</a></li>
+                        <li class="mb-2"><a href="#info" class="footer-link">Daftar Kerja Sama</a></li>
                         <li class="mb-2"><a href="#contact" class="footer-link">Kontak BKUI</a></li>
                         <li><a href="{{ auth()->check() ? route('simkerma.index') : route('login') }}" class="footer-link">Portal Internal KERMA UNIPAR</a></li>
                     </ul>
@@ -1053,7 +1048,6 @@
             toggleNavbarShrink();
             document.addEventListener('scroll', toggleNavbarShrink, { passive: true });
 
-            @auth
             // 2. ApexCharts Row 1 (3:9 Layout Sejajar & Readability Terkalibrasi)
             const donutLabels = @json($chartTypeLabels);
             const donutSeries = @json($chartTypeSeries);
@@ -1555,7 +1549,6 @@
                     }
                 }
             }
-            @endauth
         });
     </script>
 </body>

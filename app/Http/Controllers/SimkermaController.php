@@ -691,7 +691,7 @@ class SimkermaController extends Controller
             'bi-file-earmark-plus'
         );
 
-        return redirect()->route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $doc->doc_id])
+        return redirect()->route('simkerma.index', ['menu' => 4, 'doc' => $doc->doc_id])
             ->with('flash', [
                 'type' => 'success',
                 'msg' => 'Dokumen ' . $docType . ' baru ' . $doc->doc_id . ' (' . $doc->doc_number . ') berhasil dibuat sebagai Draf Usulan.'

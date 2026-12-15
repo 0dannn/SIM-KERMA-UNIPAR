@@ -25,23 +25,6 @@ class HomeController extends Controller
             return redirect()->route('simkerma.index', $request->all());
         }
 
-        // Keamanan Internal: pihak eksternal yang belum login hanya melihat profil & Visi-Misi UNIPAR
-        if (!auth()->check()) {
-            return view('home', [
-                'mouCount' => 0,
-                'moaCount' => 0,
-                'iaCount' => 0,
-                'totalDocs' => 0,
-                'chartTypeLabels' => ['MoU', 'MoA', 'IA'],
-                'chartTypeSeries' => [0, 0, 0],
-                'yearsRange' => [],
-                'docsPerYearSeries' => [],
-                'availableYears' => [],
-                'interactiveStats' => ['all' => ['units' => ['labels' => [], 'series' => []], 'categories' => ['labels' => [], 'series' => []], 'nationalities' => ['labels' => [], 'series' => []]]],
-                'allDocuments' => collect(),
-            ]);
-        }
-
         // 1. STATISTIK DOKUMEN KERJA SAMA (SEDERHANA: HANYA MoU, MoA, IA - SEPERTI SIKERMA UNJ)
         $mouCount = Document::where('doc_type', 'like', '%MoU%')->count();
         $moaCount = Document::where('doc_type', 'like', '%MoA%')->count();

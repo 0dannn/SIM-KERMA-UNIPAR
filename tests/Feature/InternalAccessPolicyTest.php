@@ -12,12 +12,13 @@ class InternalAccessPolicyTest extends TestCase
 {
     use DatabaseTransactions;
 
-    public function test_external_guest_cannot_access_internal_routes_or_sensitive_home_data(): void
+    public function test_external_guest_sees_public_home_stats_and_is_blocked_from_internal_portal(): void
     {
         $resHome = $this->get('/');
         $resHome->assertStatus(200);
         $resHome->assertSee('Visi');
-        $resHome->assertDontSee('Daftar Dokumen Kerja Sama Universitas Parna Raya');
+        $resHome->assertSee('Statistik Dokumen Kerja Sama');
+        $resHome->assertSee('Daftar Dokumen Kerja Sama Universitas Parna Raya');
 
         $this->get('/simkerma?menu=1')->assertRedirect('/login');
         $this->get('/simkerma?menu=4')->assertRedirect('/login');

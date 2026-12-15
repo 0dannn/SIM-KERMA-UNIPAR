@@ -6013,6 +6013,121 @@
         @endphp
 
         <style>
+            .m6-kpi-card {
+                border-color: #e2e8f0 !important;
+                border-radius: 10px;
+                transition: box-shadow 0.18s ease, transform 0.18s ease;
+            }
+            .m6-kpi-card:hover {
+                box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06) !important;
+            }
+            .m6-kpi-label {
+                font-size: 0.82rem;
+                color: #475569;
+                font-weight: 500;
+                line-height: 1.3;
+            }
+            .m6-panel-card {
+                border-color: #e2e8f0 !important;
+                border-radius: 10px;
+                display: flex;
+                flex-direction: column;
+            }
+            .m6-panel-subtitle {
+                font-size: 0.8rem;
+                color: #475569;
+                display: block;
+                margin-top: 2px;
+            }
+            .m6-scroll-area {
+                flex: 1 1 auto;
+                max-height: 760px;
+                overflow-y: auto;
+                padding-right: 4px;
+            }
+            .m6-scroll-area::-webkit-scrollbar {
+                width: 6px;
+            }
+            .m6-scroll-area::-webkit-scrollbar-thumb {
+                background: #cbd5e1;
+                border-radius: 99px;
+            }
+            .m6-triage-card {
+                background: #ffffff;
+                border: 1px solid #e2e8f0;
+                border-left: 4px solid #64748b;
+                border-radius: 8px;
+                transition: border-color 0.15s ease, box-shadow 0.15s ease;
+            }
+            .m6-triage-card:hover {
+                border-color: #cbd5e1;
+                box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05);
+            }
+            .m6-triage-card.m6-accent-expired {
+                border-left-color: #dc2626;
+            }
+            .m6-triage-card.m6-accent-warning {
+                border-left-color: #d97706;
+            }
+            .m6-triage-card.m6-accent-early {
+                border-left-color: #0284c7;
+            }
+            .m6-triage-title {
+                font-size: 0.95rem;
+                font-weight: 600;
+                color: #0f172a;
+                line-height: 1.35;
+            }
+            .m6-triage-meta {
+                font-size: 0.78rem;
+                color: #475569;
+                line-height: 1.45;
+            }
+            .m6-chip {
+                font-size: 0.75rem;
+                font-weight: 500;
+                padding: 0.28em 0.6em;
+                border-radius: 6px;
+            }
+            .m6-btn-action {
+                font-size: 0.78rem;
+                font-weight: 600;
+                padding: 0.34rem 0.72rem;
+                border-radius: 6px;
+            }
+            .m6-form-wrap .form-label {
+                font-size: 0.82rem;
+                color: #1e293b;
+                margin-bottom: 4px;
+            }
+            .m6-section-box {
+                background: #f8fafc;
+                border: 1px solid #e2e8f0;
+                border-radius: 8px;
+                padding: 14px 16px;
+            }
+            .m6-rec-option {
+                cursor: pointer;
+                font-size: 0.8rem;
+                line-height: 1.35;
+                border: 1px solid #cbd5e1;
+                border-radius: 8px;
+                background: #ffffff;
+                transition: border-color 0.15s ease, background-color 0.15s ease;
+            }
+            .m6-rec-option:hover {
+                border-color: #5156be;
+                background: #f8faff;
+            }
+            #evalHistoryTable th {
+                font-size: 0.78rem;
+                color: #334155;
+                white-space: nowrap;
+            }
+            #evalHistoryTable td {
+                font-size: 0.82rem;
+                color: #1e293b;
+            }
             @media print {
                 .vertical-menu, #page-topbar, .page-title-box, .m6-no-print {
                     display: none !important;
@@ -6031,52 +6146,52 @@
         <!-- 4 KARTU KPI SCORECARD PENGAWASAN & EVALUASI -->
         <div class="row g-3 mb-4 row-cols-2 row-cols-xl-4 m6-no-print">
             <div class="col">
-                <div class="card border shadow-sm p-3 bg-white h-100">
+                <div class="card border shadow-sm p-3 bg-white h-100 m6-kpi-card">
                     <div class="d-flex align-items-center gap-3">
                         <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 48px; height: 48px; background-color: #fef3c7; color: #b45309;">
                             <i class="bi bi-exclamation-triangle-fill fs-4"></i>
                         </div>
                         <div>
-                            <div class="text-muted small fw-medium" style="font-size: 0.78rem;">Segera Berakhir (H-90)</div>
+                            <div class="m6-kpi-label">Segera Berakhir (H-90)</div>
                             <h3 class="mb-0 fw-bold text-dark">{{ $warningOnlyDocs->count() }}</h3>
                         </div>
                     </div>
                 </div>
             </div>
             <div class="col">
-                <div class="card border shadow-sm p-3 bg-white h-100">
+                <div class="card border shadow-sm p-3 bg-white h-100 m6-kpi-card">
                     <div class="d-flex align-items-center gap-3">
                         <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 48px; height: 48px; background-color: #fee2e2; color: #dc2626;">
                             <i class="bi bi-x-octagon-fill fs-4"></i>
                         </div>
                         <div>
-                            <div class="text-muted small fw-medium" style="font-size: 0.78rem;">Telah Kedaluwarsa</div>
+                            <div class="m6-kpi-label">Telah Kedaluwarsa</div>
                             <h3 class="mb-0 fw-bold text-dark">{{ $expiredOnlyDocs->count() }}</h3>
                         </div>
                     </div>
                 </div>
             </div>
             <div class="col">
-                <div class="card border shadow-sm p-3 bg-white h-100">
+                <div class="card border shadow-sm p-3 bg-white h-100 m6-kpi-card">
                     <div class="d-flex align-items-center gap-3">
                         <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 48px; height: 48px; background-color: #ffedd5; color: #c2410c;">
                             <i class="bi bi-calendar-x-fill fs-4"></i>
                         </div>
                         <div>
-                            <div class="text-muted small fw-medium" style="font-size: 0.78rem;">Aktif Tanpa Realisasi</div>
+                            <div class="m6-kpi-label">Aktif Tanpa Realisasi</div>
                             <h3 class="mb-0 fw-bold text-dark">{{ $noActivityDocs->count() }}</h3>
                         </div>
                     </div>
                 </div>
             </div>
             <div class="col">
-                <div class="card border shadow-sm p-3 bg-white h-100">
+                <div class="card border shadow-sm p-3 bg-white h-100 m6-kpi-card">
                     <div class="d-flex align-items-center gap-3">
                         <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 48px; height: 48px; background-color: #dbeafe; color: #1d4ed8;">
                             <i class="bi bi-clipboard2-check-fill fs-4"></i>
                         </div>
                         <div>
-                            <div class="text-muted small fw-medium" style="font-size: 0.78rem;">Cakupan Evaluasi ({{ $triagePct }}%)</div>
+                            <div class="m6-kpi-label">Cakupan Evaluasi ({{ $triagePct }}%)</div>
                             <h3 class="mb-0 fw-bold text-dark">{{ $allEvaluations->count() }} <span class="fs-6 fw-normal text-muted">Catatan</span></h3>
                         </div>
                     </div>
@@ -6087,13 +6202,13 @@
         <div class="row g-4 mb-4 m6-no-print">
             <!-- KOLOM KIRI: PENGAWASAN MASA BERLAKU & SLEEPING AGREEMENTS -->
             <div class="col-lg-6">
-                <div class="card card-wireframe h-100 shadow-sm border">
+                <div class="card card-wireframe h-100 shadow-sm border m6-panel-card">
                     <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
                         <div>
                             <h6 class="card-title mb-0 fw-bold text-uppercase">Pengawasan Tenggat &amp; Keaktifan</h6>
-                            <small class="text-muted">Identifikasi Naskah Kedaluwarsa, H-90, H-180, &amp; Tanpa Realisasi</small>
+                            <span class="m6-panel-subtitle">Identifikasi Naskah Kedaluwarsa, H-90, H-180, &amp; Tanpa Realisasi</span>
                         </div>
-                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle py-1 px-2" style="font-size: 0.72rem;">
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle m6-chip">
                             <i class="bi bi-clock-history me-1"></i>SPMI PPEPP
                         </span>
                     </div>
@@ -6102,13 +6217,13 @@
                     <div class="bg-light border-bottom px-3 pt-2">
                         <ul class="nav nav-tabs border-bottom-0" id="menu6LeftTabs" role="tablist">
                             <li class="nav-item" role="presentation">
-                                <button class="nav-link active fw-semibold small" id="m6-tab-expiry-btn" data-bs-toggle="tab" data-bs-target="#m6-tab-expiry-pane" type="button" role="tab">
+                                <button class="nav-link active fw-semibold" id="m6-tab-expiry-btn" data-bs-toggle="tab" data-bs-target="#m6-tab-expiry-pane" type="button" role="tab" style="font-size: 0.82rem;">
                                     <i class="bi bi-alarm me-1"></i>Pengawasan Masa Berlaku
                                     <span class="badge bg-dark text-white ms-1">{{ $triageDocs->count() }}</span>
                                 </button>
                             </li>
                             <li class="nav-item" role="presentation">
-                                <button class="nav-link fw-semibold small" id="m6-tab-noact-btn" data-bs-toggle="tab" data-bs-target="#m6-tab-noact-pane" type="button" role="tab">
+                                <button class="nav-link fw-semibold" id="m6-tab-noact-btn" data-bs-toggle="tab" data-bs-target="#m6-tab-noact-pane" type="button" role="tab" style="font-size: 0.82rem;">
                                     <i class="bi bi-exclamation-circle text-danger me-1"></i>Aktif 0 Kegiatan
                                     <span class="badge {{ $noActivityDocs->isNotEmpty() ? 'bg-danger text-white' : 'bg-secondary text-white' }} ms-1">{{ $noActivityDocs->count() }}</span>
                                 </button>
@@ -6116,20 +6231,25 @@
                         </ul>
                     </div>
 
-                    <div class="card-body tab-content">
+                    <div class="card-body tab-content d-flex flex-column flex-grow-1">
                         <!-- PANE 1: PENGAWASAN MASA BERLAKU -->
-                        <div class="tab-pane fade show active" id="m6-tab-expiry-pane" role="tabpanel">
-                            <div class="d-flex flex-wrap gap-1 mb-3">
-                                <button type="button" class="btn btn-dark btn-sm py-0.5 px-2 m6-expiry-filter active" data-triage="ALL" style="font-size: 0.74rem;">Semua ({{ $triageDocs->count() }})</button>
-                                <button type="button" class="btn btn-outline-secondary btn-sm py-0.5 px-2 m6-expiry-filter" data-triage="WARNING" style="font-size: 0.74rem;">H-90 ({{ $warningOnlyDocs->count() }})</button>
-                                <button type="button" class="btn btn-outline-secondary btn-sm py-0.5 px-2 m6-expiry-filter" data-triage="EXPIRED" style="font-size: 0.74rem;">Kedaluwarsa ({{ $expiredOnlyDocs->count() }})</button>
-                                <button type="button" class="btn btn-outline-secondary btn-sm py-0.5 px-2 m6-expiry-filter" data-triage="EARLY" style="font-size: 0.74rem;">Pantauan H-180 ({{ $earlyWatchDocs->count() }})</button>
+                        <div class="tab-pane show active flex-column flex-grow-1" id="m6-tab-expiry-pane" role="tabpanel" style="display: flex;">
+                            <div class="d-flex flex-wrap gap-1.5 mb-3">
+                                <button type="button" class="btn btn-dark btn-sm py-1 px-2.5 m6-expiry-filter active" data-triage="ALL" style="font-size: 0.78rem;">Semua ({{ $triageDocs->count() }})</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2.5 m6-expiry-filter" data-triage="WARNING" style="font-size: 0.78rem;">H-90 ({{ $warningOnlyDocs->count() }})</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2.5 m6-expiry-filter" data-triage="EXPIRED" style="font-size: 0.78rem;">Kedaluwarsa ({{ $expiredOnlyDocs->count() }})</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2.5 m6-expiry-filter" data-triage="EARLY" style="font-size: 0.78rem;">Pantauan H-180 ({{ $earlyWatchDocs->count() }})</button>
                             </div>
 
-                            <div style="max-height: 540px; overflow-y: auto;" class="pe-1">
+                            <div class="m6-scroll-area">
                                 @forelse ($triageDocs as $wDoc)
                                     @php
                                         $triageCat = $wDoc->status === 'ACTIVE' ? 'EARLY' : $wDoc->status;
+                                        $accentClass = match ($triageCat) {
+                                            'EXPIRED' => 'm6-accent-expired',
+                                            'WARNING' => 'm6-accent-warning',
+                                            default => 'm6-accent-early',
+                                        };
                                         $daysLeft = $wDoc->end_date ? $todayDate->diffInDays($wDoc->end_date->copy()->startOfDay(), false) : null;
                                         $countdownBadge = match (true) {
                                             $daysLeft === null => ['bg-light text-secondary border', 'Akhir Belum Diset'],
@@ -6155,74 +6275,72 @@
                                             'office_phone' => trim((string) ($partnerModel->phone ?? '')),
                                         ];
                                     @endphp
-                                    <div class="card {{ $isTerminatedDecision ? 'bg-white opacity-75' : 'bg-light' }} border mb-2.5 m6-triage-card" data-triage="{{ $triageCat }}">
-                                        <div class="card-body p-3 small">
-                                            <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
-                                                <div>
-                                                    <strong class="text-dark fs-6">{{ $wDoc->partner_name }}</strong>
-                                                    <span class="badge bg-white text-dark border ms-1">{{ $wDoc->doc_type }}</span>
-                                                    @if ($isTerminatedDecision)
-                                                        <span class="badge bg-dark text-white ms-1">Diputuskan: Tidak Diperpanjang</span>
-                                                    @endif
-                                                </div>
-                                                <span class="badge {{ $countdownBadge[0] }} py-1 px-2 text-nowrap">{{ $countdownBadge[1] }}</span>
+                                    <div class="m6-triage-card {{ $accentClass }} {{ $isTerminatedDecision ? 'opacity-75' : '' }} p-3 mb-2.5" data-triage="{{ $triageCat }}">
+                                        <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                            <div class="m6-triage-title">
+                                                {{ $wDoc->partner_name }}
+                                                <span class="badge bg-light text-dark border ms-1 align-middle m6-chip">{{ $wDoc->doc_type }}</span>
+                                                @if ($isTerminatedDecision)
+                                                    <span class="badge bg-dark text-white ms-1 align-middle m6-chip">Tidak Diperpanjang</span>
+                                                @endif
                                             </div>
-                                            <div class="text-muted" style="font-size: 0.76rem;">
-                                                <strong>No. UNIPAR:</strong> <span class="font-monospace">{{ $wDoc->doc_number ?: $wDoc->doc_id }}</span>
-                                                &bull; <strong>Berakhir:</strong> {{ $wDoc->end_date ? $wDoc->end_date->translatedFormat('d M Y') : 'Belum Ditetapkan' }}
-                                            </div>
-                                            <div class="d-flex flex-wrap align-items-center gap-1.5 mt-1.5" style="font-size: 0.74rem;">
-                                                <span class="badge bg-white text-dark border">
-                                                    Realisasi Menu 05: {{ $actSummaryCard['effective_count'] }} Kegiatan
-                                                    @if ($actSummaryCard['child_act_count'] > 0 && $actSummaryCard['direct_count'] === 0)
-                                                        (via Turunan MoA/IA)
-                                                    @endif
+                                            <span class="badge {{ $countdownBadge[0] }} m6-chip text-nowrap">{{ $countdownBadge[1] }}</span>
+                                        </div>
+                                        <div class="m6-triage-meta">
+                                            <strong>No. UNIPAR:</strong> <span class="font-monospace">{{ $wDoc->doc_number ?: $wDoc->doc_id }}</span>
+                                            &bull; <strong>Berakhir:</strong> {{ $wDoc->end_date ? $wDoc->end_date->translatedFormat('d M Y') : 'Belum Ditetapkan' }}
+                                        </div>
+                                        <div class="d-flex flex-wrap align-items-center gap-1.5 mt-2">
+                                            <span class="badge bg-light text-dark border m6-chip">
+                                                Realisasi Menu 05: {{ $actSummaryCard['effective_count'] }} Kegiatan
+                                                @if ($actSummaryCard['child_act_count'] > 0 && $actSummaryCard['direct_count'] === 0)
+                                                    (via Turunan MoA/IA)
+                                                @endif
+                                            </span>
+                                            @if ($latestEvCard)
+                                                <span class="badge {{ $latestEvCard->grade_badge_class }} m6-chip">
+                                                    Evaluasi: {{ number_format($latestEvCard->average_score, 2) }}/5 ({{ $latestEvCard->grade_label }})
                                                 </span>
-                                                @if ($latestEvCard)
-                                                    <span class="badge {{ $latestEvCard->grade_badge_class }}">
-                                                        Evaluasi: {{ number_format($latestEvCard->average_score, 2) }}/5 ({{ $latestEvCard->grade_label }})
-                                                    </span>
-                                                @else
-                                                    <span class="badge bg-light text-muted border">Belum Dievaluasi</span>
-                                                @endif
-                                                @if ($lastReminderAudit)
-                                                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">
-                                                        <i class="bi bi-bell-fill me-1"></i>Diingatkan: {{ $lastReminderAudit->created_at?->format('d M Y') }}
-                                                    </span>
-                                                @endif
-                                            </div>
-                                            <div class="mt-2.5 d-flex flex-wrap gap-1.5">
-                                                @if ($canManageMenu6)
-                                                    <button type="button" class="btn btn-primary btn-sm py-1 px-2.5 fw-semibold" style="font-size: 0.74rem;" onclick="selectDocForEvaluation('{{ $wDoc->id }}')">
-                                                        <i class="bi bi-clipboard2-pulse me-1"></i>Evaluasi
-                                                    </button>
-                                                    @if (!$isTerminatedDecision)
-                                                        <a href="{{ route('simkerma.index', ['menu' => 4, 'open_modal' => $wDoc->doc_id, 'intent' => 'renew', 'doc' => $wDoc->doc_id]) }}" class="btn btn-dark btn-sm py-1 px-2.5 fw-semibold" style="font-size: 0.74rem;">
-                                                            <i class="bi bi-arrow-repeat me-1"></i>Adendum (Menu 04)
-                                                        </a>
-                                                    @else
-                                                        <a href="{{ route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $wDoc->doc_id]) }}" class="btn btn-outline-secondary btn-sm py-1 px-2.5 fw-semibold" style="font-size: 0.74rem;">
-                                                            <i class="bi bi-file-text me-1"></i>Lihat Arsip (Menu 03)
-                                                        </a>
-                                                    @endif
-                                                    <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2" style="font-size: 0.74rem;" data-reminder='@json($reminderData)' onclick="openReminderModal(this)">
-                                                        <i class="bi bi-envelope-exclamation me-1"></i>Kirim Pengingat
-                                                    </button>
-                                                @else
-                                                    <a href="{{ route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $wDoc->doc_id]) }}" class="btn btn-outline-primary btn-sm py-1 px-2.5 fw-semibold" style="font-size: 0.74rem;">
-                                                        <i class="bi bi-eye me-1"></i>Detail Naskah
+                                            @else
+                                                <span class="badge bg-white text-secondary border m6-chip">Belum Dievaluasi</span>
+                                            @endif
+                                            @if ($lastReminderAudit)
+                                                <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle m6-chip">
+                                                    <i class="bi bi-bell-fill me-1"></i>Diingatkan: {{ $lastReminderAudit->created_at?->format('d M Y') }}
+                                                </span>
+                                            @endif
+                                        </div>
+                                        <div class="mt-2.5 d-flex flex-wrap gap-2">
+                                            @if ($canManageMenu6)
+                                                <button type="button" class="btn btn-primary btn-sm m6-btn-action" onclick="selectDocForEvaluation('{{ $wDoc->id }}')">
+                                                    <i class="bi bi-clipboard2-pulse me-1"></i>Evaluasi
+                                                </button>
+                                                @if (!$isTerminatedDecision)
+                                                    <a href="{{ route('simkerma.index', ['menu' => 4, 'open_modal' => $wDoc->doc_id, 'intent' => 'renew', 'doc' => $wDoc->doc_id]) }}" class="btn btn-outline-dark btn-sm m6-btn-action">
+                                                        <i class="bi bi-arrow-repeat me-1"></i>Ajukan Adendum
                                                     </a>
-                                                    @if (!$isTerminatedDecision)
-                                                        <a href="{{ route('simkerma.index', ['menu' => 4, 'open_modal' => $wDoc->doc_id, 'intent' => 'renew', 'doc' => $wDoc->doc_id]) }}" class="btn btn-dark btn-sm py-1 px-2.5 fw-semibold" style="font-size: 0.74rem;">
-                                                            <i class="bi bi-arrow-repeat me-1"></i>Ajukan Perpanjangan
-                                                        </a>
-                                                    @endif
+                                                @else
+                                                    <a href="{{ route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $wDoc->doc_id]) }}" class="btn btn-outline-secondary btn-sm m6-btn-action">
+                                                        <i class="bi bi-file-text me-1"></i>Lihat Arsip
+                                                    </a>
                                                 @endif
-                                            </div>
+                                                <button type="button" class="btn btn-outline-secondary btn-sm m6-btn-action" data-reminder='@json($reminderData)' onclick="openReminderModal(this)">
+                                                    <i class="bi bi-envelope-exclamation me-1"></i>Kirim Pengingat
+                                                </button>
+                                            @else
+                                                <a href="{{ route('simkerma.index', ['menu' => 3, 'view' => 'detail', 'doc' => $wDoc->doc_id]) }}" class="btn btn-outline-primary btn-sm m6-btn-action">
+                                                    <i class="bi bi-eye me-1"></i>Detail Naskah
+                                                </a>
+                                                @if (!$isTerminatedDecision)
+                                                    <a href="{{ route('simkerma.index', ['menu' => 4, 'open_modal' => $wDoc->doc_id, 'intent' => 'renew', 'doc' => $wDoc->doc_id]) }}" class="btn btn-outline-dark btn-sm m6-btn-action">
+                                                        <i class="bi bi-arrow-repeat me-1"></i>Ajukan Perpanjangan
+                                                    </a>
+                                                @endif
+                                            @endif
                                         </div>
                                     </div>
                                 @empty
-                                    <div class="alert alert-success border small mb-0">
+                                    <div class="alert alert-success border mb-0" style="font-size: 0.84rem;">
                                         <i class="bi bi-check-circle me-1"></i> Seluruh naskah berada di zona aman (&gt; 180 hari sebelum kedaluwarsa).
                                     </div>
                                 @endforelse
@@ -6230,30 +6348,30 @@
                         </div>
 
                         <!-- PANE 2: KERJA SAMA AKTIF TANPA REALISASI -->
-                        <div class="tab-pane fade" id="m6-tab-noact-pane" role="tabpanel">
+                        <div class="tab-pane flex-column flex-grow-1" id="m6-tab-noact-pane" role="tabpanel">
                             @if ($noActivityDocs->isNotEmpty())
                                 <div class="input-group input-group-sm mb-2.5">
                                     <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
                                     <input type="text" id="searchNoActivityInput" class="form-control border-start-0" placeholder="Cari mitra atau unit dari {{ $noActivityDocs->count() }} naskah 0 kegiatan...">
                                 </div>
-                                <div style="max-height: 490px; overflow-y: auto;" class="border rounded">
-                                    <ul class="list-group list-group-flush small" id="noActivityList">
+                                <div class="m6-scroll-area border rounded">
+                                    <ul class="list-group list-group-flush" id="noActivityList">
                                         @foreach ($noActivityDocs as $nad)
-                                            <li class="list-group-item p-2.5 no-act-item">
+                                            <li class="list-group-item p-3 no-act-item">
                                                 <div class="d-flex justify-content-between align-items-start gap-2">
                                                     <div>
-                                                        <strong class="text-dark">{{ $nad->partner_name }}</strong>
-                                                        <span class="badge bg-light text-dark border ms-1">{{ $nad->doc_type }}</span>
-                                                        <div class="text-muted" style="font-size: 0.73rem;">
+                                                        <strong class="text-dark" style="font-size: 0.9rem;">{{ $nad->partner_name }}</strong>
+                                                        <span class="badge bg-light text-dark border ms-1 m6-chip">{{ $nad->doc_type }}</span>
+                                                        <div class="m6-triage-meta mt-0.5">
                                                             {{ $nad->unit }} &bull; Berakhir: {{ $nad->end_date ? $nad->end_date->format('d M Y') : ($nad->validity ?: '-') }}
                                                         </div>
                                                     </div>
-                                                    <div class="d-flex gap-1 flex-shrink-0">
-                                                        <a href="{{ route('simkerma.index', ['menu' => 5, 'create_for' => $nad->doc_id]) }}" class="btn btn-outline-primary btn-sm py-0.5 px-2 fw-semibold" style="font-size: 0.72rem;">
+                                                    <div class="d-flex gap-1.5 flex-shrink-0">
+                                                        <a href="{{ route('simkerma.index', ['menu' => 5, 'create_for' => $nad->doc_id]) }}" class="btn btn-outline-primary btn-sm m6-btn-action">
                                                             + Catat Realisasi
                                                         </a>
                                                         @if ($canManageMenu6)
-                                                            <button type="button" class="btn btn-light border btn-sm py-0.5 px-2" style="font-size: 0.72rem;" onclick="selectDocForEvaluation('{{ $nad->id }}')" title="Evaluasi naskah ini">
+                                                            <button type="button" class="btn btn-light border btn-sm py-1 px-2" style="font-size: 0.8rem;" onclick="selectDocForEvaluation('{{ $nad->id }}')" title="Evaluasi naskah ini">
                                                                 <i class="bi bi-clipboard2-pulse"></i>
                                                             </button>
                                                         @endif
@@ -6264,7 +6382,7 @@
                                     </ul>
                                 </div>
                             @else
-                                <div class="alert alert-success border small mb-0">
+                                <div class="alert alert-success border mb-0" style="font-size: 0.84rem;">
                                     <i class="bi bi-check2-all me-1"></i> Seluruh dokumen kerja sama aktif (langsung maupun lewat MoA/IA turunannya) telah memiliki catatan realisasi kegiatan.
                                 </div>
                             @endif
@@ -6275,19 +6393,19 @@
 
             <!-- KOLOM KANAN: FORMULIR EVALUASI SKALA LIKERT 5 POIN + KEPUASAN MITRA + AUTO-PERFORMANCE FACT CARD -->
             <div class="col-lg-6">
-                <div class="card card-wireframe h-100 shadow-sm border" id="evalFormCard">
-                    <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+                <div class="card card-wireframe h-100 shadow-sm border m6-panel-card" id="evalFormCard">
+                    <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
                         <div>
                             <h6 class="card-title mb-0 fw-bold text-uppercase">Evaluasi Kinerja &amp; Rekomendasi (Likert 1–5)</h6>
-                            <small class="text-muted">Penilaian Berbasis Bukti Pelaksanaan, Kepuasan Mitra &amp; Siklus SPMI</small>
+                            <span class="m6-panel-subtitle">Penilaian Berbasis Bukti Pelaksanaan, Kepuasan Mitra &amp; Siklus SPMI</span>
                         </div>
-                        <span class="badge bg-dark text-white py-1 px-2" style="font-size: 0.7rem;"><i class="bi bi-stars me-1"></i>MONEV TERPADU</span>
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle m6-chip"><i class="bi bi-stars me-1"></i>MONEV TERPADU</span>
                     </div>
-                    <div class="card-body">
+                    <div class="card-body m6-form-wrap">
                         @if ($canManageMenu6)
-                            <form action="{{ route('simkerma.store-evaluation') }}" method="POST" enctype="multipart/form-data" class="small">
+                            <form action="{{ route('simkerma.store-evaluation') }}" method="POST" enctype="multipart/form-data">
                                 @csrf
-                                <div class="row g-2 mb-3">
+                                <div class="row g-2.5 mb-3">
                                     <div class="col-sm-8">
                                         <label class="form-label fw-bold">Pilih Dokumen yang Dievaluasi: <span class="text-danger">*</span></label>
                                         <select name="document_id" id="evalDocSelect" class="form-select form-select-sm" onchange="onEvalDocChange(this)" required>
@@ -6325,31 +6443,31 @@
                                 </div>
 
                                 <!-- AUTO-PERFORMANCE FACT CARD -->
-                                <div id="evalFactCard" class="d-none mb-3 p-2.5 rounded border bg-light" style="font-size: 0.75rem;">
-                                    <div class="d-flex justify-content-between align-items-center mb-1">
-                                        <strong class="text-primary" id="evalFactTitle"></strong>
-                                        <span class="badge bg-white text-dark border" id="evalFactEnd"></span>
+                                <div id="evalFactCard" class="d-none mb-3 p-3 rounded border bg-light" style="font-size: 0.8rem;">
+                                    <div class="d-flex justify-content-between align-items-center mb-1.5 gap-2">
+                                        <strong class="text-primary" id="evalFactTitle" style="font-size: 0.86rem;"></strong>
+                                        <span class="badge bg-white text-dark border m6-chip" id="evalFactEnd"></span>
                                     </div>
-                                    <div class="d-flex flex-wrap gap-2 text-secondary mb-1">
+                                    <div class="d-flex flex-wrap gap-2 text-secondary mb-1.5">
                                         <span id="evalFactActs"></span>
                                         <span>&bull;</span>
                                         <span id="evalFactChild"></span>
                                         <span>&bull;</span>
                                         <span id="evalFactPrev"></span>
                                     </div>
-                                    <div class="text-dark fw-medium bg-white border rounded px-2 py-1 mt-1" id="evalFactHint" style="font-size: 0.72rem;"></div>
+                                    <div class="text-dark fw-medium bg-white border rounded px-2.5 py-1.5 mt-1" id="evalFactHint" style="font-size: 0.78rem; line-height: 1.4;"></div>
                                 </div>
 
                                 <!-- 3 DIMENSI SKALA LIKERT 1-5 (TANPA BIAS DEFAULT) -->
-                                <div class="border rounded p-3 bg-light mb-3">
-                                    <div class="d-flex justify-content-between align-items-center mb-2">
-                                        <span class="fw-bold text-dark">Instrumen Penilaian Internal (Skala Likert 1–5):</span>
-                                        <span id="likertAvgBadge" class="badge bg-secondary text-white py-1 px-2">Belum Lengkap</span>
+                                <div class="m6-section-box mb-3">
+                                    <div class="d-flex justify-content-between align-items-center mb-2.5 flex-wrap gap-2">
+                                        <span class="fw-bold text-dark" style="font-size: 0.84rem;">Instrumen Penilaian Internal (Skala Likert 1–5):</span>
+                                        <span id="likertAvgBadge" class="badge bg-secondary text-white m6-chip">Belum Lengkap</span>
                                     </div>
 
-                                    <div class="row g-2">
+                                    <div class="row g-2.5">
                                         <div class="col-12">
-                                            <label class="form-label fw-semibold mb-0.5" style="font-size: 0.75rem;">1. Ketercapaian Kegiatan &amp; Target Lapangan <span class="text-danger">*</span></label>
+                                            <label class="form-label fw-semibold">1. Ketercapaian Kegiatan &amp; Target Lapangan <span class="text-danger">*</span></label>
                                             <select name="score_realization" id="scoreRealization" class="form-select form-select-sm likert-select" onchange="recalcLikertAvg()" required>
                                                 <option value="" disabled selected>-- Pilih Skor Ketercapaian (1–5) --</option>
                                                 <option value="5">5 - Sangat Baik (&gt; 90% Target Tercapai)</option>
@@ -6360,7 +6478,7 @@
                                             </select>
                                         </div>
                                         <div class="col-sm-6">
-                                            <label class="form-label fw-semibold mb-0.5" style="font-size: 0.75rem;">2. Dampak Tridharma &amp; IKU 6 <span class="text-danger">*</span></label>
+                                            <label class="form-label fw-semibold">2. Dampak Tridharma &amp; IKU 6 <span class="text-danger">*</span></label>
                                             <select name="score_benefit" id="scoreBenefit" class="form-select form-select-sm likert-select" onchange="recalcLikertAvg()" required>
                                                 <option value="" disabled selected>-- Pilih Skor Manfaat --</option>
                                                 <option value="5">5 - Sangat Berdampak</option>
@@ -6371,7 +6489,7 @@
                                             </select>
                                         </div>
                                         <div class="col-sm-6">
-                                            <label class="form-label fw-semibold mb-0.5" style="font-size: 0.75rem;">3. Komitmen &amp; Komunikasi Mitra <span class="text-danger">*</span></label>
+                                            <label class="form-label fw-semibold">3. Komitmen &amp; Komunikasi Mitra <span class="text-danger">*</span></label>
                                             <select name="score_partner" id="scorePartner" class="form-select form-select-sm likert-select" onchange="recalcLikertAvg()" required>
                                                 <option value="" disabled selected>-- Pilih Skor Komitmen --</option>
                                                 <option value="5">5 - Sangat Responsif</option>
@@ -6385,13 +6503,13 @@
                                 </div>
 
                                 <!-- SURVEI KEPUASAN MITRA & BUKTI FISIK MONEV (STANDAR AKREDITASI / SPMI) -->
-                                <div class="border rounded p-2.5 bg-white mb-3">
-                                    <div class="fw-bold text-dark mb-1.5" style="font-size: 0.76rem;">
+                                <div class="border rounded p-3 bg-white mb-3">
+                                    <div class="fw-bold text-dark mb-2" style="font-size: 0.83rem;">
                                         <i class="bi bi-chat-square-heart text-primary me-1"></i>Umpan Balik Kepuasan Mitra &amp; Bukti Monev <span class="text-muted fw-normal">(Opsional)</span>
                                     </div>
-                                    <div class="row g-2">
+                                    <div class="row g-2.5">
                                         <div class="col-sm-5">
-                                            <label class="form-label fw-semibold mb-0.5" style="font-size: 0.73rem;">Skor Survei Kepuasan Mitra:</label>
+                                            <label class="form-label fw-semibold" style="font-size: 0.79rem;">Skor Survei Kepuasan Mitra:</label>
                                             <select name="partner_satisfaction_score" class="form-select form-select-sm">
                                                 <option value="">-- Belum Ada Survei --</option>
                                                 <option value="5">5 - Sangat Puas</option>
@@ -6402,7 +6520,7 @@
                                             </select>
                                         </div>
                                         <div class="col-sm-7">
-                                            <label class="form-label fw-semibold mb-0.5" style="font-size: 0.73rem;">Unggah Bukti Kuesioner / Berita Acara (PDF/JPG/PNG):</label>
+                                            <label class="form-label fw-semibold" style="font-size: 0.79rem;">Unggah Bukti Kuesioner / Berita Acara (PDF/JPG/PNG):</label>
                                             <input type="file" name="evidence_file" class="form-control form-control-sm" accept=".pdf,.jpg,.jpeg,.png">
                                         </div>
                                         <div class="col-12">
@@ -6411,7 +6529,7 @@
                                     </div>
                                 </div>
 
-                                <div class="row g-2 mb-3">
+                                <div class="row g-2.5 mb-3">
                                     <div class="col-sm-6">
                                         <label class="form-label fw-bold">Catatan Kendala Lapangan:</label>
                                         <textarea name="constraints_notes" class="form-control form-control-sm" rows="2" placeholder="Kendala komunikasi, biaya, jadwal, atau PIC..."></textarea>
@@ -6424,23 +6542,23 @@
 
                                 <div class="mb-3">
                                     <label class="form-label fw-bold">Keputusan Rekomendasi Biro Kerja Sama: <span class="text-danger">*</span></label>
-                                    <div class="row g-1.5 pt-0.5">
+                                    <div class="row g-2 pt-0.5">
                                         @foreach (\App\Models\DocumentEvaluation::RECOMMENDATIONS as $rIdx => $recOpt)
-                                            <div class="col-sm-6">
-                                                <label class="border rounded p-2 d-flex align-items-center gap-2 bg-light-subtle w-100" style="cursor: pointer; font-size: 0.76rem;">
-                                                    <input class="form-check-input mt-0" type="radio" name="recommendation" value="{{ $recOpt }}" {{ $rIdx === 0 ? 'required' : '' }}>
+                                            <div class="col-sm-6 d-flex">
+                                                <label class="m6-rec-option p-2.5 d-flex align-items-center gap-2 w-100 h-100">
+                                                    <input class="form-check-input mt-0 flex-shrink-0" type="radio" name="recommendation" value="{{ $recOpt }}" {{ $rIdx === 0 ? 'required' : '' }}>
                                                     <span class="fw-semibold text-dark">{{ $recOpt }}</span>
                                                 </label>
                                             </div>
                                         @endforeach
                                     </div>
                                 </div>
-                                <button type="submit" class="btn btn-dark btn-sm w-100 fw-bold py-2">
+                                <button type="submit" class="btn btn-primary w-100 fw-bold py-2.5" style="font-size: 0.86rem;">
                                     <i class="bi bi-save me-1"></i> Simpan Evaluasi Kinerja (Skala Likert)
                                 </button>
                             </form>
                         @else
-                            <div class="alert alert-info border small mb-0">
+                            <div class="alert alert-info border mb-0" style="font-size: 0.84rem;">
                                 <div class="d-flex align-items-start gap-2">
                                     <i class="bi bi-shield-lock-fill fs-5 text-primary mt-0.5"></i>
                                     <div>
@@ -6608,7 +6726,7 @@
         </div>
 
         <!-- MODAL EDIT EVALUASI MONEV -->
-        <div class="modal fade" id="modalEditEvaluation" tabindex="-1" aria-labelledby="modalEditEvalLabel" aria-hidden="true">
+        <div class="modal" id="modalEditEvaluation" tabindex="-1" aria-labelledby="modalEditEvalLabel" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered modal-lg">
                 <div class="modal-content border-0 shadow-lg">
                     <form action="{{ route('simkerma.update-evaluation') }}" method="POST" enctype="multipart/form-data">
@@ -6710,7 +6828,7 @@
         </div>
 
         <!-- MODAL RESMI: CATAT & KIRIM PENGINGAT MASA BERLAKU KE UNIT / MITRA -->
-        <div class="modal fade" id="modalSendReminder" tabindex="-1" aria-labelledby="modalSendReminderLabel" aria-hidden="true">
+        <div class="modal" id="modalSendReminder" tabindex="-1" aria-labelledby="modalSendReminderLabel" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered">
                 <div class="modal-content border-0 shadow-lg">
                     <form action="{{ route('simkerma.send-reminder') }}" method="POST">
@@ -6767,6 +6885,9 @@
 
         function m6ShowModal(el) {
             if (!el || !window.bootstrap || !bootstrap.Modal) return;
+            if (el.parentNode !== document.body) {
+                document.body.appendChild(el);
+            }
             (bootstrap.Modal.getInstance(el) || new bootstrap.Modal(el)).show();
         }
 
@@ -7028,6 +7149,21 @@
 
         document.addEventListener('DOMContentLoaded', function() {
             recalcLikertAvg();
+
+            var expiryBtn = document.getElementById('m6-tab-expiry-btn');
+            var noactBtn = document.getElementById('m6-tab-noact-btn');
+            var expiryPane = document.getElementById('m6-tab-expiry-pane');
+            var noactPane = document.getElementById('m6-tab-noact-pane');
+            if (expiryBtn && noactBtn && expiryPane && noactPane) {
+                expiryBtn.addEventListener('shown.bs.tab', function () {
+                    expiryPane.style.display = 'flex';
+                    noactPane.style.display = 'none';
+                });
+                noactBtn.addEventListener('shown.bs.tab', function () {
+                    noactPane.style.display = 'flex';
+                    expiryPane.style.display = 'none';
+                });
+            }
 
             document.querySelectorAll('.m6-expiry-filter').forEach(function(btn) {
                 btn.addEventListener('click', function() {
